@@ -234,11 +234,12 @@ class FrozenRuntimePathTests(unittest.TestCase):
             patch_frozen, patch_executable, patch_env = self._frozen_patches(runtime_root)
             with patch_frozen, patch_executable, patch_env:
                 client = Es9LikeClient(base_url="https://rsp.example.com")
-            self.assertEqual(client._module_dir, str(runtime_root / "SCP11" / "live"))
+            self.assertEqual(client._module_dir, str(runtime_root / "Workspace" / "SCP11" / "live"))
+            self.assertEqual(client._legacy_module_dir, str(runtime_root / "SCP11" / "live"))
             self.assertEqual(client._workspace_root, str(runtime_root))
             self.assertEqual(
                 client._es9_ca_lookup_path,
-                str(runtime_root / "SCP11" / "live" / "es9_ca_lookup.json"),
+                str(runtime_root / "Workspace" / "SCP11" / "live" / "es9_ca_lookup.json"),
             )
 
     def test_device_inventory_defaults_follow_runtime_root_when_frozen(self) -> None:
@@ -295,6 +296,38 @@ class InstalledRuntimePathTests(unittest.TestCase):
             ),
         ):
             self.assertEqual(runtime_paths.runtime_root(), str(repo_root))
+
+
+class WriteProbeTests(unittest.TestCase):
+    def test_the_write_probe_writes_and_removes_its_file_without_an_fsync(self) -> None:
+        # Every entry point probes its runtime root. An fsync there waited for the file system's journal:
+        # 10-56 s under other processes' writes, once over 4 minutes, and the shells missed their deadlines.
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "runtime"
+            written: list[bytes] = []
+            real_write = os.write
+
+            def write(descriptor: int, data: bytes) -> int:
+                written.append(bytes(data))
+                return real_write(descriptor, data)
+
+            with (
+                mock.patch.object(runtime_paths.os, "fsync", side_effect=AssertionError("fsync in the probe")),
+                mock.patch.object(runtime_paths.os, "write", side_effect=write),
+                mock.patch.dict(os.environ, {runtime_paths.RUNTIME_ROOT_ENV: str(root)}, clear=False),
+            ):
+                self.assertEqual(runtime_paths.runtime_root(), str(root))
+            self.assertEqual(written, [b"ok\n"])
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_an_unwritable_root_is_still_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "runtime"
+            root.mkdir(mode=0o700)
+            with mock.patch.object(runtime_paths.tempfile, "mkstemp", side_effect=PermissionError("read-only")):
+                with self.assertRaises(OSError):
+                    runtime_paths._ensure_writable_root(str(root))
+                self.assertIsNone(runtime_paths._try_writable_root(str(root)))
 
 
 if __name__ == "__main__":

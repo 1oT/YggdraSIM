@@ -239,8 +239,8 @@ like every `/api/*` route.
 A console that drives a card claims its reader for as long as it does, the
 claim every GUI card action takes (`yggdrasim_common/reader_claims.py`): wrap
 the work in `held(reader_key(name), "<what runs>", long_running=True)`. An
-action on that reader is then refused with "reader busy: <what runs> has held
-'<reader>' since <time>" instead of interleaving its APDUs with the console's
+action on that reader is then refused with `reader busy: <what runs> has held
+'<reader>' since <time>` instead of interleaving its APDUs with the console's
 or powering the card down under it. The routes cannot take the claim for a
 console, because a session or a run ends inside the plugin.
 
@@ -252,8 +252,8 @@ Management console in a terminal (per card command), the HIL bridge and the
 MCP server's card tools take the same lock,
 so a console's card work is not reset by another YggdraSIM process, and a
 holder that runs until stopped (`long_running=True`) is refused to the others
-at once, as "reader busy: <what runs> (pid <n>) has held '<reader>' since
-<time>". Code that opens a reader outside a claim holds it with
+at once, as `reader busy: <what runs> (pid <n>) has held '<reader>' since
+<time>`. Code that opens a reader outside a claim holds it with
 `reader_locks.held(name, "<what runs>")`; holds nest within a process.
 
 ### Layout
@@ -429,6 +429,25 @@ own, after the page's tabs, when the action also carries
 `tab:esim-sgp32-iot` places an action under SGP.32 IoT, and an action without
 it goes under SGP.22 Consumer.
 
+## Command line from action specs
+
+A plugin whose service is a set of Command Center actions gets its command
+line from `yggdrasim_common/action_cli.py` instead of a second
+implementation: `run_cli(specs, argv, prog=...)` behind
+`python -m plugins.<name>` (`<action> name=value ...`, `--name` for a true
+bool, `LIST`, `HELP <action>`), and `run_interactive(specs, title=...)` as the
+`run` of a launcher entry (`LauncherMenu.add_entry`). It runs the specs it is
+handed and no other registered action. Inputs go through `coerce_inputs`, the
+reader a reader field names is claimed through `reader_claims` for the length
+of the call (long-running for a streaming action, so a GUI or console holder
+of the same reader refuses it or is waited for, as between two routes, and
+`uses_reader` is honoured), and the context carries the stop flag as
+`cancel_event`, set by Ctrl-C. A spec with a `session_id` field is refused (a
+card session lives in the GUI server), and so is a value for an `internal`
+field, which only the page fills. A stream counts as failed on an `error`
+event, a `done` event with `ok: false` or no `done` event; the exit code is 0
+or 1. `tests/test_action_cli.py` pins it.
+
 ## Local eIM delivery route
 
 The Local eIM page delivers a queue with the eIM's own IPAd ("Deliver now
@@ -476,6 +495,51 @@ and the setter returns the renderer it replaced. A heading's blank line
 belongs to the built-in form only. With the debug flag off nothing reaches
 the renderer, and a renderer that raises leaves the line to the built-in
 form.
+
+## Card backends
+
+A provider's `extend_target` also receives a `CardBackendRegistry`
+(`yggdrasim_common/card_backend.py`). A backend added there is chosen as
+`reader` and `sim` are: the saved setting, `YGGDRASIM_CARD_BACKEND`,
+`--card-backend`, the launcher's Card Backend menu (keys `P1`, `P2`, ...),
+the GUI's top-bar switch and the MCP `card_backend_select` tool.
+
+```python
+def extend_target(self, target):
+    if type(target).__name__ == "CardBackendRegistry":
+        target.add_backend(
+            name="example",            # [a-z][a-z0-9_-]{0,31}; not reader, sim or their spellings
+            label="Example card",      # the menu and switch label
+            connect=open_connection,   # connect(protocol=None, reader_name="") -> connection
+            reader_name="Example Card",
+            status=one_line_status,    # optional, for the banners
+            atr=current_atr,           # optional, the ATR without a handle
+            on_select=None,            # optional
+            on_deselect=None,          # optional
+            aliases=(),
+        )
+```
+
+- The backend is one card behind one reader name and needs no PC/SC, as the
+  simulator is: `create_card_connection` hands every connection to
+  `connect`, whatever reader it names, and the transports, the reader claims
+  and the GUI reader list treat it as `is_virtual_card_backend()` with
+  `virtual_reader_name()`. `is_simulated_card_backend()` stays true for the
+  Python simulator alone.
+- A connection has the pyscard methods the transports call: `transmit(apdu)`
+  returning `(data, sw1, sw2)`, `getATR()`, `disconnect()`, and optionally
+  `getProtocol()`. Handles share the one card: a handle opened while another
+  is live (the reader list beside a shell session) does not reset it.
+- `status()` is called on every banner redraw and state poll: it is cheap and
+  sends no APDU. `atr()` lets the reader list show the ATR without opening a
+  handle.
+- `on_select` and `on_deselect` run when the selector switches to or away
+  from the backend. A selection already saved or exported at start-up runs
+  no `on_select`, so the backend starts its card lazily in `connect`.
+- A name or alias that is taken, built in or malformed is refused with
+  `ValueError`, recorded as the capability's extend error. With the plugin
+  absent, a saved plugin backend name reads as `reader`, as any unknown value
+  does; `--card-backend` with an unknown name is refused.
 
 ## Absent-plugin behavior
 

@@ -487,6 +487,58 @@ class EnumeratePeDecodableFieldsTests(unittest.TestCase):
         self.assertEqual(content["gfm_file_path"], "fileManagementCMD[0][1]")
         self.assertIn("imsi", content["model"]["payload"])
 
+    def test_gfm_df_gsm_pnn_and_opl_resolve_to_their_editors(self) -> None:
+        # TS 51.011 v4.15 §10.3.41 / §10.3.42 under DF.GSM: the same records
+        # as the USIM files, so the PNN and OPL editors read them.
+        pe_value = {
+            "fileManagementCMD": [
+                [
+                    {"@": ["filePath", {_TAG_BYTES: "7F20"}]},
+                    {"@": ["createFCP", {
+                        "fileDescriptor": {_TAG_BYTES: "42210028"},
+                        "fileID": {_TAG_BYTES: "6FC5"},
+                    }]},
+                    {"@": ["fillFileContent", {_TAG_BYTES: "430480316F54" + "FF" * 34}]},
+                    {"@": ["createFCP", {
+                        "fileDescriptor": {_TAG_BYTES: "42210008"},
+                        "fileID": {_TAG_BYTES: "6FC6"},
+                    }]},
+                    {"@": ["fillFileContent", {_TAG_BYTES: "00F110" + "0000FFFE" + "01"}]},
+                ],
+            ],
+        }
+        entries = enumerate_pe_decodable_fields(pe_value, pe_section_key="genericFileManagement")
+        fills = {
+            entry["last_ef_key"]: entry
+            for entry in entries
+            if entry["field_name"] == "fillFileContent"
+        }
+        self.assertEqual(set(fills), {"ef-pnn", "ef-opl"})
+        self.assertEqual(fills["ef-pnn"]["editor_kind"], "roundtrip_decoded")
+        self.assertEqual(fills["ef-pnn"]["model"]["payload"]["fullName"], "1\u00dcQ")
+        self.assertEqual(fills["ef-opl"]["editor_kind"], "roundtrip_decoded")
+
+    def test_gfm_df_gsm_opl_with_several_records_stays_hex(self) -> None:
+        # The OPL codec reads one 8-byte record (TS 31.102 v19.5 §4.2.59); a
+        # fill of several records must not be rebuilt from the first one.
+        records = ("00F110" + "0000FFFE" + "01") + ("00F110" + "0001" + "0001" + "02")
+        pe_value = {
+            "fileManagementCMD": [
+                [
+                    {"@": ["filePath", {_TAG_BYTES: "7F20"}]},
+                    {"@": ["createFCP", {
+                        "fileDescriptor": {_TAG_BYTES: "42210008"},
+                        "fileID": {_TAG_BYTES: "6FC6"},
+                    }]},
+                    {"@": ["fillFileContent", {_TAG_BYTES: records}]},
+                ],
+            ],
+        }
+        entries = enumerate_pe_decodable_fields(pe_value, pe_section_key="genericFileManagement")
+        fill = next(entry for entry in entries if entry["field_name"] == "fillFileContent")
+        self.assertEqual(fill["last_ef_key"], "ef-opl")
+        self.assertNotEqual(fill["editor_kind"], "roundtrip_decoded")
+
     def test_gfm_adf_usim_fill_content_resolves_to_service_table_editor(self) -> None:
         pe_value = {
             "fileManagementCMD": [

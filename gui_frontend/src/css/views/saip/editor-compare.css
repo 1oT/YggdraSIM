@@ -160,6 +160,14 @@
   max-width: 240px;
 }
 
+/* The LCSI list sits on its own line above the hex input and is as wide
+   as its longest state name. */
+.saip-fcp-lcsi-select {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+
 .saip-fd-select:focus,
 .saip-fd-num:focus {
   outline: none;
@@ -391,7 +399,7 @@
  * carry a non-empty value) read in muted red so the operator knows
  * the value is invalid for this file kind without us silently
  * dropping it. */
-.saip-edit-row--apply-f .saip-edit-input input {
+.saip-edit-row--apply-f .saip-edit-input input:not([type="checkbox"]) {
   border-color: color-mix(in oklab, var(--fail) 45%, transparent);
   background: var(--fail-soft);
 }
@@ -679,10 +687,32 @@
   font-size: 11px;
 }
 
-.saip-edit-input input:focus {
+/* A checkbox in a row keeps the workbench's own drawing and focus ring;
+   this glow is for the hex fields and ran into a box's label. */
+.saip-edit-input input:not([type="checkbox"]):focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* EF size in decimal under its hex input; either one edits the other. */
+.saip-fcp-size-dec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.saip-edit-input .saip-fcp-size-dec input {
+  width: 14ch;
+  flex: 0 0 auto;
+}
+
+.saip-edit-input input[aria-invalid="true"],
+.saip-edit-input input[aria-invalid="true"]:focus {
+  border-color: var(--fail);
 }
 
 .saip-edit-input input.saip-fcp-template-input {
@@ -696,6 +726,54 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+/* Special file information as its two defined bits (ETSI TS 102 222
+   V17.1.0 Table 5) under the hex, and the fill / repeat pattern as one hex
+   field beside the kind it is applied as. */
+.saip-fcp-sfi-bits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  margin-top: 6px;
+  padding-left: 3px;
+  font-size: 11px;
+}
+
+.saip-fcp-sfi-bit {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.saip-fcp-sfi-rfu {
+  color: var(--warn);
+}
+
+.saip-fcp-pattern-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.saip-fcp-pattern-editor > .saip-fcp-pattern-kind {
+  flex: 0 0 auto;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 2px 4px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+}
+
+/* In a narrow column the hex goes under the choice rather than shrinking
+   to a few characters beside it. */
+.saip-fcp-pattern-editor > input {
+  flex: 1 1 18ch;
+  min-width: 14ch;
 }
 
 .saip-linkpath-jump {
@@ -887,6 +965,12 @@
   margin: 0;
   font-size: 11px;
   color: var(--fg-muted);
+}
+
+/* A wizard note about the stored value itself (bytes that read as
+   something else on a device), as opposed to how to fill the field. */
+.saip-wizard-hint--warn {
+  color: var(--warn);
 }
 
 .saip-wizard-text {
@@ -2228,4 +2312,182 @@
   font-family: var(--mono);
   font-size: 11px;
   width: 100%;
+}
+
+/* Current DF of a GFM file: one line with the file's controls at its
+   end; the clause is the strip's tooltip. */
+.saip-gfm-where {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ms);
+  background: var(--surface-alt);
+  font-size: 12px;
+}
+
+.saip-gfm-where-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.saip-gfm-where-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.saip-gfm-where-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg);
+}
+
+.saip-gfm-where-label,
+.saip-gfm-where-note {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.saip-gfm-where-label {
+  margin-right: -6px;
+}
+
+.saip-gfm-where-label::after {
+  content: ":";
+}
+
+.saip-gfm-where-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-left: auto;
+}
+
+.saip-gfm-where .saip-gfm-clip,
+.saip-gfm-where .saip-gfm-remove {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 0;
+}
+
+.saip-gfm-where .saip-gfm-addbar-status:empty {
+  display: none;
+}
+
+.saip-gfm-where .btn-small {
+  min-height: 0;
+  padding: 1px 8px;
+}
+
+.saip-gfm-where .saip-gfm-remove-confirm {
+  margin-top: 0;
+  padding: 1px 6px;
+}
+
+/* Remove file in a GFM file's Current DF strip; the question is a line
+   in the strip, tinted like a warning. */
+.saip-gfm-remove {
+  margin-top: 8px;
+}
+
+.saip-gfm-remove-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-xs);
+  background: var(--warn-soft);
+  font-size: 11px;
+}
+
+.saip-gfm-remove-confirm[hidden] {
+  display: none;
+}
+
+/* An editor holding an edit not yet applied: it is applied when the
+   editor goes (another element, package or tab) and before a save. */
+.saip-edit-pending {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+tr.saip-edit-pending {
+  box-shadow: none;
+}
+
+tr.saip-edit-pending > td:first-child {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+/* Copy and paste of GFM files between packages: the copy button sits in
+   the Current DF card, the paste form under the Add-file bar or above a
+   DF's file detail; its question reuses the remove line. */
+.saip-gfm-clip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.saip-gfm-clip:empty {
+  display: none;
+}
+
+.saip-gfm-clip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 8px;
+}
+
+.saip-gfm-clip-paste {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+
+.saip-gfm-clip-lead {
+  width: 100%;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+
+.saip-gfm-clip-paste .saip-gfm-addbar-field select,
+.saip-gfm-clip-paste .saip-gfm-addbar-field input {
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+
+.saip-gfm-clip-paste .saip-gfm-addbar-field input {
+  width: 80px;
+}
+
+.saip-gfm-clip-fixed {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 2px 0;
+}
+
+.saip-gfm-clip-confirm {
+  width: 100%;
+}
+
+.saip-gfm-clip-note {
+  width: 100%;
+  color: var(--fg-dim);
 }

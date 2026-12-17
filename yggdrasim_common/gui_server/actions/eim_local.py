@@ -1621,7 +1621,7 @@ ENABLE_PROFILE_SPEC = ActionSpec(
             label="ICCID / AID / alias",
             kind="string",
             required=True,
-            placeholder="89014104... or A0000005591010FFFFFFFF8900001100 or mnoA",
+            placeholder="8988201234567890123 or A0000005591010FFFFFFFF8900001100 or mnoA",
             help="Target profile; accepts iccid digits, hex AID, or alias from LIST.",
         ),
     ),

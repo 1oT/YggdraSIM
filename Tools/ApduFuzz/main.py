@@ -12,8 +12,9 @@ immediately with a non-zero code.
 
 Transport selection:
 
-* ``--transport pcsc`` -- use the first PC/SC reader that matches
-  ``--reader`` (substring match). Requires :mod:`pyscard`.
+* ``--transport pcsc`` -- the PC/SC reader named exactly by ``--reader``;
+  the card's ICCID is read from EF.ICCID for the safety gate. Requires
+  :mod:`pyscard`.
 * ``--transport null`` -- in-process smoke test harness. Always
   returns the fake probe ``("fake", "fake")`` and replies ``9000`` to
   every APDU. Useful for CI.
@@ -29,6 +30,7 @@ The runner itself lives in :mod:`Tools.ApduFuzz.runner`.
 from __future__ import annotations
 
 import argparse
+import os
 import logging
 import sys
 from pathlib import Path
@@ -95,8 +97,10 @@ class _SimulatorTransport:
         return iccid, imsi
 
     def transmit(self, apdu: bytes) -> tuple[bytes, int]:
-        data, sw1, sw2 = self._engine.transmit(bytes(apdu))
-        return bytes(data), ((int(sw1) & 0xFF) << 8) | (int(sw2) & 0xFF)
+        from SIMCARD.connection import transmit_shared
+
+        data, sw1, sw2 = transmit_shared(bytes(apdu))
+        return data, ((sw1 & 0xFF) << 8) | (sw2 & 0xFF)
 
     def close(self) -> None:
         """The simulator is a process-wide singleton; nothing to release."""
@@ -107,7 +111,86 @@ def _build_sim_transport(_args: argparse.Namespace) -> _SimulatorTransport:
     return _SimulatorTransport()
 
 
-def _build_pcsc_transport(args: argparse.Namespace):
+# ETSI TS 102 221 v18.4 clause 11.1.1.2: SELECT by path from the MF (P1 '08'), no data returned (P2 '0C'),
+# of EF.ICCID '2FE2' (clause 13.2, Table 13.3: READ ALW); clause 11.1.3: READ BINARY of its 10 bytes.
+_SELECT_EF_ICCID = bytes.fromhex("00A4080C022FE2")
+_READ_EF_ICCID = bytes.fromhex("00B000000A")
+
+
+def _read_card_iccid(transmit) -> str:
+    """The ICCID in the card's EF.ICCID, or '' when the card does not give it with '9000'.
+
+    *transmit* takes an APDU and returns ``(data, sw)``. Any other status word,
+    a short read or digits that are not BCD give '', so the safety gate
+    refuses rather than fuzzing a card it could not name.
+    """
+    from SCP11.shared.iccid import decode_ef_iccid
+
+    _data, sw = transmit(_SELECT_EF_ICCID)
+    if sw != 0x9000:
+        return ""
+    data, sw = transmit(_READ_EF_ICCID)
+    if sw != 0x9000:
+        return ""
+    try:
+        return decode_ef_iccid(bytes(data))
+    except ValueError:
+        return ""
+
+
+def _choose_reader(available, name: str):
+    """The PC/SC reader named exactly *name*; SystemExit with the names when none is, or no name was given."""
+    names = [str(reader) for reader in available]
+    if len(available) == 0:
+        raise SystemExit("[-] No PC/SC readers detected.")
+    if len(name) == 0:
+        raise SystemExit(f"[-] The pcsc transport needs --reader <name>, the reader's exact name. Available: {names}")
+    for reader in available:
+        if str(reader) == name:
+            return reader
+    raise SystemExit(f"[-] No PC/SC reader is named {name!r} (the name is matched exactly). Available: {names}")
+
+
+class _PcscTransport:
+    """A card in a PC/SC reader; the identity the safety gate checks is read from its EF.ICCID."""
+
+    def __init__(self, connection, *, probe_iccid: str = "", probe_imsi: str = "", reader_hold=None) -> None:
+        self._connection = connection
+        self._probe_iccid = str(probe_iccid or "").strip()
+        self._probe_imsi = str(probe_imsi or "").strip()
+        # The reader's lock across processes (yggdrasim_common/reader_locks.py), held while
+        # the transport lives, so an eSIM card session or another tool holding the reader
+        # refuses this one by name instead of being reset under.
+        self._reader_hold = reader_hold
+
+    def probe_card_identity(self) -> tuple[str, str]:
+        """Return (ICCID, IMSI): the ICCID read from the card, else the one --probe-iccid declares; --probe-imsi's IMSI."""
+        iccid = _read_card_iccid(self.transmit)
+        if len(iccid) == 0:
+            # A card that does not give EF.ICCID (locked, or not a UICC) is named by the operator's declaration.
+            iccid = self._probe_iccid
+        return iccid, self._probe_imsi
+
+    def transmit(self, apdu: bytes) -> tuple[bytes, int]:
+        response, sw1, sw2 = self._connection.transmit(list(apdu))
+        return bytes(response), (sw1 << 8) | sw2
+
+    def close(self) -> None:
+        """Disconnect from the card reader and release resources."""
+        try:
+            self._connection.disconnect()
+        except Exception as disconnect_error:
+            _LOGGER.warning(
+                "pcsc disconnect raised: %s: %s",
+                disconnect_error.__class__.__name__,
+                disconnect_error,
+            )
+        hold, self._reader_hold = self._reader_hold, None
+        if hold is not None:
+            hold.release()
+
+
+def _build_pcsc_transport(args: argparse.Namespace) -> _PcscTransport:
     try:
         from smartcard.System import readers  # type: ignore[import-not-found]
         from smartcard.CardConnection import CardConnection  # type: ignore[import-not-found]
@@ -118,50 +201,22 @@ def _build_pcsc_transport(args: argparse.Namespace):
             f"Underlying error: {error}"
         )
 
-    reader_hint = str(args.reader or "").strip().lower()
-    available = list(readers())
-    if len(available) == 0:
-        raise SystemExit("[-] No PC/SC readers detected.")
-    chosen = None
-    for reader in available:
-        if len(reader_hint) == 0 or reader_hint in str(reader).lower():
-            chosen = reader
-            break
-    if chosen is None:
-        raise SystemExit(
-            f"[-] No PC/SC reader matches hint {reader_hint!r}. "
-            f"Available: {[str(r) for r in available]}"
-        )
-    connection = chosen.createConnection()
-    connection.connect(CardConnection.T0_protocol | CardConnection.T1_protocol)
+    from yggdrasim_common import reader_locks
 
-    class _PcscTransport:
-        def probe_card_identity(self) -> tuple[str, str]:
-            # ICCID read is delegated; a full ETSI SELECT dance is
-            # outside the scope of this fuzzer. The operator must
-            # supply the identity through --probe-iccid / --probe-imsi
-            # when the card is locked and cannot be queried.
-            """Read the ATR and ICCID from the target card and return a summary dict."""
-            probe_iccid = str(args.probe_iccid or "").strip()
-            probe_imsi = str(args.probe_imsi or "").strip()
-            return probe_iccid, probe_imsi
-
-        def transmit(self, apdu: bytes) -> tuple[bytes, int]:
-            response, sw1, sw2 = connection.transmit(list(apdu))
-            return bytes(response), (sw1 << 8) | sw2
-
-        def close(self) -> None:
-            """Disconnect from the card reader and release resources."""
-            try:
-                connection.disconnect()
-            except Exception as disconnect_error:
-                _LOGGER.warning(
-                    "pcsc disconnect raised: %s: %s",
-                    disconnect_error.__class__.__name__,
-                    disconnect_error,
-                )
-
-    return _PcscTransport()
+    chosen = _choose_reader(list(readers()), str(args.reader or "").strip())
+    try:
+        hold = reader_locks.acquire(str(chosen), f"yggdrasim-apdu-fuzzer (pid {os.getpid()})", long_running=True)
+    except reader_locks.ReaderBusyError as busy:
+        raise SystemExit(f"[-] {busy}") from busy
+    try:
+        connection = chosen.createConnection()
+        connection.connect(CardConnection.T0_protocol | CardConnection.T1_protocol)
+    except BaseException:
+        hold.release()
+        raise
+    return _PcscTransport(
+        connection, probe_iccid=args.probe_iccid, probe_imsi=args.probe_imsi, reader_hold=hold
+    )
 
 
 def _parse_corpus(args: argparse.Namespace) -> Corpus:
@@ -258,17 +313,17 @@ def _build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--reader",
         default="",
-        help="PC/SC reader substring match (pcsc transport only).",
+        help="PC/SC reader, its exact name (pcsc transport only; required there).",
     )
     parser.add_argument(
         "--probe-iccid",
         default="",
-        help="PC/SC only: skip the SELECT dance and declare the ICCID manually.",
+        help="PC/SC only: the ICCID of a card that does not give its EF.ICCID (the read wins otherwise).",
     )
     parser.add_argument(
         "--probe-imsi",
         default="",
-        help="PC/SC only: skip the SELECT dance and declare the IMSI manually.",
+        help="PC/SC only: declare the card's IMSI for an --allow-imsi match (it is not read).",
     )
     parser.add_argument(
         "--null-iccid",

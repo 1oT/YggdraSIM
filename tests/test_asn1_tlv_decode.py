@@ -26,6 +26,13 @@ def _tlv(tag_hex: str, value: bytes) -> bytes:
 
 
 class Asn1TlvDecodeTests(unittest.TestCase):
+    def test_profile_class_names_follow_the_asn1(self) -> None:
+        # SGP.22 v2.7 ProfileClass ::= INTEGER {test(0), provisioning(1), operational(2)}.
+        for number, name in ((0, "test"), (1, "provisioning"), (2, "operational")):
+            metadata = _tlv("BF25", _tlv("95", bytes([number])))
+            item = decode_bytes(metadata)["items"][0]["items"][0]
+            self.assertEqual(item["decoded"], {"profileClass": number, "name": name})
+
     def test_generic_sequence_decodes_universal_values(self) -> None:
         decoded = decode_bytes(bytes.fromhex("3006020105040141"))
 

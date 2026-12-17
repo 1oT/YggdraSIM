@@ -161,13 +161,32 @@ def _rfu_pe_loads() -> bool:
         return False
 
 
+def _gfm_created_df_is_selected() -> bool:
+    """TCA SAIP v3.4.1 §8.3.5: the EF created after a DF, no filePath between, is in that DF."""
+    from pySim.esim.saip import ProfileElementGFM
+
+    commands = [[
+        ("createFCP", {"fileDescriptor": b"\x78\x21", "fileID": b"\x7f\x2f",
+                       "securityAttributesReferenced": b"\x01", "pinStatusTemplateDO": b"\x01\x0a"}),
+        ("createFCP", {"fileDescriptor": b"\x41\x21", "fileID": b"\x6f\x01",
+                       "securityAttributesReferenced": b"\x01", "efFileSize": b"\x02"}),
+    ]]
+    try:
+        pe = ProfileElementGFM({"gfm-header": {"identification": 1}, "fileManagementCMD": commands})
+        pe.pe2files()
+        ef = next(item for item in pe.files.values() if item.fid == 0x6F01)
+    except (*_PROBE_ERRORS, StopIteration):
+        return False
+    return list(ef.path) == [0x3F00, 0x7F2F]
+
+
 def require_pinned_pysim_fixes() -> None:
     """Refuse a pySim without the fixes of the pinned hampushellsberg-dev/pysim.
 
     The defects in ``upstream_patches/osmocom-pysim-*`` are fixed in the
     pinned pySim, and YggdraSIM no longer works around them. A pySim from
     elsewhere -- an older checkout under ``pysim/``, a stock upstream
-    install -- decodes and encodes such profiles wrongly, so eight of the
+    install -- decodes and encodes such profiles wrongly, so nine of the
     fixes are checked by their effect and the missing ones named in
     :class:`PinnedPySimFixesMissing`.
     """
@@ -197,6 +216,8 @@ def require_pinned_pysim_fixes() -> None:
         missing.append("osmocom-pysim-saip-optimised-body-encoding (fillFileOffset beyond UInt16)")
     if not _rfu_pe_loads():
         missing.append("osmocom-pysim-saip-empty-pe-body")
+    if not _gfm_created_df_is_selected():
+        missing.append("osmocom-pysim-saip-gfm-df-select")
     if missing:
         raise PinnedPySimFixesMissing(
             f"the pySim imported from {getattr(pySim, '__file__', '?')} lacks the fixes of "

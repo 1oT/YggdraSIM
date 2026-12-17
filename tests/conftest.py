@@ -58,6 +58,13 @@ if "YGGDRASIM_LOCAL_EIM_STORE" not in os.environ:
     os.environ["YGGDRASIM_LOCAL_EIM_STORE"] = _LOCAL_EIM_STORE
     atexit.register(shutil.rmtree, _LOCAL_EIM_STORE, True)
 
+# The Local OTA platform store (``~/.yggdrasim/local_ota``) holds the
+# operator's card records, key sets and operation queue; a test run gets its own.
+if "YGGDRASIM_LOCAL_OTA_STORE" not in os.environ:
+    _LOCAL_OTA_STORE = tempfile.mkdtemp(prefix="yggdrasim-tests-local-ota-")
+    os.environ["YGGDRASIM_LOCAL_OTA_STORE"] = _LOCAL_OTA_STORE
+    atexit.register(shutil.rmtree, _LOCAL_OTA_STORE, True)
+
 
 # The repo ``plugins/`` directory is a runtime-loaded namespace package
 # (no __init__.py by design -- see ``yggdrasim_common/plugin_runtime.py``),

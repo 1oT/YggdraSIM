@@ -309,7 +309,7 @@ def build_profile_installation_success(
 
 # The first command of a card session: TERMINAL CAPABILITY declaring the IPAd
 # (GSMA SGP.32 v1.3 §3.8.2), pinned by tests/test_scp11_ipad_declaration.py.
-IPAD_DECLARATION = "LOCAL: TERMINAL CAPABILITY (IPAd)"
+IPAD_DECLARATION = "LOCAL: TERMINAL CAPABILITY (LPAd and IPAd)"
 
 
 class FakeApduChannel:
@@ -594,7 +594,8 @@ class LocalAccessSessionTests(unittest.TestCase):
             session.TAG_ICCID,
             "98888011111111111111",
         )
-        expected_apdu = bytes([0x80, 0xE2, 0x91, 0x00, len(expected_payload)]) + expected_payload
+        # SGP.22 v3.1 clause 5.7.2 Table 47: Le '00' closes the case 4 command.
+        expected_apdu = bytes([0x80, 0xE2, 0x91, 0x00, len(expected_payload)]) + expected_payload + b"\x00"
 
         self.assertEqual(response, b"")
         self.assertEqual(session.apdu_channel.send_calls[0][0], IPAD_DECLARATION)
@@ -644,8 +645,8 @@ class LocalAccessSessionTests(unittest.TestCase):
             session.TAG_ICCID,
             encoded_iccid,
         )
-        self.assertTrue(session.apdu_channel.send_calls[2][1].endswith(disable_payload))
-        self.assertTrue(session.apdu_channel.send_calls[4][1].endswith(delete_payload))
+        self.assertTrue(session.apdu_channel.send_calls[2][1].endswith(disable_payload + b"\x00"))
+        self.assertTrue(session.apdu_channel.send_calls[4][1].endswith(delete_payload + b"\x00"))
         self.assertEqual(session.last_profile_state_steps, ("DisableProfile", "DeleteProfile"))
 
     def test_delete_profile_sends_only_the_delete_for_a_disabled_target(self):
@@ -854,7 +855,7 @@ class LocalAccessSessionTests(unittest.TestCase):
         cancel_apdu = channel.send_calls[-1][1]
         self.assertTrue(cancel_apdu.startswith(bytes.fromhex("80E29100")))
         self.assertIn(bytes.fromhex("BF41"), cancel_apdu)
-        self.assertTrue(cancel_apdu.endswith(bytes.fromhex("810102")))
+        self.assertTrue(cancel_apdu.endswith(bytes.fromhex("810102" "00")))
 
     def test_send_retrieve_store_data_uses_chunked_transport_for_large_payload(self):
         channel = CaptureApduChannel()
@@ -1812,20 +1813,18 @@ class LocalAccessSessionTests(unittest.TestCase):
         payload = build_store_metadata_request_payload(metadata_document)
         self.assertEqual(len(payload["notificationConfigurationInfo"]), 1)
         notif_bits = payload["notificationConfigurationInfo"][0]["profileManagementOperation"]
-        # asn1tools reads the tuple as (payload, significant-bit count). The
-        # eight NotificationEvent flags give 8, not the unused-bit 0 the packer
-        # used to return -- which asn1tools encoded as an empty BIT STRING,
-        # dropping the events the document asked for.
+        # asn1tools reads the tuple as (payload, significant-bit count); the
+        # count ends at the last bit set, as DER removes trailing 0 bits.
         self.assertEqual(
             notif_bits,
-            (b"\x70", 8),
+            (b"\x70", 4),
             "NotificationEvent bits 1,2,3 (enable,disable,delete) per ASN.1",
         )
 
         decoded = decode_rsp_type("StoreMetadataRequest", encoded)
         self.assertEqual(
             decoded["notificationConfigurationInfo"][0]["profileManagementOperation"],
-            (b"\x70", 8),
+            (b"\x70", 4),
             "the requested events must survive the encoder, not encode empty",
         )
         self.assertEqual(decoded["iccid"], bytes.fromhex("98888011111111111121"))
@@ -1842,9 +1841,9 @@ class LocalAccessSessionTests(unittest.TestCase):
         self.assertEqual(decoded["profileOwner"]["mccMnc"], bytes.fromhex("99F999"))
         self.assertEqual(decoded["profileOwner"]["gid1"], bytes.fromhex("FFFFFFFFFFFFFFFF"))
         self.assertEqual(decoded["profileOwner"]["gid2"], bytes.fromhex("FFFFFFFFFFFFFFFF"))
-        # PprIds defines three bits, so the BIT STRING declares three -- not
-        # the five the unused-bit count used to be mistaken for.
-        self.assertEqual(decoded["profilePolicyRules"], (b"\x00", 3))
+        # No policy rule is set, so the OPTIONAL profilePolicyRules is left out; the
+        # three-bit PprIds of a set rule is pinned in tests/test_metadata_codec.py.
+        self.assertNotIn("profilePolicyRules", decoded)
         self.assertEqual(len(decoded["notificationConfigurationInfo"]), 1)
         notification_entry = decoded["notificationConfigurationInfo"][0]
         self.assertEqual(notification_entry["notificationAddress"], "")
@@ -2949,7 +2948,7 @@ class LocalAccessSessionTests(unittest.TestCase):
         enable_apdu = events[2][1]
         self.assertEqual(enable_apdu[:4], bytes.fromhex("80E29100"))
         self.assertTrue(
-            enable_apdu.endswith(bytes.fromhex("BF3111A00C5A0A98888011111111111121810100")),
+            enable_apdu.endswith(bytes.fromhex("BF3111A00C5A0A98888011111111111121810100" "00")),
             enable_apdu.hex().upper(),
         )
         self.assertEqual(session.state.auto_enable_status, "enabled")

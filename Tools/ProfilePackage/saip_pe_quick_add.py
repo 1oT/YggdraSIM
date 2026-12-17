@@ -14,6 +14,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Tuple
 
+from .saip_pe_identification import assign_free_identification, pe_header_dict
 from .saip_json_codec import (
     _DOCUMENT_META_KEYS,
     base_pe_type,
@@ -291,8 +292,9 @@ def _copy_document_meta(source_document: dict[str, Any], target_document: dict[s
 
 
 def _build_document_from_pes(pes: Any, source_document: dict[str, Any]) -> dict[str, Any]:
+    # No renumbering: every PE keeps the identification its issuer gave it,
+    # the number an eUICC names in PEStatus (saip_pe_identification).
     pes._process_pelist()
-    pes.renumber_identification()
     out_document = build_decoded_document_from_sequence(
         pes,
         intro_lines=_normalized_intro_lines(source_document),
@@ -435,8 +437,13 @@ def paste_pe_snapshot(
     snapshot: dict[str, Any],
     anchor_key: str | None = None,
     insert_after: bool = True,
+    blank: bool = False,
 ) -> dict[str, Any]:
-    """Paste the quick-add buffer PE snapshot into the document at the cursor position."""
+    """Paste the quick-add buffer PE snapshot into the document at the cursor position.
+
+    The pasted PE takes an identification no other PE uses; it keeps its own
+    when that one is free, unless ``blank`` says the number is a constructor's.
+    """
     ensure_workspace_pysim_on_path(workspace_root)
     pe_type = str(snapshot.get("type", "")).strip()
     if len(pe_type) == 0:
@@ -452,6 +459,10 @@ def paste_pe_snapshot(
     )
     new_pe = _build_pe_from_snapshot(snapshot, pes)
     new_pe.pe_sequence = pes
+    if pe_header_dict(new_pe) is not None and assign_free_identification(
+        new_pe, pes.pe_list, keep_own=not blank,
+    ) is None:
+        raise ValueError("No free PE identification is left (TCA SAIP v3.4.1 §8.1.3: UInt15).")
     pes.pe_list.insert(insert_index, new_pe)
     return _build_document_from_pes(pes, document)
 
@@ -2652,4 +2663,5 @@ def insert_blank_pe_for_menu_id(
         snapshot=snapshot,
         anchor_key=target_anchor,
         insert_after=target_after,
+        blank=True,
     )

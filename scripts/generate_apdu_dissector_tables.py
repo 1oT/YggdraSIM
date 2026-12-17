@@ -900,6 +900,9 @@ def collect_tables(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
         "requires_data": _set_literal(
             parsed["apdu_tables"], "APDU_REQUIRES_DATA", SOURCES["apdu_tables"]
         ),
+        "manage_lsi": _literal(
+            parsed["apdu_tables"], "MANAGE_LSI_OPERATIONS", SOURCES["apdu_tables"]
+        ),
         "proactive": _literal(
             parsed["stk_tables"], "PROACTIVE_COMMANDS", SOURCES["stk_tables"]
         ),
@@ -1056,6 +1059,7 @@ def render_tables_lua(repo_root: Path = REPO_ROOT) -> str:
         _render_int_keyed("PROACTIVE_COMMANDS", tables["proactive"]),
         _render_int_keyed("EVENT_NAMES", tables["events"]),
         _render_int_keyed("REFRESH_QUALIFIERS", tables["refresh"]),
+        _render_int_keyed("MANAGE_LSI_OPERATIONS", tables["manage_lsi"]),
         _render_int_keyed("TLS_CONTENT_TYPES", tables["tls_content_types"]),
         _render_int_keyed("TLS_ALERT_LEVELS", tables["tls_alert_levels"]),
         _render_int_keyed("TLS_ALERT_DESCRIPTIONS", tables["tls_alert_descriptions"]),

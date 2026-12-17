@@ -89,6 +89,7 @@ views/saip/variable-editor-modal.css
 views/saip/pe-library-modal.css
 views/saip/bitmask-editor.css
 views/saip/find-overlay.css
+views/saip/json-find.css
 views/saip/sd-tlv-breakdown.css
 views/saip/token-editor.css
 views/saip/placeholder-picker.css
@@ -113,6 +114,7 @@ views/eim-local.css
 views/scp11-live.css
 layout/topbar-readers.css
 views/reader-pill.css
+views/esim-ports.css
 views/breadcrumbs-squish.css
 views/env-flags.css
 views/guides-modal.css

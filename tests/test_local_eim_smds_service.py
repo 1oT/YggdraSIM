@@ -19,6 +19,7 @@ import os
 import socket
 import ssl
 import tempfile
+import time
 import types
 import unittest
 import urllib.request
@@ -483,7 +484,10 @@ class RelayTests(_Service):
         forged = self.euicc.respond({"serverSigned1": _b64(ok.server_signed1)},
                                     signing_key=ec.generate_private_key(ec.SECP256R1()))
         answer = self.relay.handle(esipa.encode_authenticate_client_request(ok.transaction_id, forged))
-        self.assertEqual(answer, esipa.encode_authenticate_client_error(esipa.UNDEFINED_ERROR))
+        # SGP.22 v2.7 §5.8.2 Table 52: 8.1 / 6.1 (eUICC, Verification Failed) goes to the IPA as
+        # euiccSignatureInvalid(5) of AuthenticateClientErrorEsipa.
+        self.assertEqual(answer, esipa.encode_authenticate_client_error(5))
+        self.assertEqual(esipa.AUTHENTICATE_CLIENT_ERRORS[5], "euiccSignatureInvalid")
         failed = self.engine.operation(retrieval.id)
         self.assertNotEqual(failed.state, STATE_SUCCESS)
         self.assertIn("euiccSignature1 does not verify", failed.error)
@@ -584,7 +588,10 @@ class HttpClientRelayTests(RelayTests):
 
     def test_a_refusal_over_http_fails_the_retrieval_with_its_status_code(self) -> None:
         retrieval, _transaction_id, answer = self.retrieve(matching_id="NO-SUCH-EVENT")
-        self.assertEqual(answer, esipa.encode_authenticate_client_error(esipa.UNDEFINED_ERROR))
+        # SGP.22 v2.7 §5.8.2 Table 52: 8.9.5 / 3.9 (Event Record, Unknown) is eventIdUnknown(56) of
+        # AuthenticateClientErrorEsipa, read from the JSON binding's statusCodeData.
+        self.assertEqual(answer, esipa.encode_authenticate_client_error(56))
+        self.assertEqual(esipa.AUTHENTICATE_CLIENT_ERRORS[56], "eventIdUnknown")
         failed = self.engine.operation(retrieval.id)
         self.assertNotEqual(failed.state, STATE_SUCCESS)
         # the function execution status of the JSON binding names the row: Event Record - Unknown
@@ -914,6 +921,10 @@ class CardFacingTlsTests(BundleTests):
         self.assertEqual(es9_asn1.decode_authenticate_client_es11_response(answer),
                          (ok.transaction_id, [("EVENT-1", SMDP_ADDRESS)]))
         self.assertTrue(any("ES11 ASN.1 AuthenticateClient" in line for line in lines), lines[-6:])
+        # The listener writes the row in the connection's thread once the session is over.
+        deadline = time.monotonic() + 30
+        while not self.engine.store.handshakes() and time.monotonic() < deadline:
+            time.sleep(0.02)
         handshake, = self.engine.store.handshakes()
         self.assertEqual((handshake.leaf, handshake.outcome, handshake.requests), ("CERT.DS.TLS", "completed", 2))
 

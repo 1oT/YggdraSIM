@@ -42,7 +42,7 @@ requests>=2.31,<3.0
 # pin the deliberate divergences. Upstream does not publish wheels;
 # the install pulls hampushellsberg-dev/pysim from GitHub: osmocom pySim
 # master with the upstream_patches/osmocom-pysim-* fixes on top.
-pySim @ git+https://github.com/hampushellsberg-dev/pysim.git@3322531ecb506956dbbb13bb9122152fac7db47e
+pySim @ git+https://github.com/hampushellsberg-dev/pysim.git@8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9
 
 # Interactive TUI
 textual>=0.47.0

@@ -696,7 +696,35 @@ class FileSystemController:
         # Names the shipped seed knows and the workspace file does not are
         # merged in here; existing entries keep their FIDs and their order.
         self._merge_fid_file(mapping, Config.shipped_fids_seed_path(), new_names_only=True)
+        # A seed DF the scan tree takes in lists its files by path, and a path
+        # is selected segment by segment through this map, so a name the
+        # workspace holds elsewhere under another FID gains the seed's FID as
+        # a later candidate (EF_KC: '4F20' in DF GSM-ACCESS, '6F20' in DF GSM).
+        # The workspace never described these files, so no operator choice is
+        # overridden.
+        added: List[Dict[str, Any]] = []
+        try:
+            self._load_tree_structure(added=added)
+        except (OSError, UnicodeDecodeError):
+            # The merge above has already warned about an unreadable file.
+            added = []
+        for node in added:
+            self._append_node_fids(mapping, node)
         return mapping
+
+    @classmethod
+    def _append_node_fids(cls, mapping: Dict[str, List[str]], node: Dict[str, Any]) -> None:
+        name = str(node.get("name", ""))
+        names = [name]
+        if name.startswith("EF_"):
+            names.append(name[3:])
+        for target in names:
+            entry = mapping.setdefault(target, [])
+            for fid in node.get("fids", []):
+                if fid not in entry:
+                    entry.append(fid)
+        for child in node.get("children", []) or []:
+            cls._append_node_fids(mapping, child)
 
     def _merge_fid_file(
         self,
@@ -768,22 +796,63 @@ class FileSystemController:
         except Exception as e:
             print(f"[Warning] Failed to load fids.txt: {e}")
 
-    def _load_tree_structure(self):
+    def _load_tree_structure(self, added: Optional[List[Dict[str, Any]]] = None):
         """Build the scan tree from the workspace ``fids.txt``, then the shipped seed.
 
         The workspace copy is seeded once and then belongs to the operator, so
         an install that predates a shipped-seed addition would otherwise be
         able to select a name that never appears in the tree. Sub-trees whose
-        root name the workspace file does not carry are appended; nothing the
-        operator wrote is moved or dropped.
+        root name the workspace file does not carry are appended, and so are
+        seed DFs missing under a DF both files name (DF GSM under MF, added to
+        the seed after many workspaces were made); nothing the operator wrote
+        is moved or dropped. *added*, when given, collects the seed nodes
+        taken in.
         """
         roots = self._parse_tree_file(Config.FIDS_FILE)
-        known = {str(node.get("name", "")) for node in roots}
+        known = {str(node.get("name", "")): node for node in roots}
         for node in self._parse_tree_file(Config.shipped_fids_seed_path()):
-            if str(node.get("name", "")) in known:
+            existing = known.get(str(node.get("name", "")))
+            if existing is None:
+                roots.append(node)
+                if added is not None:
+                    added.append(node)
                 continue
-            roots.append(node)
+            self._merge_seed_directories(existing, node, added)
         return roots
+
+    @classmethod
+    def _merge_seed_directories(
+        cls,
+        existing: Dict[str, Any],
+        seed: Dict[str, Any],
+        added: Optional[List[Dict[str, Any]]] = None,
+    ) -> None:
+        """Add the seed's directories that a same-named workspace DF lacks.
+
+        Only nodes with children (DFs) are added, and only when no workspace
+        sibling carries the same name or one of its FIDs: an operator may have
+        renamed or deleted a leaf on purpose, and that edit must hold.
+        """
+        children = existing.setdefault("children", [])
+        for seed_child in seed.get("children", []) or []:
+            name = str(seed_child.get("name", ""))
+            match = None
+            for child in children:
+                if str(child.get("name", "")) == name:
+                    match = child
+                    break
+            if match is not None:
+                if match.get("children") and seed_child.get("children"):
+                    cls._merge_seed_directories(match, seed_child, added)
+                continue
+            if not seed_child.get("children"):
+                continue
+            seed_fids = set(seed_child.get("fids", []))
+            if any(seed_fids & set(child.get("fids", [])) for child in children):
+                continue
+            children.append(seed_child)
+            if added is not None:
+                added.append(seed_child)
 
     @staticmethod
     def _parse_tree_file(path: str):

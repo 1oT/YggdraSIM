@@ -69,7 +69,7 @@ class BatchEntryReaderTests(unittest.TestCase):
             with mock.patch("sys.stdin", io.StringIO("PATHS\n# skip\nEXIT\n")):
                 scp11_eim_local_main.entry_stdin()
 
-        mocked_entry_cmd.assert_called_once_with("PATHS; EXIT")
+        mocked_entry_cmd.assert_called_once_with("PATHS; EXIT", reader_name="", reader_index=None)
 
 
 class StandaloneRouteTests(unittest.TestCase):

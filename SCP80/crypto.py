@@ -22,10 +22,9 @@
 # CMAC truncation rules) live in one upstream place. The SMS-PP command
 # packet ``OtaPacketBuilder`` emits (TS 31.115 §4.2 table 1: 2-octet
 # CPL, null CHI, 1-octet CHL) is byte-identical to pySim's
-# ``OtaDialectSms.encode_cmd`` for a cryptographic-checksum SPI. The one
-# divergence is that the builder always emits an 8-octet CC where pySim
-# honours an SPI asking for a redundancy check; see
-# tests/test_scp80_pysim_parity.py.
+# ``OtaDialectSms.encode_cmd`` for a cryptographic-checksum SPI and for a
+# CRC 32 redundancy check; see tests/test_scp80_pysim_parity.py. The CRCs
+# of a redundancy check are computed here (pySim has CRC 32 only).
 from pySim.ota import (
     OtaAlgoAuthAES as _PysimAuthAES,
     OtaAlgoAuthDES3 as _PysimAuthDES3,
@@ -52,6 +51,90 @@ def _build_pysim_otak(algo_crypt: str, algo_auth: str, key: bytes) -> "_PysimOta
         kid_idx=1,
         kid=key,
     )
+
+
+# TS 102 225 v19 clause 5.1.1, SPI first octet b2-b1: the RC/CC/DS the packet carries.
+CHECKSUM_NONE = 0
+CHECKSUM_RC = 1
+CHECKSUM_CC = 2
+CHECKSUM_DS = 3
+# The 8-octet cryptographic checksum of the triple DES MAC and the AES CMAC
+# (clause 5.1.3.1; pySim's ``OtaAlgoAuth*`` truncate to it).
+CC_LENGTH = 8
+
+
+def _crc(data: bytes, wide: bool) -> bytes:
+    """CRC 16 or CRC 32 of TS 102 225 v19 clause 5.1.3.2 (ISO/IEC 13239).
+
+    The least significant bit of each octet is the most significant term,
+    the register starts at all ones and is inverted at the end, and the
+    register's highest octet is the first of the field (Annex B: '01 02 03
+    04 05' gives '22 EC' and '47 0B 99 F4').
+    """
+    width = 32 if wide else 16
+    poly = 0xEDB88320 if wide else 0x8408
+    mask = (1 << width) - 1
+    value = mask
+    for octet in bytes(data):
+        value ^= octet
+        for _ in range(8):
+            if value & 1:
+                value = (value >> 1) ^ poly
+            else:
+                value >>= 1
+    return (value ^ mask).to_bytes(width // 8, "big")
+
+
+def rc_length(kid_indicator: int) -> int:
+    """Octets of the redundancy check a KID names (clause 5.1.3.2): 2 for CRC 16, 4 for CRC 32.
+
+    b2-b1 '01' names a CRC and b4-b3 '00' CRC 16, '01' CRC 32. An algorithm
+    known implicitly, a proprietary one or a reserved coding is refused:
+    the sender cannot compute what it does not know.
+    """
+    if kid_indicator & 0x03 != 0x01:
+        raise ValueError(
+            f"KID {kid_indicator:02X} names no CRC (b2-b1 '01', TS 102 225 v19 clause 5.1.3.2); "
+            "a redundancy check needs CRC 16 ('x1') or CRC 32 ('x5')."
+        )
+    algorithm = (kid_indicator >> 2) & 0x03
+    if algorithm == 0:
+        return 2
+    if algorithm == 1:
+        return 4
+    raise ValueError(f"KID {kid_indicator:02X}: b4-b3 '{algorithm:02b}' is a reserved CRC (TS 102 225 v19 clause 5.1.3.2).")
+
+
+def checksum_length(kind: int, kid_indicator: int) -> int:
+    """Octets of the RC/CC/DS *kind* (SPI1 b2-b1 or SPI2 b4-b3) with the KID's algorithm (clauses 5.1.1, 5.1.3).
+
+    A digital signature ('11') is reserved in clause 5.1.1 and has no KID
+    coding, so none is made or checked here.
+    """
+    if kind == CHECKSUM_NONE:
+        return 0
+    if kind == CHECKSUM_RC:
+        return rc_length(kid_indicator)
+    if kind == CHECKSUM_CC:
+        return CC_LENGTH
+    raise ValueError(
+        "RC/CC/DS '11' is reserved for a digital signature (TS 102 225 v19 clause 5.1.1); none is made or checked here."
+    )
+
+
+def compute_rc(kid_indicator: int, data: bytes) -> bytes:
+    """The redundancy check a KID names over *data* (TS 102 225 v19 clause 5.1.3.2)."""
+    return _crc(data, rc_length(kid_indicator) == 4)
+
+
+def spi1_checksum(spi1: int) -> int:
+    """SPI first octet b2-b1 (clause 5.1.1): CHECKSUM_NONE, _RC, _CC or _DS."""
+    return spi1 & 0x03
+
+
+def spi1_ciphered(spi1: int) -> bool:
+    """SPI first octet b3 (clause 5.1.1): the Command Packet is ciphered."""
+    return bool(spi1 & 0x04)
 
 
 class CryptoEngine:

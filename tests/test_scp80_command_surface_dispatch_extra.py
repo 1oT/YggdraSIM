@@ -98,6 +98,9 @@ class OtaShellCommandSurfaceDispatchExtraTests(unittest.TestCase):
         "script": ("script tests/demo_script.txt", "do_script", ("tests/demo_script.txt",)),
         "ota": ("ota 00A40400", "do_ota", ("00A40400",)),
         "help": ("help", "do_help", ()),
+        "counters": ("counters import p.der", "do_counters", ("import", "p.der")),
+        "ports": ("ports", "do_ports", ()),
+        "port": ("port 2", "do_port", ("2",)),
     }
 
     def test_command_cases_cover_all_public_do_handlers(self) -> None:

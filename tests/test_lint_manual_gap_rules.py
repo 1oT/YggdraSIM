@@ -457,11 +457,14 @@ class ProfileHeaderVersionTests(unittest.TestCase):
         doc = self._make_doc_with_version(major=5, minor=7)
         self.assertIn("YRL-HDR-006", _codes(doc))
 
-    def test_hdr006_warns_on_iot_options_pre_v33(self) -> None:
+    def test_iot_options_pre_v33_is_a_version_warning(self) -> None:
+        # iotOptions arrives in TCA SAIP v3.3.1: on a 3.1 header it is an
+        # element of a later minor version (YRL-VER-002), not a bad pair.
         doc = self._make_doc_with_version(
             major=3, minor=1, iot_options={"pix": {"hex": "0102030405060708090A0B"}}
         )
-        self.assertIn("YRL-HDR-006", _codes(doc))
+        self.assertIn("YRL-VER-002", _codes(doc))
+        self.assertNotIn("YRL-HDR-006", _codes(doc))
 
     def test_hdr006_quiet_on_iot_options_v33(self) -> None:
         doc = self._make_doc_with_version(

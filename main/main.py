@@ -77,6 +77,7 @@ from yggdrasim_common.card_backend import (  # noqa: E402
     SIM_ISDR_CONFIG_ENV,
     SIM_PROFILE_STORE_ENV,
     SIM_QUIRKS_ENV,
+    available_card_backends,
     describe_card_backend,
     get_card_backend,
     get_card_backend_source,
@@ -94,7 +95,9 @@ from yggdrasim_common.card_backend import (  # noqa: E402
     get_sim_profile_store_path_source,
     get_sim_quirks_path,
     get_sim_quirks_source,
+    is_known_card_backend,
     is_sim_quirks_disabled,
+    is_virtual_card_backend,
     set_card_backend,
     set_sim_eim_identity_path,
     set_sim_euicc_store_root,
@@ -278,7 +281,7 @@ def _quirks_value_display() -> str:
 
 def _build_active_backend_banner_lines() -> list[str]:
     backend_summary = describe_card_backend()
-    backend_color = Colors.CYAN if get_card_backend() == "sim" else Colors.WARNING
+    backend_color = Colors.CYAN if is_virtual_card_backend() else Colors.WARNING
     backend_display = _format_value_source(backend_summary, get_card_backend_source())
     lines = [
         f" {Colors.BOLD}{Colors.WHITE}Active card backend:{Colors.ENDC} "
@@ -477,6 +480,12 @@ def _import_simulator_profile(
         return 1
 
 
+def _plugin_backend_menu_choices() -> dict[str, dict]:
+    """Menu keys P1, P2, ... for the card backends loaded plugins add, in name order."""
+    rows = [row for row in available_card_backends() if row.get("plugin")]
+    return {f"P{index}": row for index, row in enumerate(rows, start=1)}
+
+
 def configure_card_backend():
     while True:
         clear_screen()
@@ -520,6 +529,9 @@ def configure_card_backend():
         print("")
         print(f"  {Colors.GREEN}[1]{Colors.ENDC} Use physical card reader")
         print(f"  {Colors.CYAN}[2]{Colors.ENDC} Use simulated SIM card")
+        plugin_backend_choices = _plugin_backend_menu_choices()
+        for plugin_choice, plugin_row in plugin_backend_choices.items():
+            print(f"  {Colors.CYAN}[{plugin_choice}]{Colors.ENDC} Use {plugin_row['label']} (plugin backend {plugin_row['name']})")
         print(f"  {Colors.CYAN}[3]{Colors.ENDC} Set / clear ISDR config path")
         print(f"  {Colors.CYAN}[4]{Colors.ENDC} Set / clear quirks file path")
         if is_sim_quirks_disabled():
@@ -555,6 +567,15 @@ def configure_card_backend():
             set_card_backend("sim")
             print(
                 f"\n{Colors.GREEN}[+] Card backend set to simulated SIM card.{Colors.ENDC}"
+            )
+            print(f"    Backend summary: {describe_card_backend()}")
+            pause()
+            continue
+        if choice in plugin_backend_choices:
+            plugin_row = plugin_backend_choices[choice]
+            set_card_backend(plugin_row["name"])
+            print(
+                f"\n{Colors.GREEN}[+] Card backend set to {plugin_row['label']}.{Colors.ENDC}"
             )
             print(f"    Backend summary: {describe_card_backend()}")
             pause()
@@ -1160,6 +1181,16 @@ def _prompt_hil_bridge_view_mode() -> str:
         pause()
 
 
+def _prompt_hil_bridge_envelope_injection() -> bool:
+    """Ask whether this start offers ENVELOPE injection (POST /envelope); No unless answered y."""
+    print(
+        "\nENVELOPE injection lets the Local OTA platform's bridge route put an SMS-PP"
+        "\ndownload of this machine's on the card while a board is in a card session."
+    )
+    answer = input("Allow ENVELOPE injection for this session? [y/N]: ").strip().lower()
+    return answer in ("y", "yes")
+
+
 def _resolve_supervisor_quirks_env() -> tuple[str, str]:
     """Resolve the ``(YGGDRASIM_SIM_QUIRKS, YGGDRASIM_ALLOW_QUIRKS)`` pair
     that should be propagated to the HIL bridge supervisor unit.
@@ -1237,6 +1268,7 @@ def _resolve_hil_remote_card_service_settings(supervisor_state) -> tuple[str, st
 def _build_hil_bridge_service_options(
     gsmtap_enabled: bool = True,
     gsmtap_capture_path: str = "",
+    envelope_injection_enabled: bool = False,
 ) -> hil_bridge_runtime.HilBridgeUserServiceOptions:
     supervisor_state = hil_bridge_runtime.read_supervisor_state()
     python_executable = hil_bridge_runtime.guess_bridge_python_executable(
@@ -1309,6 +1341,7 @@ def _build_hil_bridge_service_options(
         uhubctl_port=uhubctl_port,
         modem_diag_device=hil_bridge_runtime.resolve_modem_diag_device(),
         apdu_timeout_ms=hil_bridge_runtime.resolve_apdu_timeout_service_setting(),
+        envelope_injection_enabled=bool(envelope_injection_enabled),
         documentation_path=documentation_path,
         environment_overrides=tuple(environment_overrides),
     )
@@ -1317,10 +1350,12 @@ def _build_hil_bridge_service_options(
 def _ensure_hil_bridge_user_service(
     gsmtap_enabled: bool = True,
     gsmtap_capture_path: str = "",
+    envelope_injection_enabled: bool = False,
 ) -> tuple[str, bool]:
     options = _build_hil_bridge_service_options(
         gsmtap_enabled=gsmtap_enabled,
         gsmtap_capture_path=gsmtap_capture_path,
+        envelope_injection_enabled=envelope_injection_enabled,
     )
     unit_text = hil_bridge_runtime.render_user_service_unit(options)
     written_path, unit_changed = hil_bridge_runtime.write_user_service_if_changed(
@@ -1670,12 +1705,17 @@ def _view_hil_bridge_live_stream(
         pause()
 
 
-def _start_hil_bridge_session(view_mode: str = "") -> None:
+def _start_hil_bridge_session(view_mode: str = "", envelope_injection: bool | None = None) -> None:
+    """Start the supervised HIL session; *envelope_injection* None asks when the mode was asked, else No."""
     requested_view_mode = _normalize_hil_bridge_view_mode(view_mode)
+    asked = False
     if len(requested_view_mode) == 0:
         requested_view_mode = _prompt_hil_bridge_view_mode()
+        asked = True
     if len(requested_view_mode) == 0:
         return
+    if envelope_injection is None:
+        envelope_injection = _prompt_hil_bridge_envelope_injection() if asked else False
     effective_view_mode = requested_view_mode
     if (
         effective_view_mode == _HIL_BRIDGE_VIEW_MODE_RAW_WIRESHARK
@@ -1708,6 +1748,7 @@ def _start_hil_bridge_session(view_mode: str = "") -> None:
         written_path, unit_changed = _ensure_hil_bridge_user_service(
             gsmtap_enabled=gsmtap_enabled,
             gsmtap_capture_path=requested_capture_path,
+            envelope_injection_enabled=bool(envelope_injection),
         )
     except Exception as e:
         print(f"\n{Colors.FAIL}[!] Could not start HIL session: {e}{Colors.ENDC}")
@@ -1746,6 +1787,7 @@ def _start_hil_bridge_session(view_mode: str = "") -> None:
         print(
             f"    View mode        : {_hil_bridge_view_mode_label(effective_view_mode)}"
         )
+        print(f"    ENVELOPE inject. : {'offered (POST /envelope)' if envelope_injection else 'off'}")
         print("    GSMTAP mirror    : UDP 4729")
         print(f"    Warm-up delay    : {warmup_seconds:.1f}s")
         print(
@@ -1777,6 +1819,7 @@ def _start_hil_bridge_session(view_mode: str = "") -> None:
         print(f"\n{Colors.GREEN}[+] HIL session started.{Colors.ENDC}")
     print(f"    User service path: {written_path}")
     print(f"    View mode        : {_hil_bridge_view_mode_label(effective_view_mode)}")
+    print(f"    ENVELOPE inject. : {'offered (POST /envelope)' if envelope_injection else 'off'}")
     print(f"    APDU relay URL   : {status_payload.get('apduUrl', '')}")
     card_backend = str(status_payload.get("cardBackend", "") or "").strip()
     if len(card_backend) > 0:
@@ -2947,10 +2990,6 @@ def run_scp03_report():
 def run_scp80():
     """Wrapper for modularized SCP80 Package."""
 
-    scp80_path = os.path.join(PROJECT_ROOT, "SCP80")
-    if scp80_path not in sys.path:
-        sys.path.insert(0, scp80_path)
-
     try:
         import SCP80
 
@@ -2970,6 +3009,22 @@ def run_scp80():
         pause()
 
 
+def run_ota_local():
+    """Wrapper for the Local OTA platform shell (SCP80 and SCP81 operation queues)."""
+    try:
+        import SCP80.ota_local.shell as ota_local_entry
+
+        importlib.reload(ota_local_entry)
+        ota_local_entry.run_standalone([])
+    except SystemExit:
+        pass
+    except QuitAllRequested:
+        raise
+    except Exception as e:
+        print(f"{Colors.FAIL}[!] Local OTA Error: {e}{Colors.ENDC}")
+        pause()
+
+
 def run_scp80_script():
     """Wrapper for SCP80 Script Execution."""
     clear_screen()
@@ -2977,10 +3032,6 @@ def run_scp80_script():
     script_path = input("Enter path to script file: ").strip()
     if not script_path:
         return
-
-    scp80_path = os.path.join(PROJECT_ROOT, "SCP80")
-    if scp80_path not in sys.path:
-        sys.path.insert(0, scp80_path)
 
     try:
         import SCP80
@@ -3427,6 +3478,7 @@ def main_menu():
             f"{Colors.GREEN}--- Administration ---{Colors.ENDC}",
             f"{Colors.GREEN} [1] Admin Shell - Local Management{Colors.ENDC}",
             f"{Colors.CYAN} [2] OTA Simulator - Remote Management{Colors.ENDC}",
+            f"{Colors.CYAN} [2B] Local OTA Platform - SCP80 / SCP81 queues{Colors.ENDC}",
             "",
             f"{Colors.HEADER}--- eSIM / eIM Management ---{Colors.ENDC}",
             f"{Colors.HEADER} [3A] eSIM Management Relay{Colors.ENDC}",
@@ -3501,6 +3553,9 @@ def _dispatch_main_menu_choice(choice: str) -> None:
         return
     if normalized_choice == "2":
         run_scp80()
+        return
+    if normalized_choice == "2B":
+        run_ota_local()
         return
     if normalized_choice == "3A":
         run_scp11_live()
@@ -3603,7 +3658,7 @@ def _build_cli_parser():
         "\n"
         "Environment variables:\n"
         "  YGGDRASIM_RUNTIME_ROOT   Force the frozen-runtime writable root.\n"
-        "  YGGDRASIM_CARD_BACKEND   Preselect reader|sim when no --card-backend is passed.\n"
+        "  YGGDRASIM_CARD_BACKEND   Preselect reader|sim|<plugin backend> when no --card-backend is passed.\n"
         "  YGGDRASIM_FLAVOR         Force clean|full|source when probing from a shared tree.\n"
         "  (launcher menu [E] lists and edits all supported YGGDRASIM_* flags)\n"
         "\n"
@@ -3669,9 +3724,10 @@ def _build_cli_parser():
     )
     parser.add_argument(
         "--card-backend",
-        choices=["reader", "sim"],
+        type=str,
         default=None,
-        help="Select whether card-facing modules use the physical reader or the simulated SIM backend. When omitted, the last saved selection is reused.",
+        metavar="{reader,sim,<plugin backend>}",
+        help="Select whether card-facing modules use the physical reader, the simulated SIM backend, or a card backend a loaded plugin adds. When omitted, the last saved selection is reused.",
     )
     parser.add_argument(
         "--sim-isdr-config",
@@ -3715,6 +3771,10 @@ def _build_cli_parser():
     _add_gui_arguments(parser)
     _add_card_bridge_arguments(parser)
     _add_remote_card_arguments(parser)
+    from yggdrasim_common.esim_port_args import add_esim_port_arguments
+
+    # Mirrored into the environment, so every module the launcher starts takes the port.
+    add_esim_port_arguments(parser)
     return parser
 
 
@@ -3893,8 +3953,8 @@ def _apply_launch_session_arguments(args) -> int | None:
 
     Every mode of the launcher reads them, the GUI ones included. The card
     backend and the simulator paths are set for this process only; the
-    saved selection changes in menu [C]. Returns 1 when the profile import
-    fails, else None.
+    saved selection changes in menu [C]. Returns 2 when --card-backend names
+    no backend, 1 when the profile import fails, else None.
     """
     # When --debug is passed, promote to a process-global default and
     # persist it.  When omitted, leave any previously persisted value
@@ -3906,6 +3966,16 @@ def _apply_launch_session_arguments(args) -> int | None:
     if card_backend_value is None:
         set_card_backend(get_card_backend(), persist=False)
     else:
+        # Plugin backends are known only once the plugins are loaded, so the
+        # value is checked here rather than by argparse ``choices``; an
+        # unknown name never falls back to the reader silently.
+        if not is_known_card_backend(card_backend_value):
+            known = ", ".join(row["name"] for row in available_card_backends())
+            print(
+                f"{Colors.FAIL}[-] --card-backend {card_backend_value!r} is not a card backend; "
+                f"choose one of: {known}.{Colors.ENDC}"
+            )
+            return 2
         set_card_backend(card_backend_value, persist=False)
     sim_isdr_config_value = getattr(args, "sim_isdr_config", None)
     if sim_isdr_config_value is not None:
@@ -4045,6 +4115,12 @@ def _apply_remote_card_arguments_with_log(args) -> None:
     state = _apply_remote_card_arguments(args)
     if len(state.get("url") or "") > 0:
         print(f"{Colors.CYAN}[i] {_describe_remote_card_state(state)}{Colors.ENDC}")
+    from yggdrasim_common.esim_port_args import apply_esim_port_arguments
+
+    try:
+        apply_esim_port_arguments(args)
+    except ValueError as error:
+        raise SystemExit(f"[!] {error}") from error
 
 
 def run_cli(argv=None):

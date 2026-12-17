@@ -261,7 +261,7 @@ The package executor pre-validates the inner list before running it:
 | `A7` | `configureImmediateEnable` | `87 configureImmediateEnableResult` |
 | `A8` | `setFallbackAttribute` | `8D setFallbackAttributeResult` |
 | `A9` | `unsetFallbackAttribute` | `8E unsetFallbackAttributeResult` |
-| `BF65` | `setDefaultDpAddress` | `BF65` with `80 ok(0)` / `80 invalidParam(1)` |
+| `BF65` | `setDefaultDpAddress` | `BF65` with `80 ok(0)` / `80 undefinedError(127)` (malformed, oversized, or immediate Profile enabling on) |
 
 `enable.rollbackFlag` is parsed and persisted: when present, the newly
 enabled profile is marked `rollback_armed` and the previously-enabled
@@ -276,7 +276,10 @@ AID is captured in `state.previous_enabled_aid` so a later
 `configureImmediateEnable` persists `state.immediate_enable_flag`,
 `state.immediate_enable_smdp_oid` (decoded to dotted form) and
 `state.immediate_enable_smdp_address` so subsequent reads via
-`GetEimConfigurationData` see the latest values.
+`GetEimConfigurationData` see the latest values, and `AuthenticateServer`
+compares a download's SM-DP+ with them (§5.9.6). The stored OID and address
+stay when the flag is switched off; `eUICCMemoryReset` with
+`resetImmediateEnableConfig` removes them (§5.9.5).
 
 ### Supported eCO operations
 
@@ -302,14 +305,14 @@ These are dispatched outside the BF51 package envelope:
 | `BF55` | `ES10b.GetEimConfigurationData` (§5.9.18) | Returns the stored eIM list. When the request carries the `searchCriteria.eimId [0] UTF8String` filter, the response is restricted to the matching row (or empty if no match). |
 | `BF58` | `ProfileRollback` (sniffed via primitive BOOLEAN body) | Reverts an `enable.rollbackFlag` swap; emits `cmdResult 80` `ok(0)` / `rollbackNotAllowed(1)`. Falls back to legacy UpdateEim STORE DATA when the body is constructed. |
 | `BF59` | `ConfigureImmediateProfileEnabling` (§5.9.17) | Sniffed from the legacy delete-eIM path: empty body, or `[0]` NULL, or any of `[1]` OID / `[2]` UTF8String present routes here. Persists `state.immediate_enable_flag` plus optional `defaultSmdpOid` / `defaultSmdpAddress`. Returns `BF59 80 01 RR` with `ok(0)`, or `associatedEimAlreadyExists(2)` when eIMs are configured. |
-| `BF5A` | `ImmediateEnable` (§5.9.15) | Requires `state.immediate_enable_flag` to be set, otherwise `immediateEnableNotAvailable(1)`. Selects the most recently-installed disabled Profile, swaps it into the enabled slot and emits the standard `enable` / `disable` notifications. Returns `noSessionContext(4)` when there is no candidate. |
+| `BF5A` | `ImmediateEnable` (§5.9.15) | Checks in the order of the clause: `noSessionContext(4)` unless the ES10 function before it, Notification retrieval aside, was the `LoadBoundProfilePackage` that ended an installation; `immediateEnableNotAvailable(1)` unless `AuthenticateServer` granted the immediate enabling for the Profile that installation added (§5.9.6: `state.immediate_enable_flag` set, no MatchingID in CtxParams1, the CERT.DPauth OID and the server address equal to `state.immediate_enable_smdp_oid` and `state.immediate_enable_smdp_address`, the address without case), and for an Emergency Profile with ecallIndication TRUE. Then it disables the Profile enabled until now, enables the downloaded one, clears any Profile Rollback authorisation and emits the `disable` / `enable` Notifications. The switch is made at once for either `refreshFlag`. `catBusy(5)`, a MAY, is not answered; a malformed request is `6A80`. |
 | `BF5B` | `EnableEmergencyProfile` (§5.9.22) | Returns `ecallNotAvailable(8)` when `iot_specific_info.ecall_supported` is `False` or no Profile carries `ecall_indication`. Returns `profileNotInDisabledState(2)` when the Emergency Profile is already enabled, or `undefinedError(127)` for malformed `refreshFlag`. On success, disables the currently enabled Profile, enables the Emergency Profile, latches `state.emergency_profile_active` plus `state.emergency_pre_aid`, and intentionally suppresses notifications per spec. |
 | `BF5C` | `DisableEmergencyProfile` (§5.9.23) | Returns `profileNotInEnabledState(2)` when no Emergency Profile is currently enabled, or `undefinedError(127)` for malformed `refreshFlag`. On success, restores the Profile recorded in `state.emergency_pre_aid`, clears the sticky flag, and emits the disable+enable notifications allowed by §5.9.23. |
 | `BF5D` | `ExecuteFallbackMechanism` | Swaps the currently-enabled profile with the profile carrying `fallback_attribute`. Records `previous_enabled_aid` so `BF5E` can return. |
 | `BF5E` | `ReturnFromFallback` | Disables the currently-enabled fallback profile and re-enables `previous_enabled_aid`. |
 | `BF5F` | `GetConnectivityParameters` (§5.9.24) | Reads the active Profile's `connectivity_params_http`. Empty bytes ⇒ `connectivityParametersError parametersNotAvailable(1)`. Populated ⇒ `ConnectivityParameters { httpParams [1] OCTET STRING }`. The same OCTET STRING is reused for CoAP per §5.9.24. |
 | `BF64` | `ES10b.eUICCMemoryReset` (SGP.32 §5.9.5) | Acts on every defined `resetOptions` bit: `0` deletes operational, `1`/`3` test, `4` provisioning Profiles; `2` clears `state.default_dp_address`; `5` reseeds `eim_entries` from the default identity; `6` clears the immediate-enable configuration. Notifications for deleted Profiles are queued. The response keeps the legacy `BF6400` empty form for backwards compatibility with the eim-local regression suite, while the side-effects on state remain spec-mandated. |
-| `BF65` | `SetDefaultDpAddress` (SGP.32 §5.9.25) | IoT-side counterpart of SGP.22 v3 `BF3F`. Updates `state.default_dp_address` from `[0] UTF8String`; an empty body resets the address. Returns `BF65 80 01 NN` with `ok(0)` or `undefinedError(127)` (oversized / malformed). |
+| `BF65` | `SetDefaultDpAddress` (SGP.32 v1.2 §5.9.25) | IoT-side counterpart of SGP.22 v3 `BF3F`. Updates `state.default_dp_address` from `[0] UTF8String`; an empty body resets the address. Returns `BF65 80 01 NN` with `ok(0)` or `undefinedError(127)` (oversized / malformed, or while immediate Profile enabling is on: the clause takes the function only while immediate enable is not configured; the stored default SM-DP+ data, which stays after a deactivation, does not refuse it). |
 
 Each of the BF58/BF5B/BF5C/BF5D/BF5E/BF59/BF5A/BF65 responses follows
 the `[N] SEQUENCE { result [0] INTEGER }` shape from §5.9.15 - §5.9.25,
@@ -1555,26 +1558,29 @@ launch result) from "browser ran and the user closed it later"
 (launch result `0x00`, termination cause set when the BROWSER
 TERMINATION envelope arrives).
 
-### Terminal Capability TLV decode (round 13)
+### Terminal Capability TLV decode
 
-ETSI TS 102 221 §11.1.19 ``TERMINAL CAPABILITY`` (CLA=0x80,
-INS=0xAA) carries a sequence of optional COMPREHENSION-TLV
-items describing terminal-side support. Round-13 decodes the
-well-known sub-tags into dedicated ``state.toolkit`` fields so
-an applet / test can answer "does the terminal advertise
-extended logical channels?" without walking the raw blob list:
+ETSI TS 102 221 v18.4 clause 11.1.19 ``TERMINAL CAPABILITY``
+(CLA=0x80, INS=0xAA) carries the terminal's capabilities inside
+the constructed template 'A9' (clause 11.1.19.2.0). The card
+latches the objects of clause 11.1.19.2 into dedicated
+``state.toolkit`` fields so an applet / test can answer "does the
+terminal advertise extended logical channels?" without walking the
+raw data:
 
-| Sub-tag | Latched into | Meaning |
+| Tag | Latched into | Meaning |
 | --- | --- | --- |
-| `0x80` | `terminal_power_supply` | TS 102 221 §11.1.19 byte 0 (logical-channel power class). |
-| `0x81` | `terminal_extended_logical_channels` | Maximum number of additional channels (`0xFF` = at least 19). |
-| `0x83` | `terminal_additional_interfaces` | Additional Interfaces Support (raw blob; varies per terminal). |
-| `0x87` / `0xA1` | `terminal_euicc_capabilities` | SGP.22 §3.4.2 eUICC related capabilities (RSP version + SVN). |
-| `0xA9` | `terminal_eutran_secure_channel` | E-UTRAN secure-channel keyset hint (raw blob). |
+| `0x80` | `terminal_power_supply` | Terminal power supply, clause 11.1.19.2.1: the first byte, the supply voltage class in use. |
+| `0x81` | `terminal_extended_logical_channels_declared` | Extended logical channels terminal support, clause 11.1.19.2.2: read as if it had zero length; its presence lets MANAGE CHANNEL assign channels 4 to 19. |
+| `0x82` | `terminal_additional_interfaces` | Additional interfaces support, clause 11.1.19.2.3 (raw value). |
+| `0x83` | `terminal_euicc_capabilities` | Terminal capabilities for eUICC as GSMA SGP.22 defines them, clause 11.1.19.2.4 (raw value). |
+| `0x84` | `terminal_sgp32_euicc_capabilities` | Terminal capabilities for eUICC as GSMA SGP.32 defines them, clause 11.1.19.2.4 (raw value). |
 
-The raw payload is still appended to ``terminal_capabilities``
-so existing introspection paths keep working. Truncated TLVs
-abort the loop without crashing the dispatcher.
+Private objects (b8 and b7 of the tag set) and any other tag are
+skipped. An object sent outside an 'A9' is read with the same tag
+meanings. The last data field is kept as sent in
+``terminal_capability``; the decoded fields are cleared at card
+reset. A truncated TLV ends the walk without failing the command.
 
 ### Additional ISIM EFs (round 13)
 

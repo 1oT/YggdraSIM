@@ -13,14 +13,37 @@ JSON uses pySim ProfileElement.decoded field names (asn1tools structures) plus
 
 from __future__ import annotations
 
+import functools
 import os
 import pathlib
 import shutil
 import subprocess
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
     from .saip_tool import SaipToolBridge
+
+
+def _skip_once_stopped(handler: Callable[..., Any]) -> Callable[..., Any]:
+    """Skip an App message handler or interval callback once the app has stopped running.
+
+    App._shutdown (Textual 8.1 and 8.2) clears the running flag, then removes
+    the screens, and messages already queued are still delivered and timers
+    still fire after that: a TextArea selection change posted just before exit
+    reached its handler once #json_editor was gone, and the run ended on
+    NoMatches. Textual dispatches queued messages only after it has set the
+    flag, so a handler never finds it clear while the app runs; on_mount and the
+    first on_resize are dispatched before that and stay unguarded.
+    """
+
+    @functools.wraps(handler)
+    def guarded(self: Any, *args: Any, **kwargs: Any) -> Any:
+        if not self.is_running:
+            return None
+        return handler(self, *args, **kwargs)
+
+    guarded.skips_once_stopped = True  # type: ignore[attr-defined]
+    return guarded
 
 
 def _saip_transcode_available_theme_names(app: object) -> tuple[str, ...]:
@@ -450,10 +473,12 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
     )
     from .saip_transcode_tui_prefs import (
         THEME_CYCLE,
+        load_auto_lint_pref,
         load_outline_prefs,
         load_pane_layout_prefs,
         load_split_size_prefs,
         load_transcode_tui_prefs,
+        persist_auto_lint_pref,
         persist_outline_prefs,
         persist_pane_layout_prefs,
         persist_split_sizes,
@@ -2000,10 +2025,16 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             Binding("escape", "cancel_pick", "Close", priority=True),
         ]
 
-        def __init__(self, outline_visible: bool, pane_modes: dict[str, str]) -> None:
+        def __init__(
+            self,
+            outline_visible: bool,
+            pane_modes: dict[str, str],
+            auto_lint: bool = True,
+        ) -> None:
             super().__init__()
             self._outline_visible = bool(outline_visible)
             self._pane_modes = dict(pane_modes)
+            self._auto_lint = bool(auto_lint)
 
         def compose(self) -> ComposeResult:
             """Compose and yield the Textual widget tree for this modal or panel."""
@@ -2044,6 +2075,14 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                             id=f"slot:{slot_name}:{mode_name}",
                         )
                     )
+            lint_target = "Off" if self._auto_lint else "On"
+            options.append(
+                Option(
+                    f"Lint on open and save -> {lint_target}  "
+                    f"[dim](current: {'On' if self._auto_lint else 'Off'})[/dim]",
+                    id="lint:toggle",
+                )
+            )
             options.append(Option("Reset default layout", id="reset"))
             with Vertical(id="pane_picker_shell"):
                 yield Static("Pane layout")
@@ -3479,6 +3518,9 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             self._lint_cached_text: str | None = None
             self._lint_cached_outcome: TuiLintOutcome | None = None
             self._lint_last_trigger = "not-run"
+            # Lint when the profile is opened and on every save; the pane
+            # menu (F10) switches it, saved with the other preferences.
+            self._auto_lint: bool = True
             self._inspect_debounce_gen = 0
             self._inspect_cache_text: str | None = None
             self._inspect_cache_key: tuple[object, ...] | None = None
@@ -4957,6 +4999,19 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             state = "shown" if self._outline_visible else "hidden"
             self._set_status(f"Outline pane {state} (saved).", remember=False)
 
+        def action_toggle_auto_lint(self) -> None:
+            """Switch linting on open and on save, and save the choice."""
+            self._auto_lint = self._auto_lint is False
+            try:
+                persist_auto_lint_pref(workspace_root, self._auto_lint)
+            except OSError:
+                # Persistence is best-effort; the in-memory flag still
+                # takes effect for this session.
+                pass
+            self._refresh_lint_panel()
+            state = "on" if self._auto_lint else "off"
+            self._set_status(f"Lint on open and save {state} (saved).", remember=False)
+
         def action_toggle_outline_fold_file_paths(self) -> None:
             """Flip the filePath fold and re-render the outline."""
             self._outline_fold_redundant_file_paths = (
@@ -5048,7 +5103,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
 
         def action_open_pane_layout_menu(self) -> None:
             self.push_screen(
-                PaneLayoutPicker(self._outline_visible, self._pane_modes),
+                PaneLayoutPicker(self._outline_visible, self._pane_modes, self._auto_lint),
                 callback=self._on_pane_layout_choice,
             )
 
@@ -5058,6 +5113,9 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             raw_choice = str(choice).strip()
             if raw_choice == "outline:toggle":
                 self.action_toggle_outline_pane()
+                return
+            if raw_choice == "lint:toggle":
+                self.action_toggle_auto_lint()
                 return
             if raw_choice == "reset":
                 self._reset_pane_layout_defaults()
@@ -5123,6 +5181,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             saved_fold = outline_prefs.get("fold_redundant_file_paths")
             if isinstance(saved_fold, bool):
                 self._outline_fold_redundant_file_paths = saved_fold
+            self._auto_lint = load_auto_lint_pref(workspace_root)
             self._pes = pes_loaded
             self._raw_der = raw_der
             self._json_snapshot = initial_json
@@ -5155,6 +5214,22 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             self._refresh_bottom_panel()
             self._refresh_placeholder_hud(self._json_snapshot)
             self._init_token_defs_watcher(resolved_input)
+            if self._auto_lint:
+                # After the first paint, so a large profile opens before
+                # its findings arrive.
+                self.call_after_refresh(self._lint_after_load)
+
+        def _lint_after_load(self) -> None:
+            if self.is_running is False:
+                return
+            try:
+                self._run_lint_for_current_buffer(
+                    trigger="load",
+                    report_status=False,
+                    refresh_panel=True,
+                )
+            except Exception as exc:
+                self._set_status(f"Lint on open failed: {exc}", remember=False)
 
         def _set_status(self, message: str, *, remember: bool = True) -> None:
             if remember:
@@ -5306,6 +5381,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 return
             self.action_copy_selected_pe()
 
+        @_skip_once_stopped
         def on_text_area_changed(self, event: TextArea.Changed) -> None:
             """Debounce lint and inspect refresh when the DER or decoded text area changes."""
             if self._is_decoded_text_view(event.text_area):
@@ -6684,6 +6760,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 self._refresh_validation_feedback()
                 self._set_status(f"{failure_prefix}: {exc}", remember=False)
 
+        @_skip_once_stopped
         def on_input_changed(self, event: Input.Changed) -> None:
             """Respond to text input changes (filter box, hex field, or search box)."""
             if str(event.input.id or "").strip() != "json_outline_search":
@@ -6695,6 +6772,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 report_status=False,
             )
 
+        @_skip_once_stopped
         def on_input_submitted(self, event: Input.Submitted) -> None:
             """Commit an input field value on Enter."""
             if str(event.input.id or "").strip() != "json_outline_search":
@@ -6714,6 +6792,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 report_status=True,
             )
 
+        @_skip_once_stopped
         def on_key(self, event: events.Key) -> None:
             """Handle keyboard events within the outline search input."""
             if self._outline_search_input_focused() is False:
@@ -6727,6 +6806,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 event.stop()
                 event.prevent_default()
 
+        @_skip_once_stopped
         def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
             """Navigate the decoded JSON editor to the node selected in the outline."""
             tree_widget = event.control
@@ -6753,6 +6833,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 if self._has_visible_mode("pe_editor"):
                     self._refresh_pe_editor_panes()
 
+        @_skip_once_stopped
         def on_base_pe_editor_changed(self, event) -> None:
             """Round-trip a structured PE editor change back to the JSON pane."""
             pe_section_key = str(getattr(event, "pe_section_key", "") or "").strip()
@@ -6841,18 +6922,21 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 failure_prefix=f"Decoded edit for {field_name} failed",
             )
 
+        @_skip_once_stopped
         def on_structured_decoded_field_editor_changed(self, event) -> None:
             payload = getattr(event, "payload", None)
             if isinstance(payload, dict) is False:
                 return
             self._apply_decoded_edit_from_payload(payload)
 
+        @_skip_once_stopped
         def on_service_table_toggle_editor_changed(self, event) -> None:
             payload = getattr(event, "payload", None)
             if isinstance(payload, dict) is False:
                 return
             self._apply_decoded_edit_from_payload(payload)
 
+        @_skip_once_stopped
         def on_file_system_view_file_selected(self, event) -> None:
             """Activate the PE section that owns the file selected in the FS view."""
             pe_section_key = str(getattr(event, "pe_section_key", "") or "").strip()
@@ -6865,6 +6949,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                     f"File-system: {pe_section_key} / {ef_key} (JSON cursor follows selection).",
                 )
 
+        @_skip_once_stopped
         def on_applications_view_application_selected(self, event) -> None:
             """Activate the PE section that owns the application selected in the app view."""
             pe_section_key = str(getattr(event, "pe_section_key", "") or "").strip()
@@ -6890,6 +6975,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 return
             self._jump_editor_to_span(offset, offset + len(search_token))
 
+        @_skip_once_stopped
         def on_tree_node_highlighted(self, event: Tree.NodeHighlighted) -> None:
             """Update the status bar hint when an outline node is highlighted."""
             tree = self.query_one("#json_outline", Tree)
@@ -6944,6 +7030,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             self._schedule_inspect_refresh()
             self._schedule_decoded_refresh()
 
+        @_skip_once_stopped
         def on_mouse_down(self, event: events.MouseDown) -> None:
             """Handle right-click on the JSON outline tree to open the context menu."""
             tree = self.query_one("#json_outline", Tree)
@@ -6966,6 +7053,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             event.stop()
             event.prevent_default()
 
+        @_skip_once_stopped
         def on_click(self, event: events.Click) -> None:
             """Handle mouse clicks on the JSON outline tree."""
             tree = self.query_one("#json_outline", Tree)
@@ -8244,13 +8332,18 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                 or self._lint_cached_text != current_text
                 or self._lint_cached_outcome is None
             ):
-                trigger_text = "Save or Ctrl+L"
-                if self._lint_last_trigger == "save":
-                    trigger_text = "Save again or Ctrl+L"
+                if self._auto_lint:
+                    reason = "edits are linted on save, not as you type."
+                    trigger_text = "Save or Ctrl+L"
+                    if self._lint_last_trigger == "save":
+                        trigger_text = "Save again or Ctrl+L"
+                else:
+                    reason = "auto-lint is off (F10 pane menu)."
+                    trigger_text = "Ctrl+L"
                 for log in logs:
                     log.write(
                         Text.from_markup(
-                            "[bold]Lint pending[/bold] -- live lint is disabled for performance.\n"
+                            f"[bold]Lint pending[/bold] -- {reason}\n"
                             f"[dim]{trigger_text} to refresh lint findings for the current buffer.[/dim]"
                         )
                     )
@@ -8369,11 +8462,12 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
                     remember=False,
                 )
                 self._set_validation_issue(None)
-                self._run_lint_for_current_buffer(
-                    trigger="save",
-                    report_status=False,
-                    refresh_panel=False,
-                )
+                if self._auto_lint:
+                    self._run_lint_for_current_buffer(
+                        trigger="save",
+                        report_status=False,
+                        refresh_panel=False,
+                    )
                 self._refresh_bottom_panel()
                 return
 
@@ -8460,11 +8554,12 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
 
             self.set_timer(2.5, clear_flash)
             self._set_validation_issue(None)
-            self._run_lint_for_current_buffer(
-                trigger="save",
-                report_status=False,
-                refresh_panel=False,
-            )
+            if self._auto_lint:
+                self._run_lint_for_current_buffer(
+                    trigger="save",
+                    report_status=False,
+                    refresh_panel=False,
+                )
             self._set_status(status_ok)
             self._refresh_bottom_panel()
 
@@ -8491,6 +8586,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             self._editor_spans_cache_value = spans
             return spans
 
+        @_skip_once_stopped
         def on_text_area_selection_changed(self, event: TextArea.SelectionChanged) -> None:
             """Synchronise peer editor selection when the active TextArea selection changes."""
             if self._peer_lock:
@@ -8785,6 +8881,7 @@ def run_saip_transcode_tui(bridge: SaipToolBridge) -> None:
             except Exception:
                 return
 
+        @_skip_once_stopped
         def _check_token_defs_disk_change(self) -> None:
             path = self._token_watcher_path
             if path is None or self._token_watcher_prompt_open:

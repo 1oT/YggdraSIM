@@ -199,7 +199,10 @@ python -m pytest -q --tb=short --disable-warnings --no-header --maxfail=1 \
 
 - Target one file, class or node. Keep a run under 90 seconds.
 - No repo-wide run during iteration. A claim that the suite is clean needs one
-  process over `tests/`, and a release claim also `--runslow`.
+  process over `tests/`, and a release claim also `--runslow` and
+  `-W error::pytest.PytestUnhandledThreadExceptionWarning` (a thread that dies on
+  an unhandled exception is otherwise only a warning, which `--disable-warnings`
+  hides).
 - A test that passes alone and fails in the suite, or the reverse, is an
   import-order defect. Bisect the file that ran before it.
 - Detail: `site-docs/internals/testing-guide.md`.

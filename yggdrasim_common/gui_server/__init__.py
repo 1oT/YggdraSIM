@@ -7,9 +7,8 @@ This package is intentionally lazy about its heavyweight imports. Merely
 importing :mod:`yggdrasim_common.gui_server` does **not** pull ``fastapi``,
 ``uvicorn``, or ``pywebview`` -- they live under :mod:`.app` and are only
 resolved when one of the entry points (``run_desktop`` / ``run_web_server``)
-is actually invoked. This keeps the base ``pip install yggdrasim`` install
-lean and matches the acceptance criterion §16.5 of
-``V2_UNIVERSAL_GUI_PLAN.md``.
+is actually invoked, so the base ``pip install yggdrasim`` needs none of
+them.
 
 Public entry points are re-exported here for ergonomics, using lazy
 attribute access so they trigger the import only on first use.

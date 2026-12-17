@@ -29,7 +29,8 @@ from tests.local_smdp_card_support import (
 )
 
 SELECT_ISD_R = bytes.fromhex("00A4040010A0000005591010FFFFFFFF8900000100")
-GET_EUICC_INFO1 = bytes.fromhex("80E2910003BF2000")
+# SGP.22 v3.1 clause 5.7.2 Table 47: ES10 STORE DATA is case 4, Le '00'.
+GET_EUICC_INFO1 = bytes.fromhex("80E2910003BF200000")
 GET_EID = bytes.fromhex("BF3E035C015A")
 
 
@@ -291,7 +292,7 @@ class EimLocalIpadDeclarationTests(unittest.TestCase):
 
         self.assertEqual(card.count(INS_TERMINAL_CAPABILITY), 1)
         self.assertEqual(card.sent[0][1], INS_TERMINAL_CAPABILITY)
-        self.assertEqual(card.labels[0], "EIM-LOCAL: TERMINAL CAPABILITY (IPAd)")
+        self.assertEqual(card.labels[0], "EIM-LOCAL: TERMINAL CAPABILITY (LPAd and IPAd)")
 
     def test_a_session_driven_without_the_shell_declares_by_itself(self) -> None:
         # The Command Center's direct ISD-R actions call the session with no shell around it.
@@ -302,7 +303,7 @@ class EimLocalIpadDeclarationTests(unittest.TestCase):
 
         self.assertEqual(answer, bytes.fromhex("BF3E125A10" + TEST_EID))
         self.assertEqual(card.sent[0][1], INS_TERMINAL_CAPABILITY)
-        self.assertEqual(card.labels[0], "LOCAL: TERMINAL CAPABILITY (IPAd)")
+        self.assertEqual(card.labels[0], "LOCAL: TERMINAL CAPABILITY (LPAd and IPAd)")
 
     def test_the_shell_reset_of_a_channel_with_its_own_reset_declares_again(self) -> None:
         card = _gating_card()

@@ -29,6 +29,7 @@ SUBSYSTEMS: dict[str, str] = {
     "main": "Top-level menu launcher, path setup, and in-process dispatch to SCP03/80/11/Tools.",
     "SCP03": "GlobalPlatform-style admin shell, card transport, TLV/CAP decoders, SGP.22 helpers.",
     "SCP80": "OTA SMS-SC / CAT-TP style scripting and smart decoding.",
+    "SCP80.ota_local": "Local OTA platform: SCP80 and SCP81 operation queues per card, PoRs, counters, Remote Administration Server.",
     "SCP11": "Thin facade; live SGP.22 types re-exported from SCP11.live.",
     "SCP11.live": "eSIM management relay: orchestrator, PC/SC or relay APDU, ES9+, STK/proactive handling.",
     "SCP11.relay": "Compatibility namespace aliasing SCP11.live; opens the eSIM management relay.",
@@ -47,6 +48,7 @@ SUBSYSTEMS: dict[str, str] = {
 CLI_MODULES: list[str] = [
     "SCP03",
     "SCP80",
+    "SCP80.ota_local",
     "SCP11",
     "SCP11.live",
     "SCP11.relay",
@@ -68,6 +70,7 @@ SYMBOL_REGISTRY: dict[str, str] = {
     "main.launcher.scp03_cmd": "main.main:run_scp03_cmd",
     "main.launcher.scp80": "main.main:run_scp80",
     "main.launcher.scp80_script": "main.main:run_scp80_script",
+    "main.launcher.ota_local": "main.main:run_ota_local",
     "main.launcher.scp11_live": "main.main:run_scp11_live",
     "main.launcher.scp11_local": "main.main:run_scp11_local",
     "main.launcher.scp11_eim_local": "main.main:run_scp11_eim_local",

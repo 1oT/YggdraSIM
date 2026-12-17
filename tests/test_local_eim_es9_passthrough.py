@@ -169,6 +169,49 @@ class PassThroughTests(PassThroughTestBase):
             es9_asn1.INITIATE_AUTHENTICATION_INVALID_DP_ADDRESS))
         self.assertEqual(self.upstream.calls, [])
 
+    def queue_default_trigger(self, default_address: str) -> object:
+        """A served contactDefaultSmdp trigger, the record holding *default_address* as the eUICC's default SM-DP+;
+        the Activation Code trigger of setUp is cancelled so it names nothing."""
+        self.engine.cancel(self.trigger.id)
+        record = self.engine.record(self.card.eid)
+        record.data["default_smdp_address"] = default_address
+        with self.engine.store.transaction() as connection:
+            self.engine.store.save_record(record, connection)
+        operation = self.engine.submit([OperationRequest(eid=self.card.eid, type="PROFILE_DOWNLOAD_TRIGGER",
+                                                         params={"contact_default_smdp": True})])[0]
+        with self.engine.store.transaction() as connection:
+            stored = self.engine.store.operation(operation.id, connection)
+            stored.state = STATE_SENT
+            self.engine.store.save_operation(stored, connection)
+        return operation
+
+    def test_a_contact_default_smdp_trigger_names_the_default_sm_dp_plus_on_record(self) -> None:
+        # SGP.32 v1.2 §2.11.1.3: contactDefaultSmdp sends the IPA to the default SM-DP+ address of the IoT
+        # Device, and an IPAe may run that download over its eIM connection as it runs an Activation Code's.
+        operation = self.queue_default_trigger(FOREIGN.upper() + ".")
+        body = _initiate()
+        self.assertTrue(self.passthrough.claims(body))
+        status, answer, note = self.passthrough.handle(body, PROTOCOL)
+        self.assertEqual(self.upstream.calls, [(FOREIGN, body, PROTOCOL)])
+        self.assertEqual((status, answer), (HTTPStatus.OK, self.upstream(FOREIGN, body, PROTOCOL)))
+        self.assertEqual(self.passthrough.sessions(), 1)
+        self.assertIn(note, [str(item.get("event", "")) for item in self.engine.operation(operation.id).history])
+
+    def test_a_contact_default_smdp_trigger_opens_no_other_address(self) -> None:
+        self.queue_default_trigger(FOREIGN)
+        status, answer, note = self.passthrough.handle(_initiate("other.example.test"), PROTOCOL)
+        self.assertEqual((status, answer), (HTTPStatus.OK, es9_asn1.encode_initiate_authentication_error(
+            es9_asn1.INITIATE_AUTHENTICATION_INVALID_DP_ADDRESS)))
+        self.assertIn("refused (invalidDpAddress)", note)
+        self.assertEqual(self.upstream.calls, [])
+
+    def test_a_contact_default_smdp_trigger_without_a_default_on_record_opens_nothing(self) -> None:
+        self.queue_default_trigger("")
+        _status, answer, _note = self.passthrough.handle(_initiate(), PROTOCOL)
+        self.assertEqual(answer, es9_asn1.encode_initiate_authentication_error(
+            es9_asn1.INITIATE_AUTHENTICATION_INVALID_DP_ADDRESS))
+        self.assertEqual(self.upstream.calls, [])
+
     def test_an_sm_dp_plus_that_cannot_be_reached_is_answered_undefined_error_with_the_cause_noted(self) -> None:
         self.upstream.failing = OSError("connection refused")
         status, answer, note = self.passthrough.handle(_initiate(), PROTOCOL)

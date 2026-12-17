@@ -277,7 +277,8 @@ def _ensure_writable_root(path: str) -> str:
             if written <= 0:
                 raise OSError("Runtime-root write probe made no progress.")
             payload = payload[written:]
-        os.fsync(descriptor)
+        # A write and a close prove the root writable; an fsync here waited for the file system's journal
+        # at every start (10-56 s, once over 4 minutes, under another process's writes).
     finally:
         os.close(descriptor)
         try:

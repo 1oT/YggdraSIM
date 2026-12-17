@@ -1872,7 +1872,39 @@ class GlobalPlatformManager:
             p1 = 0x0C
             desc = "Install and Make Selectable"
 
-        self._send_install_cmd(p1, payload, desc)
+        installed = self._send_install_cmd(p1, payload, desc)
+        if installed:
+            self._log_install_tars(bytes(param_bytes))
+        return installed
+
+    def _log_install_tars(self, install_parameters: bytes) -> None:
+        """Log the TAR Value(s) an INSTALL [for install] gave in the OTA counters (SCP80/counters.py).
+
+        ETSI TS 102 226 v19 clause 8.2.1.3.2.7 gives an instance its TARs in
+        the install parameters. The EID and the ICCID they are logged under
+        are read only when the parameters name a TAR, plain on a logical
+        channel of their own beside the secure session, which stays open
+        (GPC v2.3.1 clause 10.2.3).
+        """
+        from SCP80.counters import install_parameter_tars, log_install_tars, read_card_identities
+
+        if not install_parameter_tars(install_parameters):
+            return
+        identities: dict = {}
+        sender = getattr(self.tp, "transmit_beside_session", None)
+        if callable(sender):
+
+            def send(apdu_hex: str) -> tuple[bytes, int]:
+                data, sw1, sw2 = sender(apdu_hex, silent=True)
+                return bytes(data or b""), (sw1 << 8) | sw2
+
+            try:
+                identities = read_card_identities(send)
+            except ValueError:
+                identities = {}
+        line = log_install_tars(install_parameters, identities)
+        if line:
+            print(f"{Config.Colors.CYAN}[CNTR] {line}{Config.Colors.ENDC}")
 
     def install_registry_update(
         self,

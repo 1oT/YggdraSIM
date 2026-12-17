@@ -2027,6 +2027,16 @@ def encode_ef_pnn_record(
                 ):
                     if target_length is None or len(original_bytes) == target_length:
                         return original_bytes
+                full_names = [
+                    item for item in reference.get("items") or [] if item.get("tag") == "43"
+                ]
+                if len(full_names) > 1:
+                    # One fillFileContent holding several records: one name
+                    # pair would replace every record and blank the others.
+                    raise RoundtripEncoderError(
+                        f"EF.PNN: this content holds {len(full_names)} records; "
+                        "edit one record at a time on the file's File data tab."
+                    )
 
     accumulator = bytearray()
     if "fullName" in payload:
@@ -4962,8 +4972,9 @@ def _encode_oid_dotted_to_bytes(oid_text: str) -> bytes:
             "applicationProviderIdentifier: second OID arc must be <= 39 when first is 0/1"
         )
     accumulator = bytearray()
-    accumulator.append(40 * first + second)
-    for arc in arcs[2:]:
+    # ITU-T X.690 (02/2021) §8.19.4: the first subidentifier is (X*40)+Y, base 128 like the
+    # others, so under arc 2 it spans two octets from Y = 48 on (2.999 is '88 37').
+    for arc in [40 * first + second, *arcs[2:]]:
         if arc == 0:
             accumulator.append(0x00)
             continue

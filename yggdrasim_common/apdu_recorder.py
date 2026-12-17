@@ -82,6 +82,10 @@ class ApduExchange:
     scope: str = ""
     payload_redacted: bool = True
     raw_capture: bool = False
+    # The eSIM Port (LSI) of a card session the exchange went to, None for a single
+    # interface; ``lsi_op`` names the card session's own MANAGE LSI operation.
+    port: int | None = None
+    lsi_op: str = ""
 
     def to_json(self) -> dict[str, Any]:
         """Serialise the recorded APDU session to a JSON-compatible dict."""
@@ -97,6 +101,8 @@ class ApduExchange:
             "response_length": self.response_length,
             "scope": self.scope,
             "payload_redacted": self.payload_redacted,
+            "port": self.port,
+            "lsi_op": self.lsi_op,
         }
 
 
@@ -447,6 +453,9 @@ def wrap_connection(connection: Any, *, source: str = "card") -> Any:
             apdu_bytes = bytes(apdu)
         except Exception:  # noqa: BLE001 -- exotic apdu shapes
             apdu_bytes = b""
+        # Set by the card session under its wire lock (yggdrasim_common/esim_ports.py).
+        port = getattr(connection, "_yggdrasim_esim_port", None)
+        lsi_op = str(getattr(connection, "_yggdrasim_lsi_op", "") or "")
 
         start = time.perf_counter()
         try:
@@ -470,6 +479,8 @@ def wrap_connection(connection: Any, *, source: str = "card") -> Any:
                 scope=source,
                 payload_redacted=not raw_capture,
                 raw_capture=raw_capture,
+                port=port,
+                lsi_op=lsi_op,
             )
             _RECORDER.record(exchange)
             raise
@@ -496,6 +507,8 @@ def wrap_connection(connection: Any, *, source: str = "card") -> Any:
             scope=source,
             payload_redacted=not raw_capture,
             raw_capture=raw_capture,
+            port=port,
+            lsi_op=lsi_op,
         )
         _RECORDER.record(exchange)
         return data, sw1, sw2

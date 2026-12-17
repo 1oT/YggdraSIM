@@ -278,6 +278,33 @@ class TestActionRegistry:
         missing = expected - ids
         assert not missing, f"missing registered actions: {sorted(missing)}"
 
+    def test_every_card_action_has_an_esim_scope(self) -> None:
+        # Design yggdrasim-mep.md section 7.2: a card action runs on the ISD-R or on one
+        # eSIM Port (SGP.22 v3.1 clause 2.12), by its "scope:" tag or its subsystem's default.
+        from yggdrasim_common.gui_server.actions.registry import (
+            SCOPE_TAG_ISDR,
+            SCOPE_TAG_PORT,
+            action_scope,
+            is_card_action,
+        )
+
+        registry = ensure_builtin_actions_loaded()
+        card_actions = [spec for spec in registry.all() if is_card_action(spec)]
+        assert len(card_actions) > 100
+        without = sorted(spec.id for spec in card_actions if action_scope(spec) not in ("isdr", "port"))
+        assert without == []
+        both = sorted(
+            spec.id for spec in registry.all() if SCOPE_TAG_ISDR in spec.tags and SCOPE_TAG_PORT in spec.tags
+        )
+        assert both == []
+        assert all(spec.to_schema()["scope"] == action_scope(spec) for spec in registry.all())
+        # The ES10 functions of the card administration subsystem go to the ISD-R.
+        for action_id in ("scp03.get_eid", "scp03.enable_profile", "scp03.list_profiles", "tool.eim_builder.send"):
+            assert action_scope(registry.get(action_id)) == "isdr", action_id
+        for action_id in ("scp03.scan", "scp03.read_binary", "scp80.send", "ota_local.send"):
+            assert action_scope(registry.get(action_id)) == "port", action_id
+        assert action_scope(registry.get("tool.decoder.context")) == ""
+
     def test_offline_tools_collect_non_card_actions(self) -> None:
         registry = ensure_builtin_actions_loaded()
         offline_ids = {spec.id for spec in registry.by_subsystem().get("Offline Tools", [])}
@@ -1331,7 +1358,9 @@ class TestHilDispatchers:
             gsmtap_capture_path="",
             reader_index=None,
             reader_name=None,
+            envelope_injection_enabled=False,
         ):
+            assert envelope_injection_enabled is False
             calls["ensure"] = {
                 "gsmtap_enabled": gsmtap_enabled,
                 "gsmtap_capture_path": gsmtap_capture_path,
@@ -1407,7 +1436,9 @@ class TestHilDispatchers:
             gsmtap_capture_path="",
             reader_index=None,
             reader_name=None,
+            envelope_injection_enabled=False,
         ):
+            assert envelope_injection_enabled is False
             calls["ensure"] = {
                 "gsmtap_enabled": gsmtap_enabled,
                 "gsmtap_capture_path": gsmtap_capture_path,
@@ -3111,3 +3142,16 @@ def test_local_smdp_load_profile_reports_the_post_load_enable(monkeypatch) -> No
         "LoadProfile chain completed (3 bytes); "
         f"EnableProfile failed for ICCID 8988201234567890123: {refusal}"
     )
+
+
+def test_every_input_kind_in_use_is_documented() -> None:
+    from yggdrasim_common.gui_server.actions.registry import KNOWN_FIELD_KINDS
+
+    registry = ensure_builtin_actions_loaded()
+    used = {
+        field.kind
+        for specs in registry.by_subsystem().values()
+        for spec in specs
+        for field in spec.inputs
+    }
+    assert used <= KNOWN_FIELD_KINDS, sorted(used - KNOWN_FIELD_KINDS)

@@ -74,6 +74,22 @@ _CALLABLE_ENTRIES: Mapping[str, _CallableEntry] = MappingProxyType(
             "run_standalone",
             "SCP11.eim_local",
         ),
+        "cli-ota-local": _CallableEntry(
+            "SCP80.ota_local.shell",
+            "run_standalone",
+            "SCP80.ota_local",
+        ),
+        # Background services the shells and the GUI start as a child process.
+        "ota-local-ras": _CallableEntry(
+            "SCP80.ota_local.scp81",
+            "main",
+            "SCP80.ota_local.scp81",
+        ),
+        "eim-local-service": _CallableEntry(
+            "SCP11.eim_local.engine.server",
+            "main",
+            "SCP11.eim_local.engine.server",
+        ),
         "card-bridge": _CallableEntry(
             "Tools.CardBridge.server",
             "main",
@@ -121,6 +137,9 @@ _MODULE_ENTRY_IDS: Mapping[str, str] = MappingProxyType(
         "SCP11.relay": "cli-scp11-relay",
         "SCP11.local_access": "cli-scp11-local-access",
         "SCP11.eim_local": "cli-scp11-eim-local",
+        "SCP80.ota_local": "cli-ota-local",
+        "SCP80.ota_local.scp81": "ota-local-ras",
+        "SCP11.eim_local.engine.server": "eim-local-service",
         "Tools.CardBridge": "card-bridge",
         "Tools.CardBridge.server": "card-bridge",
         "Tools.ProfilePackage": "profile-package",

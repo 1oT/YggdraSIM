@@ -242,6 +242,52 @@ class ApplyPersistedEnvOverridesTests(unittest.TestCase):
         self.assertEqual(os.environ.get(self._session_flag.name), "sentinel_value_xyz")
 
 
+class OverrideFileContentsTests(unittest.TestCase):
+    """A file can carry what an editor never writes; only persistable flags are taken."""
+
+    def test_a_session_flag_in_a_file_is_not_applied(self) -> None:
+        import json
+        from pathlib import Path
+        from unittest import mock
+
+        from yggdrasim_common import env_flags
+
+        persistable = next(f for f in FLAG_REGISTRY if f.persist_scope != PERSIST_SESSION)
+        names = ("YGGDRASIM_MCP_ALLOW_CARD", "YGGDRASIM_MCP_ACCESS", persistable.name)
+        saved = {name: os.environ.pop(name, None) for name in names}
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                home = Path(folder) / "home.json"
+                home.write_text(json.dumps({"YGGDRASIM_MCP_ALLOW_CARD": "1", "YGGDRASIM_MCP_ACCESS": "destructive",
+                                            persistable.name: "1"}), encoding="utf-8")
+                runtime = Path(folder) / "runtime.json"
+                with mock.patch.object(env_flags, "_home_overrides_path", return_value=home), \
+                        mock.patch.object(env_flags, "_runtime_overrides_path", return_value=runtime):
+                    self.assertEqual(load_persisted_overrides(), {persistable.name: "1"})
+                    applied = apply_persisted_env_overrides()
+            self.assertEqual(applied, {persistable.name: "1"})
+            self.assertNotIn("YGGDRASIM_MCP_ALLOW_CARD", os.environ)
+            self.assertNotIn("YGGDRASIM_MCP_ACCESS", os.environ)
+        finally:
+            for name, value in saved.items():
+                os.environ.pop(name, None)
+                if value is not None:
+                    os.environ[name] = value
+
+    def test_every_console_entry_applies_the_saved_flags_first(self) -> None:
+        from unittest import mock
+
+        from yggdrasim_common import console_scripts
+
+        order: list[str] = []
+        with mock.patch("yggdrasim_common.env_flags.apply_persisted_env_overrides",
+                        side_effect=lambda: order.append("overrides") or {}), \
+                mock.patch.object(console_scripts.importlib, "import_module",
+                                  side_effect=lambda name: order.append(name) or mock.Mock(main=lambda: 0)):
+            self.assertEqual(console_scripts._invoke("SCP80.main", "main"), 0)
+        self.assertEqual(order, ["overrides", "SCP80.main"])
+
+
 # ---------------------------------------------------------------------------
 # set_flag_value / clear_flag_value
 # ---------------------------------------------------------------------------

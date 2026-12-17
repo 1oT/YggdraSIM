@@ -50,6 +50,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         prefs_dir = tempfile.TemporaryDirectory()
         self.addCleanup(prefs_dir.cleanup)
         prefs_path = Path(prefs_dir.name) / "saip_transcode_tui_config.json"
+        self._prefs_path = prefs_path
         patcher = mock.patch.object(
             prefs_module,
             "transcode_tui_prefs_path",
@@ -89,9 +90,13 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
             captured["app"] = app_self
 
         App.run = fake_run
+        # The bridge saves its configuration on set_input_file; it goes to a
+        # directory of the test's own, never the checkout's Workspace.
+        config_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(config_dir.cleanup)
         try:
             workspace_root = Path(__file__).resolve().parents[1]
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(config_dir.name) / "saip_tool_config.json")
             bridge.set_input_file(input_path)
             run_saip_transcode_tui(bridge)
         finally:
@@ -280,7 +285,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
             invalid_profile = Path(temp_dir) / "invalid_profile.der"
             invalid_profile.write_bytes(b"\xDE\xAD\xBE\xEF")
 
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             bridge.set_input_file(str(invalid_profile))
 
             with self.assertRaisesRegex(ValueError, "Profile ASN1 is not valid\\."):
@@ -295,7 +300,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
             custom_profile = Path(temp_dir) / "save_profile.txt"
             custom_profile.write_text(source_profile.read_text(encoding="utf-8"), encoding="utf-8")
 
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -320,7 +325,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
                     if path_value.exists():
                         path_value.unlink()
 
-    def test_lint_does_not_run_live_on_editor_changes(self) -> None:
+    def test_lint_runs_once_on_open_and_not_on_editor_changes(self) -> None:
         async def scenario() -> None:
             with mock.patch.object(
                 saip_tui_lint_module,
@@ -330,26 +335,69 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
                 app = self._build_app()
                 async with app.run_test() as pilot:
                     await pilot.pause()
+                    self.assertTrue(
+                        await self._pause_until(pilot, lambda: mocked_lint.call_count >= 1)
+                    )
+                    self.assertEqual(mocked_lint.call_count, 1)
+                    self.assertEqual(getattr(app, "_lint_last_trigger", ""), "load")
+                    self.assertFalse(getattr(app, "_lint_dirty", True))
+                    self.assertIsNotNone(getattr(app, "_lint_cached_outcome", None))
                     editor = app.query_one("#json_editor")
-                    await pilot.pause(0.7)
-
-                    self.assertEqual(mocked_lint.call_count, 0)
-                    self.assertTrue(getattr(app, "_lint_dirty", False))
 
                     editor.text = editor.text + " "
                     await pilot.pause(0.7)
 
-                    self.assertEqual(mocked_lint.call_count, 0)
+                    self.assertEqual(mocked_lint.call_count, 1)
                     self.assertTrue(getattr(app, "_lint_dirty", False))
 
                     app.action_run_lint_now()
                     await pilot.pause(0.4)
 
-                    self.assertEqual(mocked_lint.call_count, 1)
+                    self.assertEqual(mocked_lint.call_count, 2)
                     self.assertFalse(getattr(app, "_lint_dirty", True))
                     self.assertEqual(getattr(app, "_lint_last_trigger", ""), "manual")
 
         asyncio.run(scenario())
+
+    def test_auto_lint_off_skips_open_and_save_and_is_saved(self) -> None:
+        prefs_module.persist_auto_lint_pref(Path("."), False)
+        self.assertFalse(prefs_module.load_auto_lint_pref(Path(".")))
+
+        async def scenario() -> None:
+            with mock.patch.object(
+                saip_tui_lint_module,
+                "lint_profile_json_buffer",
+                wraps=saip_tui_lint_module.lint_profile_json_buffer,
+            ) as mocked_lint:
+                app = self._build_app()
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    await pilot.pause(0.7)
+                    self.assertFalse(getattr(app, "_auto_lint", True))
+                    self.assertEqual(mocked_lint.call_count, 0)
+                    self.assertEqual(getattr(app, "_lint_last_trigger", ""), "not-run")
+
+                    app.action_save_refresh()
+                    await pilot.pause(0.6)
+                    self.assertEqual(mocked_lint.call_count, 0)
+                    self.assertTrue(getattr(app, "_lint_dirty", False))
+
+                    app.action_run_lint_now()
+                    await pilot.pause(0.4)
+                    self.assertEqual(mocked_lint.call_count, 1)
+
+                    # The pane menu (F10) carries the switch.
+                    app._on_pane_layout_choice("lint:toggle")
+                    self.assertTrue(getattr(app, "_auto_lint", False))
+                    self.assertTrue(prefs_module.load_auto_lint_pref(Path(".")))
+
+        asyncio.run(scenario())
+
+    def test_auto_lint_pref_defaults_on(self) -> None:
+        self.assertFalse(self._prefs_path.exists())
+        self.assertTrue(prefs_module.load_auto_lint_pref(Path(".")))
+        self._prefs_path.write_text('{"lint": {"auto": "maybe"}}', encoding="utf-8")
+        self.assertTrue(prefs_module.load_auto_lint_pref(Path(".")))
 
     def test_save_refresh_updates_lint_cache(self) -> None:
         async def scenario() -> None:
@@ -1041,6 +1089,37 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
+    def test_app_message_handlers_skip_once_the_app_stops_running(self) -> None:
+        # App._shutdown clears is_running and then removes the screens while queued messages are still
+        # delivered: the TextArea.SelectionChanged a file jump posted just before exit reached
+        # on_text_area_selection_changed after #json_editor was gone, and run_test ended on NoMatches.
+        from textual.css.query import NoMatches
+
+        async def scenario() -> None:
+            app = self._build_app()
+            async with app.run_test() as pilot:
+                self.assertTrue(await self._pause_until(pilot, lambda: bool(app.query("#json_editor"))))
+                app_class = type(app)
+                # on_mount and the first on_resize are dispatched before Textual sets the running flag.
+                handlers = sorted(
+                    name for name in vars(app_class)
+                    if name.startswith("on_") and name not in ("on_mount", "on_resize")
+                )
+                self.assertEqual(len(handlers), 14, handlers)
+                # The token-file watcher is the App's one interval; its timers and call_after_refresh
+                # callbacks catch their own errors.
+                for name in handlers + ["_check_token_defs_disk_change"]:
+                    self.assertTrue(getattr(vars(app_class)[name], "skips_once_stopped", False), name)
+                with mock.patch.object(app_class, "query_one", side_effect=NoMatches("the screens are gone")):
+                    with self.assertRaises(NoMatches):
+                        app.on_text_area_selection_changed(mock.Mock())
+                    with mock.patch.object(
+                        app_class, "is_running", new_callable=mock.PropertyMock, return_value=False
+                    ):
+                        self.assertIsNone(app.on_text_area_selection_changed(mock.Mock()))
+
+        asyncio.run(scenario())
+
     def test_remove_selected_pe_action_updates_document(self) -> None:
         workspace_root = Path(__file__).resolve().parents[1]
         source_profile = (
@@ -1049,7 +1128,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "remove_profile.txt"
             custom_profile.write_text(source_profile.read_text(encoding="utf-8"), encoding="utf-8")
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -1091,7 +1170,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "insert_profile.txt"
             custom_profile.write_text(source_profile.read_text(encoding="utf-8"), encoding="utf-8")
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -1133,7 +1212,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "add_file_profile.txt"
             custom_profile.write_text(source_profile.read_text(encoding="utf-8"), encoding="utf-8")
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -1199,7 +1278,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "add_file_context_menu_profile.txt"
             custom_profile.write_text(source_profile.read_text(encoding="utf-8"), encoding="utf-8")
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -1300,7 +1379,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "add_gfm_file_profile.txt"
             custom_profile.write_text(source_profile.read_text(encoding="utf-8"), encoding="utf-8")
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -1383,7 +1462,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "add_adf_bootstrap_profile.txt"
             self._write_minimal_generic_gfm_profile(custom_profile)
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 
@@ -1469,7 +1548,7 @@ class SaipTranscodeTuiInteractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
             custom_profile = Path(temp_dir) / "add_file_override_profile.txt"
             self._write_minimal_opt_usim_profile(custom_profile)
-            bridge = SaipToolBridge(workspace_root)
+            bridge = SaipToolBridge(workspace_root, config_path=Path(temp_dir) / "saip_tool_config.json")
             resolved_input = bridge.set_input_file(str(custom_profile))
             json_path, der_path, txt_path = bridge.resolve_transcode_sidecar_paths(resolved_input)
 

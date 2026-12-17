@@ -434,7 +434,7 @@ ADD-EIM [eid] config=<saved eIM configuration> [key=value ...]
 DELETE-EIM [eid] <eimId>
 EIM-SETTINGS [key=value ...]
 SERVE [status|start|stop|restart] [port=<n>] [host=<addr>] [tls_port=<n>|auto|off] [smdp_tls_port=<n>|auto|off] [smds_tls_port=<n>|auto|off] [--tls]
-TLS-SETUP [list] | NEW <name> [chain=..] [trust=..] [curve=..] [send=..] [san=..] [validity=..] [ski=on|off] [--replace] [--force] [--use|--apply] | SHOW <name> | USE <name|identity> [--associate] | REMOVE <name> [--force]
+TLS-SETUP [list] | NEW <name> [chain=..] [trust=..] [curve=..] [send=..] [san=..] [validity=..] [ski=on|off] [--replace] [--force] [--use|--apply|--associate] | SHOW <name> | USE <name|identity> [--associate] | REMOVE <name> [--force]
 TLS-SETUP LEAF <name> [LIST] | LEAF <name> NEW <leaf> [cn=..] [san=..] [registered_id=..] [layout=..] [validity=..] [ski=on|off] [server_auth=on|off] [curve=..] [send=..] [subject=<RFC 4514 name>|none] [ext.<extension>=[critical,]<value>|DER:<hex> ...] [extensions=none] [text=<file>] [--replace] [--use] | LEAF <name> TEXT <leaf> [out=<new file>] | TEXT <stored cert|file> [out=<new file>] | LEAF <name> SHOW <leaf> [--der] | LEAF <name> USE <leaf> [--associate|--serve-only] | LEAF <name> REMOVE <leaf>
 TLS-SETUP RESULTS [<name>] [n=<rows>] [--rows] [--json]
 DELIVER [--once]
@@ -511,6 +511,7 @@ OPEN [file]
 STATUS
 PROFILE-DIR [dir]
 TRANSCODE-DIR [dir]
+AUTOLINT [ON|OFF]
 TOOL [command]
 INFO [APPS]
 TREE

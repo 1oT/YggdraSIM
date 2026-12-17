@@ -141,6 +141,34 @@ class SaipToolBridgeTests(unittest.TestCase):
 
         self.assertEqual(second_bridge.default_transcode_dir, persisted_dir)
 
+    def test_auto_lint_is_off_by_default_and_persists_in_config(self) -> None:
+        config_path = self.workspace_root / "Workspace" / "SAIP" / "saip_tool_config.json"
+        first_bridge = SaipToolBridge(
+            workspace_root=self.workspace_root,
+            runner=self.runner,
+            tool_command=["saip-tool.py"],
+            config_path=config_path,
+        )
+        self.assertFalse(first_bridge.auto_lint)
+        first_bridge.set_auto_lint(True)
+
+        second_bridge = SaipToolBridge(
+            workspace_root=self.workspace_root,
+            runner=self.runner,
+            tool_command=["saip-tool.py"],
+            config_path=config_path,
+        )
+        self.assertTrue(second_bridge.auto_lint)
+
+        second_bridge.set_default_profile_dir("Workspace/SAIP/custom_profiles")
+        third_bridge = SaipToolBridge(
+            workspace_root=self.workspace_root,
+            runner=self.runner,
+            tool_command=["saip-tool.py"],
+            config_path=config_path,
+        )
+        self.assertTrue(third_bridge.auto_lint)
+
     def test_last_input_open_directory_persists_in_config(self) -> None:
         config_path = self.workspace_root / "Workspace" / "SAIP" / "saip_tool_config.json"
         profile_dir = self.workspace_root / "captures" / "recent"

@@ -1310,17 +1310,26 @@ def _build_decoded_document(pes: Any, source_path: Path) -> dict[str, Any]:
 
 
 def _pe_summary_row(pe: Any, index: int) -> dict[str, Any]:
-    """One numbered row for ``saip.list_pes``."""
+    """One numbered row for ``saip.list_pes``.
+
+    ``index`` is the PE's position in the package; ``identification`` is the
+    number its PEHeader carries (TCA SAIP v3.4.1 §8.1.3), the one an eUICC
+    names in PEStatus (§8.11). The two differ whenever the issuer numbered
+    the PEs out of package order, and the ProfileHeader has no PEHeader.
+    """
     pe_type = str(getattr(pe, "type", "") or "")
     label = _pe_display_label(pe)
     has_fs = _decoded_contains_fs(pe.decoded if hasattr(pe, "decoded") else None)
     has_apps = _decoded_contains_apps(pe.decoded if hasattr(pe, "decoded") else None)
+    header = _pe_header_summary(pe)
     return {
         "index": index,
         "type": pe_type,
         "label": label,
         "has_fs": bool(has_fs),
         "has_apps": bool(has_apps),
+        "identification": header["identification"],
+        "mandated": bool(header["mandated"]),
     }
 
 
@@ -3806,10 +3815,10 @@ def _emit_gfm_filesystem_rows(
     - Odd-length ``filePath`` is malformed (pySim raises); the row is
       still emitted but kept addressable under MF so the operator can
       see the corrupt entry rather than have it disappear silently.
-    - Within one transaction, a created DF / ADF becomes the implicit
-      parent for following EF creates until a new ``filePath`` or
-      container create appears. Some packages encode DF-local EF runs
-      this way, and the GUI tree needs the resolved parent chain.
+    - A created DF or ADF becomes the current DF for every file after it,
+      a DF included, until a ``filePath`` selects another (TCA SAIP v3.4.1
+      §8.3.5), across the PE's FileManagement entries. An ADF itself is
+      created at the MF level, whatever the current DF.
     """
     if isinstance(payload, dict) is False:
         return []
@@ -3820,28 +3829,31 @@ def _emit_gfm_filesystem_rows(
         adf_map = {}
     rows: list[dict[str, Any]] = []
     select_chain: list[str] = ["3F00"]
+    # TCA SAIP v3.4.1 §8.3.5: a created DF or ADF is the current DF until a
+    # filePath selects another, across the FileManagement entries of the PE.
+    created_chain: list[str] | None = None
     for i, transaction in enumerate(fmc):
         if isinstance(transaction, list) is False:
             continue
         active_index: int | None = None
         active_value: Any = None
         active_entries: list[tuple[str, Any]] = []
-        transaction_container_chain: list[str] | None = None
 
         def flush_active() -> None:
             nonlocal active_index
             nonlocal active_value
             nonlocal active_entries
-            nonlocal transaction_container_chain
+            nonlocal created_chain
 
             if active_index is None:
                 return
-            parent_chain = select_chain
-            if (
-                transaction_container_chain is not None
-                and _gfm_create_fcp_kind(active_value) not in {"df", "adf", "mf"}
-            ):
-                parent_chain = transaction_container_chain
+            kind = _gfm_create_fcp_kind(active_value)
+            parent_chain = created_chain if created_chain is not None else select_chain
+            if kind == "adf":
+                # An ADF is not created in the current DF (§8.3.5).
+                parent_chain = ["3F00"]
+            elif kind == "mf":
+                parent_chain = select_chain
             row = _finalise_gfm_row(
                 section_key=section_key,
                 transaction_index=i,
@@ -3852,9 +3864,12 @@ def _emit_gfm_filesystem_rows(
                 adf_map=adf_map,
             )
             rows.append(row)
-            next_chain = _gfm_container_chain_from_row(row)
-            if next_chain is not None:
-                transaction_container_chain = next_chain
+            if kind == "mf":
+                created_chain = ["3F00"]
+            else:
+                next_chain = _gfm_container_chain_from_row(row)
+                if next_chain is not None:
+                    created_chain = next_chain
             active_index = None
             active_value = None
             active_entries = []
@@ -3869,7 +3884,7 @@ def _emit_gfm_filesystem_rows(
             tag, value = item
             if tag == "filePath":
                 flush_active()
-                transaction_container_chain = None
+                created_chain = None
                 raw = _coerce_hex_field(value)
                 if not raw:
                     select_chain = ["3F00"]
@@ -5327,6 +5342,51 @@ def _apply_hex_mutation(
     return True
 
 
+# ETSI TS 102 222 V17.1.0 §6.3.2.2.2 Table 4a note 1: tags 'C1' (fill
+# pattern) and 'C2' (repeat pattern) are never both present. Each pattern
+# sub key names the member an edit of it removes.
+_PATTERN_SUB_KEYS: dict[str, str] = {
+    "proprietaryEFInfo.fillPattern": "repeatPattern",
+    "proprietaryEFInfo.repeatPattern": "fillPattern",
+}
+
+
+def _apply_pattern_edit(choice_list: Any, sub_key: str, new_bytes: bytes) -> list[str] | None:
+    """Set one Fcp pattern and drop the other, or drop both when ``new_bytes`` is empty.
+
+    Returns the members removed (``[]`` when there was nothing to remove), or
+    ``None`` when no Fcp arm can carry the pattern. The value lands before
+    anything is removed, so a refused edit changes nothing. A
+    ``proprietaryEFInfo`` the removal leaves with no member at all is one
+    this editor created for the pattern, and it goes too, so the file gets
+    back the bytes it had: TCA SAIP v3.4.1 §8.3.3 (page 30) has one without
+    a pattern fall back to the template's pattern, as an absent one does.
+    One the package carried keeps its decoder fill-ins (the DEFAULT
+    members) and stays, an encoded empty ``A5`` included.
+    """
+    other = _PATTERN_SUB_KEYS[sub_key]
+    leaf = sub_key.partition(".")[2]
+    if new_bytes and _apply_hex_mutation(choice_list, sub_key, new_bytes) is False:
+        return None
+    removed: list[str] = []
+    drop = (other,) if new_bytes else (other, leaf)
+    for item in choice_list if isinstance(choice_list, list) else []:
+        if not (isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], dict)):
+            continue
+        payload = item[1]
+        proprietary = payload.get("proprietaryEFInfo")
+        if isinstance(proprietary, dict) is False:
+            continue
+        for member in drop:
+            if member in proprietary:
+                del proprietary[member]
+                if member not in removed:
+                    removed.append(member)
+        if removed and len(proprietary) == 0:
+            del payload["proprietaryEFInfo"]
+    return removed
+
+
 def _mutable_file_choice_list_for_path(
     pe: Any,
     path_text: str,
@@ -5567,12 +5627,11 @@ def _validate_sub_field_value(sub_key: str, raw: bytes) -> None:
         "pinStatusTemplateDO": (1, 64),
         "proprietaryEFInfo.specialFileInformation": (1, 1),
         "proprietaryEFInfo.fileDetails": (1, 1),
-        # ETSI TS 102 222 §6.3.2.2 -- fillPattern / repeatPattern carry
-        # a sequence of bytes that is written once (fillPattern) or
-        # tiled until the body is full (repeatPattern). 1..32 B keeps
-        # the editor honest without inventing a hard upper bound.
-        "proprietaryEFInfo.fillPattern": (1, 32),
-        "proprietaryEFInfo.repeatPattern": (1, 32),
+        # TCA SAIP v3.4.1 §8.3.2 (page 26): fillPattern and repeatPattern
+        # are OCTET STRING (SIZE(1..200)). A cap of 32 B refused patterns
+        # real packages carry (a 171 B applet configuration among them).
+        "proprietaryEFInfo.fillPattern": (1, 200),
+        "proprietaryEFInfo.repeatPattern": (1, 200),
         # TCA 3.1+ BER-TLV-only upper bound on the EF body size.
         "proprietaryEFInfo.maximumFileSize": (1, 4),
     }
@@ -6412,7 +6471,6 @@ def _dispatch_list_pes(
     }
 
 
-@_with_session_lock
 def _pe_header_summary(pe: Any) -> dict[str, Any]:
     """The PEHeader of ``pe``: its ``identification`` and ``mandated`` flag.
 
@@ -11088,9 +11146,12 @@ def _dispatch_update_file_field(
             "directly for any other change of size."
         )
 
-    # Only ``linkPath`` takes an empty value: it removes the link.
+    # ``linkPath`` and the two patterns take an empty value: it removes the
+    # link, or the file's fill / repeat pattern.
     if sub == "linkPath":
         new_bytes = _link_path_input(hex_value)
+    elif sub in _PATTERN_SUB_KEYS and str(hex_value or "").strip() == "":
+        new_bytes = b""
     else:
         new_bytes = _normalise_hex_input(hex_value)
         if sub == "efFileSize":
@@ -11113,6 +11174,7 @@ def _dispatch_update_file_field(
     choice_list = _mutable_file_choice_list_for_path(pe, path_text)
     link_change: dict[str, Any] | None = None
     size_bytes: bytes | None = None
+    pattern_removed: list[str] | None = None
     if sub == "linkPath":
         link_change = _apply_link_path_edit(
             handle, pe, section, path_text, choice_list, new_bytes
@@ -11147,7 +11209,11 @@ def _dispatch_update_file_field(
                     f"{current_length} B records (TS 102 222 V17.1.0 §6.3.2.2.2 "
                     "tag '80': record length x records)."
                 )
-        applied = _apply_hex_mutation(choice_list, sub, new_bytes)
+        if sub in _PATTERN_SUB_KEYS:
+            pattern_removed = _apply_pattern_edit(choice_list, sub, new_bytes)
+            applied = pattern_removed is not None
+        else:
+            applied = _apply_hex_mutation(choice_list, sub, new_bytes)
         if applied is False:
             raise LookupError(
                 f"no Fcp arm can carry {sub!r} under {section}::{path_text}: "
@@ -11181,6 +11247,8 @@ def _dispatch_update_file_field(
     }
     if size_bytes is not None:
         result["ef_file_size"] = size_bytes.hex().upper()
+    if pattern_removed is not None:
+        result["pattern_removed"] = pattern_removed
     if link_change is not None:
         result["link_change"] = link_change["link_change"]
         if link_change.get("gfm_reindexed") is not None:
@@ -11687,6 +11755,86 @@ def _dispatch_update_file_decoded(
     return result
 
 
+def _dispatch_update_pe_decoded(
+    ctx: ActionContext,
+    *,
+    session_id: Any = None,
+    section_key: Any = None,
+    payload: Any = None,
+) -> dict[str, Any]:
+    """Replace a whole profile element with the JSON its PE detail JSON tab shows.
+
+    ``Tools.ProfilePackage.saip_pe_json.decoded_from_json`` reads the JSON
+    back by the type of every member (the projection alone cannot tell a
+    UTF8String of hex digits from an OCTET STRING). The element is encoded
+    and the whole sequence is parsed again from its DER with it in place
+    (pySim's ``_post_decode`` builds the files, keys and parameters), then
+    once more from what that parse encodes, so what the session keeps is
+    what a Save writes. A value pySim refuses leaves the session as it was.
+    """
+    from pySim.esim import saip as pysim_saip
+
+    from Tools.ProfilePackage.saip_pe_json import PeJsonError, decoded_from_json
+    from yggdrasim_common.gui_server.sessions import get_manager
+
+    sid = str(session_id or "").strip()
+    section = str(section_key or "").strip()
+    if len(sid) == 0:
+        raise ValueError("session_id is required (run saip.open_package first).")
+    if len(section) == 0:
+        raise ValueError("section_key is required.")
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be the profile element's JSON object.")
+
+    handle = get_manager().claim(sid)
+    _ensure_session_state(handle)
+    pe_index = _resolve_pe_index(handle, section)
+    pes = handle["pes"]
+    pe = pes.pe_list[pe_index]
+    pe_type = str(getattr(pe, "type", "") or "")
+
+    placeholder_summary = _absorb_literals_in_tree(
+        handle, payload, previous=_jsonify_decoded(getattr(pe, "decoded", {}))
+    )
+    try:
+        decoded = decoded_from_json(pe_type, payload)
+        element = pysim_saip.asn1.encode("ProfileElement", (pe_type, decoded))
+        # A profile element decodes into its sequence (pe2files adds the
+        # files to the sequence's file tree), so the new element is never
+        # decoded into the live one: the whole sequence is parsed again from
+        # its DER with the element spliced in, then once more from what that
+        # parse encodes, which is what a Save writes.
+        der = b"".join(
+            element if index == pe_index else other.to_der()
+            for index, other in enumerate(pes.pe_list)
+        )
+        rebuilt = pysim_saip.ProfileElementSequence.from_der(der)
+        rebuilt = pysim_saip.ProfileElementSequence.from_der(rebuilt.to_der())
+    except PeJsonError:
+        _withdraw_new_placeholders(handle, placeholder_summary)
+        raise
+    except Exception as error:  # noqa: BLE001 -- asn1tools and pySim raise several types
+        _withdraw_new_placeholders(handle, placeholder_summary)
+        raise ValueError(f"pySim refused the element: {error}") from error
+    if [str(pe.type) for pe in rebuilt.pe_list] != [str(pe.type) for pe in pes.pe_list]:
+        _withdraw_new_placeholders(handle, placeholder_summary)
+        raise ValueError("the profile did not read back with the same elements.")
+
+    handle["pes"] = rebuilt
+    _mark_dirty(handle, pe_index)
+    _refresh_decoded_document(handle)
+
+    result: dict[str, Any] = {
+        "session_id": sid,
+        "section_key": section,
+        "pe_index": pe_index,
+        "type": pe_type,
+        "dirty_pe_count": len(handle["dirty_pes"]),
+    }
+    _merge_placeholder_fields(result, handle, placeholder_summary)
+    return result
+
+
 def _ef_body_geometry(pe_file: Any, file_type: str) -> tuple[int | None, int]:
     """Return ``(declared_size, pattern_window)`` for a whole-body write.
 
@@ -11883,9 +12031,6 @@ _EXPORT_PE_DEFAULT_EXTS: dict[str, str] = {
 # nothing about the package it left travels with it.
 _PE_DOCUMENT_KEY = "__ygg_pe_document__"
 _PE_DOCUMENT_SCHEMA = "ygg.pe_document.v1"
-# TCA eUICC Profile Package v3.4.1 section 8.1.3: PEHeader.identification is
-# UInt15 and shall be unique within the profile.
-_PE_IDENTIFICATION_MAX = 32767
 _GENERATED_SOURCE_WORKBOOK_SUFFIXES = frozenset(
     {".xlsx", ".xlsm", ".xltx", ".xltm"}
 )
@@ -14811,7 +14956,11 @@ def _build_default_pe(pe_type: str, preset: str = "") -> Any:
     else:
         instance = cls()
     if pe_type in _PE_ADD_DEFAULTS:
-        defaults = dict(_PE_ADD_DEFAULTS[pe_type])
+        # A deep copy: the table's header dicts and lists would otherwise be
+        # shared by every PE of the type added in this process.
+        import copy as _copy
+
+        defaults = _copy.deepcopy(_PE_ADD_DEFAULTS[pe_type])
         for key, value in defaults.items():
             instance.decoded[key] = value
     # PE-SecurityDomain keyList is SEQUENCE (SIZE (1..MAX)) OPTIONAL (TCA
@@ -14953,22 +15102,20 @@ def _dispatch_add_pe(
                     new_pe.decoded[header_key]["pe-name"] = f"{pe_type_text}#{suggested_index}"
                 break
 
+    # TCA SAIP v3.4.1 §8.1.3 asks only that each identification be unique.
+    # The new PE takes the next free number and every other PE keeps the one
+    # its issuer gave it, the number an eUICC names in PEStatus (§8.11); a
+    # blank's own number is the constructor's, so it is not kept.
+    if _pe_header_dict(new_pe) is not None and _assign_free_identification(
+        new_pe, pes.pe_list, keep_own=False,
+    ) is None:
+        raise ValueError(
+            "No free PE identification is left (TCA SAIP v3.4.1 §8.1.3: UInt15)."
+        )
     new_list = list(pes.pe_list)
     new_list.insert(idx, new_pe)
     _assert_handle_sequence_allowed(handle, new_list)
     pes.pe_list = new_list
-
-    # Renumber identification across the whole sequence; pySim numbers
-    # the PE headers 1..n in order. TCA SAIP v3.4.1 §8.1.3 only asks
-    # that each PE's identification be unique within the profile.
-    try:
-        pes.renumber_identification()
-    except Exception:
-        # Some test profiles ship without proper headers on every PE
-        # (only the mandatory header / end carry one); pySim's
-        # renumber walks defensively but raises on truly malformed
-        # sequences. Swallow so the insert still lands.
-        pass
 
     handle["decoded_document"] = _rebuilt_document_preserving_metadata(
         pes,
@@ -15089,61 +15236,24 @@ def _dispatch_delete_pe(
     }
 
 
+# The PEHeader identification rules have one home, shared with the SAIP
+# shell and its TUI (TCA SAIP v3.4.1 §8.1.3). Imported on call: importing
+# Tools.ProfilePackage at module load would bring the SAIP shell into every
+# GUI start, which the lazy dispatchers here avoid.
 def _pe_header_dict(pe: Any) -> dict[str, Any] | None:
-    """Return the PEHeader dict of ``pe`` (``<type>-header`` / ``-Header``)."""
-    decoded = getattr(pe, "decoded", None)
-    if not isinstance(decoded, dict):
-        return None
-    header_name = getattr(pe, "header_name", None)
-    if isinstance(header_name, str) and isinstance(decoded.get(header_name), dict):
-        return decoded[header_name]
-    for key, value in decoded.items():
-        if str(key).lower().endswith("header") and isinstance(value, dict):
-            return value
-    return None
+    """The PEHeader dict of ``pe`` (``saip_pe_identification.pe_header_dict``)."""
+    from Tools.ProfilePackage.saip_pe_identification import pe_header_dict
+
+    return pe_header_dict(pe)
 
 
-def _pe_identification(pe: Any) -> int | None:
-    """The PEHeader identification of ``pe``, or None when it has none."""
-    header = _pe_header_dict(pe)
-    if header is None:
-        return None
-    value = header.get("identification")
-    if isinstance(value, bool) or not isinstance(value, int):
-        return None
-    return value
+def _assign_free_identification(
+    new_pe: Any, siblings: Iterable[Any], *, keep_own: bool = True,
+) -> int | None:
+    """``saip_pe_identification.assign_free_identification``."""
+    from Tools.ProfilePackage.saip_pe_identification import assign_free_identification
 
-
-def _assign_free_identification(new_pe: Any, siblings: Iterable[Any]) -> int | None:
-    """Give an imported PE an identification no sibling uses.
-
-    TCA eUICC Profile Package v3.4.1 section 8.1.3 requires the value to be
-    unique within the profile, and a copy of a PE that already lives in the
-    package arrives with its sibling's number. The next free integer keeps
-    the numbering the issuer chose for every other PE; the codec's
-    sequence-wide renumber would rewrite all of them.
-    """
-    header = _pe_header_dict(new_pe)
-    if header is None:
-        return None
-    used: set[int] = set()
-    for sibling in siblings:
-        value = _pe_identification(sibling)
-        if value is not None:
-            used.add(value)
-    current = header.get("identification")
-    if (
-        isinstance(current, int)
-        and not isinstance(current, bool)
-        and 0 < current <= _PE_IDENTIFICATION_MAX
-        and current not in used
-    ):
-        return current
-    candidate = (max(used) if used else 0) + 1
-    if candidate > _PE_IDENTIFICATION_MAX:
-        return None
-    header["identification"] = candidate
-    return candidate
+    return assign_free_identification(new_pe, siblings, keep_own=keep_own)
 
 
 def _known_pe_header_names() -> dict[str, str]:
@@ -21148,13 +21258,23 @@ def _dispatch_gfm_remove_file(
     session_id: Any = None,
     pe_index: Any = None,
     position: Any = None,
+    section_key: Any = None,
+    field_path: Any = None,
 ) -> dict[str, Any]:
-    """Remove a single file from the canonical GFM transaction."""
+    """Remove one file, with the content commands that write it, from a PE-GFM.
+
+    The PE is named by ``pe_index`` or ``section_key``; the file by its
+    ``field_path`` (``fileManagementCMD[t][c]``, the address the GFM
+    editor gives a file) or its ``position`` in ``list_files``. A DF or ADF
+    that files are still created in, and the PE's last command, are
+    refused (``saip_gfm_select.remove_file_at``).
+    """
     from yggdrasim_common.gui_server.sessions import get_manager
     from Tools.ProfilePackage.saip_gfm_select import (
         get_df_context,
         list_files,
         remove_file,
+        remove_file_at,
     )
     from Tools.ProfilePackage.saip_json_codec import (
         build_profile_sequence_from_document,
@@ -21163,31 +21283,339 @@ def _dispatch_gfm_remove_file(
     sid = str(session_id or "").strip()
     if len(sid) == 0:
         raise ValueError("session_id is required.")
-    try:
-        idx = int(pe_index)
-        pos = int(position)
-    except Exception as error:
-        raise ValueError("pe_index and position must be integers.") from error
     handle = get_manager().claim(sid)
     _ensure_session_state(handle)
+    section_text = str(section_key or "").strip()
+    if section_text:
+        idx = _resolve_pe_index(handle, section_text)
+    else:
+        try:
+            idx = int(pe_index)
+        except Exception as error:
+            raise ValueError("pe_index or section_key is required.") from error
     section = _resolve_gfm_pe(handle, idx)
-    summary = remove_file(section, position=pos)
-    warnings: list[str] = []
-    try:
-        handle["pes"] = build_profile_sequence_from_document(
-            handle["decoded_document"], workspace_root=_workspace_root()
+
+    def is_container(fcp: Any) -> bool:
+        return _gfm_create_fcp_kind(fcp) in {"mf", "df", "adf"}
+
+    path_text = str(field_path or "").strip()
+    if path_text:
+        match = _GFM_FIELD_PATH_RE.match(path_text)
+        if match is None:
+            raise ValueError(f"field_path must read fileManagementCMD[t][c]; got {path_text!r}.")
+        summary = remove_file_at(
+            section,
+            transaction_index=int(match.group(1)),
+            command_index=int(match.group(2)),
+            is_container=is_container,
         )
-    except Exception as error:
-        warnings.append(f"Document mutated; re-encode failed: {error}")
+        summary["field_path"] = path_text
+    else:
+        try:
+            pos = int(position)
+        except Exception as error:
+            raise ValueError("field_path or position is required.") from error
+        summary = remove_file(section, position=pos, is_container=is_container)
+    # The document holds the edit; the sequence is rebuilt from it, and a
+    # rebuild that fails undoes the call (_with_history).
+    handle["pes"] = build_profile_sequence_from_document(
+        handle["decoded_document"], workspace_root=_workspace_root()
+    )
     _mark_dirty(handle, idx)
     payload = get_df_context(section)
     payload["session_id"] = sid
     payload["pe_index"] = idx
     payload["files"] = list_files(section)
     payload["summary"] = summary
-    if warnings:
-        payload["warnings"] = warnings
     return payload
+
+
+# A clip travels as JSON text; a whole DF with its content is a few hundred
+# kilobytes at most, so a request far above that is refused before parsing.
+_GFM_CLIP_MAX_TEXT = 8 * 1024 * 1024
+
+
+def _gfm_clip_members() -> tuple[frozenset[str], frozenset[str]]:
+    """The compiled Fcp and ProprietaryInfo members (TCA SAIP v3.4.1 §8.3.2)."""
+    _ensure_pysim_importable()
+    import pySim.esim.saip as pysim_saip
+
+    def members(name: str) -> frozenset[str]:
+        compiled = pysim_saip.asn1.types[name]
+        return frozenset(member.name for member in compiled.type.root_members)
+
+    return members("Fcp"), members("ProprietaryInfo")
+
+
+def _gfm_clip_sentinels(handle: Mapping[str, Any]) -> list[tuple[str, str]]:
+    records = handle.get("inline_placeholder_records") or []
+    found: list[tuple[str, str]] = []
+    for record in records:
+        sentinel = str(getattr(record, "sentinel_hex", "") or "").upper()
+        if sentinel:
+            found.append((sentinel, str(getattr(record, "literal", "") or "")))
+    return found
+
+
+def _dispatch_gfm_copy_files(
+    ctx: ActionContext,
+    *,
+    session_id: Any = None,
+    section_key: Any = None,
+    field_path: Any = None,
+) -> dict[str, Any]:
+    """Copy one PE-GFM file, a DF with every file below it, into a clip.
+
+    The file is named by its section key and ``fileManagementCMD[t][c]``.
+    Read-only: the clip is returned, and ``saip.gfm_paste_files`` creates it
+    in this or another open package (``Tools/ProfilePackage/saip_gfm_clip.py``).
+    """
+    from yggdrasim_common.gui_server.sessions import get_manager
+    from Tools.ProfilePackage.saip_gfm_clip import GfmClipError, build_clip
+    from Tools.ProfilePackage.saip_json_codec import jsonify_saip_value
+
+    sid = str(session_id or "").strip()
+    sk = str(section_key or "").strip()
+    path_text = str(field_path or "").strip()
+    if not sid or not sk or not path_text:
+        raise ValueError("session_id, section_key and field_path are required.")
+    handle = get_manager().claim(sid)
+    _ensure_session_state(handle)
+    rows = _filesystem_tree_rows(handle["decoded_document"])
+    clip = build_clip(
+        rows,
+        handle["decoded_document"].get("sections") or {},
+        section_key=sk,
+        field_path=path_text,
+        jsonify=jsonify_saip_value,
+    )
+    sentinels = _gfm_clip_sentinels(handle)
+    if sentinels:
+        hex_text = " ".join(_strings_in_tree(clip["files"])).upper()
+        held = sorted({literal for sentinel, literal in sentinels if sentinel in hex_text})
+        if held:
+            raise GfmClipError(
+                "the copied files hold unresolved placeholders ("
+                + ", ".join(held)
+                + "); a clip carries bytes only, so resolve them before copying."
+            )
+    files = clip["files"]
+    content = sum(len(item["commands"]) - 1 for item in files)
+    root = clip["root"]
+    label = root["name"] or root["file_id"]
+    return {
+        "session_id": sid,
+        "clip": clip,
+        "file_count": len(files),
+        "content_commands": content,
+        "skipped": clip["skipped"],
+        "summary": (
+            f"Copied {label} ({root['file_id']})"
+            + (f" with {len(files) - 1} file(s) below it" if len(files) > 1 else "")
+            + f", {content} content command(s)."
+            + (f" Not copied, created by a template PE: {', '.join(clip['skipped'])}."
+               if clip["skipped"] else "")
+        ),
+    }
+
+
+def _gfm_paste_destination(text: str, adf_map: dict[str, str]) -> tuple[list[str], str]:
+    """filePath hops and the row chain of a destination DF.
+
+    Takes a row chain (``3F00/7F10``, ``ADF.USIM/5F50``) or filePath hex
+    (``7FF05F50``; an ADF by its temporary file ID, TCA SAIP v3.4.1 §8.3.5).
+    """
+    raw = re.sub(r"\s+", "", str(text or ""))
+    if "/" in raw or raw.upper().startswith("ADF."):
+        segments = [seg for seg in raw.split("/") if seg]
+    else:
+        hex_text = raw.upper()
+        if len(hex_text) % 4 or re.fullmatch(r"[0-9A-F]*", hex_text) is None:
+            raise ValueError(f"destination {text!r} is neither a DF chain nor filePath hex.")
+        segments = [hex_text[i:i + 4] for i in range(0, len(hex_text), 4)]
+    by_name = {name.upper(): fid for fid, name in adf_map.items()}
+    hops: list[str] = []
+    for index, segment in enumerate(segments):
+        upper = segment.upper()
+        if index == 0 and upper == "3F00":
+            continue
+        if upper.startswith("ADF."):
+            if index != 0 or upper not in by_name:
+                raise ValueError(f"destination {text!r}: no {segment} in this profile.")
+            hops.append(by_name[upper])
+            continue
+        if re.fullmatch(r"[0-9A-F]{4}", upper) is None:
+            raise ValueError(f"destination {text!r}: {segment!r} is not a file ID.")
+        hops.append(upper)
+    chain = _reanchor_chain_under_adf(["3F00"] + hops, adf_map)
+    return hops, "/".join(chain)
+
+
+def _dispatch_gfm_paste_files(
+    ctx: ActionContext,
+    *,
+    session_id: Any = None,
+    clip: Any = None,
+    section_key: Any = None,
+    parent_path: Any = None,
+    file_id: Any = None,
+    preview: Any = None,
+) -> dict[str, Any]:
+    """Create the files of a clip in a PE-GFM of this package.
+
+    ``section_key`` names the PE-GFM that takes them (a new FileManagement at
+    its end); empty inserts a new PE-GFM after the last PE that creates
+    files. ``parent_path`` is the destination DF (default: the DF the file
+    was copied from), ``file_id`` gives the copied file another fileID.
+    Refused: a file ID the destination already holds, a destination DF the
+    profile lacks or creates after the chosen PE, a path deeper than filePath
+    holds. ``preview`` reports the plan and changes nothing.
+    """
+    import json as _json
+
+    from yggdrasim_common.gui_server.sessions import get_manager
+    from Tools.ProfilePackage.saip_gfm_clip import (
+        GfmClipError,
+        plan_paste,
+        read_clip,
+        reference_notes,
+    )
+    from Tools.ProfilePackage.saip_json_codec import (
+        build_profile_sequence_from_document,
+        dejsonify_saip_value,
+    )
+
+    sid = str(session_id or "").strip()
+    if not sid:
+        raise ValueError("session_id is required.")
+    if isinstance(clip, str):
+        if len(clip) > _GFM_CLIP_MAX_TEXT:
+            raise GfmClipError(f"the clip is larger than {_GFM_CLIP_MAX_TEXT} characters.")
+        try:
+            clip = _json.loads(clip)
+        except ValueError as error:
+            raise GfmClipError(f"the clip is not JSON: {error}") from error
+    fcp_members, proprietary_members = _gfm_clip_members()
+    read = read_clip(
+        clip,
+        dejsonify=dejsonify_saip_value,
+        fcp_members=fcp_members,
+        proprietary_members=proprietary_members,
+    )
+    files = read["files"]
+    handle = get_manager().claim(sid)
+    _ensure_session_state(handle)
+    document = handle["decoded_document"]
+    keys = _sections_by_pe_index(document)
+    rows = _filesystem_tree_rows(document)
+    adf_map = _build_adf_temp_fid_map(document)
+
+    dest_text = str(parent_path or "").strip() or read["source_parent"] or "3F00"
+    dest_hops, dest_chain = _gfm_paste_destination(dest_text, adf_map)
+    container_section = "mf" if dest_chain == "3F00" else ""
+    if not container_section:
+        for row in rows:
+            if row.get("fid_chain") == dest_chain and row.get("kind") in ("df", "adf", "mf"):
+                container_section = str(row.get("section_key") or "")
+                break
+    if not container_section or container_section not in keys:
+        raise GfmClipError(f"this profile creates no DF {dest_chain}; paste into a DF it has.")
+    container_index = keys.index(container_section)
+
+    target_key = str(section_key or "").strip()
+    if target_key:
+        target_index = _resolve_pe_index(handle, target_key)
+        if re.sub(r"_\d+$", "", target_key) != "genericFileManagement":
+            raise ValueError(f"section {target_key!r} is not a PE-GenericFileManagement.")
+        if target_index < container_index:
+            raise GfmClipError(
+                f"{dest_chain} is created by {container_section} (PE {container_index}), after "
+                f"{target_key} (PE {target_index}); paste into a PE-GFM after it or into a new one."
+            )
+    else:
+        fs_indices = [keys.index(str(r.get("section_key"))) for r in rows if r.get("section_key") in keys]
+        target_index = max([container_index] + fs_indices) + 1
+        target_index = min(target_index, len(keys) - 1)
+
+    plan = plan_paste(files, dest_hops=dest_hops, root_file_id=str(file_id or "").strip())
+    existing = {str(row.get("fid_chain") or "").upper() for row in rows}
+    placed_chains: list[str] = []
+    clashes: list[str] = []
+    for item in plan["placed"]:
+        chain = "/".join(_reanchor_chain_under_adf(["3F00"] + item["parent"] + [item["file_id"]], adf_map))
+        placed_chains.append(chain)
+        if chain.upper() in existing:
+            clashes.append(chain)
+    if clashes:
+        raise GfmClipError(
+            "this profile already holds " + ", ".join(clashes)
+            + "; give the copied file another file ID or paste into another DF."
+        )
+    moved = dest_chain != read["source_parent"]
+    warnings = reference_notes(plan["placed"], moved=moved)
+    if read["skipped"]:
+        warnings.append(
+            "not in the clip, created by a template PE in the source: " + ", ".join(read["skipped"]) + "."
+        )
+    root = plan["placed"][0]
+    label = root["name"] or root["file_id"]
+    content = sum(len(item["commands"]) - 1 for item in files)
+    where = target_key or f"a new PE-GenericFileManagement at PE {target_index}"
+    result: dict[str, Any] = {
+        "session_id": sid,
+        "destination": dest_chain,
+        "file_count": len(files),
+        "content_commands": content,
+        "files": placed_chains,
+        "warnings": warnings,
+        "summary": (
+            f"{label} ({root['file_id']})"
+            + (f" with {len(files) - 1} file(s) below it" if len(files) > 1 else "")
+            + f" into {dest_chain}, in {where}."
+        ),
+    }
+    if preview:
+        result["preview"] = True
+        return result
+
+    if not target_key:
+        _dispatch_add_pe(ctx, session_id=sid, pe_type="genericFileManagement", insert_at=target_index)
+        target_key = _sections_by_pe_index(handle["decoded_document"])[target_index]
+    section = handle["decoded_document"]["sections"][target_key]
+    fmc = section.get("fileManagementCMD")
+    if not isinstance(fmc, list):
+        fmc = []
+        section["fileManagementCMD"] = fmc
+    fmc.append(list(plan["commands"]))
+    transaction_index = len(fmc) - 1
+    root_command = next(i for i, (op, _v) in enumerate(plan["commands"]) if op == "createFCP")
+    handle["pes"] = build_profile_sequence_from_document(
+        handle["decoded_document"], workspace_root=_workspace_root()
+    )
+    # Encode the package and read it back, so a value pySim cannot encode
+    # refuses the paste (the history wrapper restores the session).
+    import pySim.esim.saip as pysim_saip
+
+    reread = pysim_saip.ProfileElementSequence.from_der(handle["pes"].to_der())
+    commands_back = reread.pe_list[target_index].decoded.get("fileManagementCMD") or []
+    if len(commands_back) != len(fmc) or len(commands_back[-1]) != len(plan["commands"]):
+        raise RuntimeError("the pasted commands did not read back from the encoded package.")
+    _mark_dirty(handle, target_index)
+    result.update({
+        "section_key": target_key,
+        "pe_index": target_index,
+        "transaction_index": transaction_index,
+        "field_path": f"fileManagementCMD[{transaction_index}][{root_command}]",
+        "summary": "Pasted " + result["summary"],
+    })
+    return result
+
+
+def _dispatch_gfm_paste_files_entry(ctx: ActionContext, **kwargs: Any) -> dict[str, Any]:
+    """A preview reads only; a paste is one undo step."""
+    if kwargs.get("preview"):
+        return _dispatch_gfm_paste_files(ctx, **kwargs)
+    return _with_history(_dispatch_gfm_paste_files)(ctx, **kwargs)
 
 
 def _dispatch_connectivity_decode(
@@ -21953,7 +22381,13 @@ UPDATE_FILE_FIELD_SPEC = ActionSpec(
         "content; an empty linkPath value removes the link. A fileDescriptor "
         "is 2 bytes, or 4 for a linear fixed or cyclic EF (ETSI TS 102 222 "
         "V17.1.0 §6.3.2.2.2); record_count beside it sets efFileSize to "
-        "record length x records in the same edit."
+        "record length x records in the same edit. The proprietaryEFInfo "
+        "members are addressed as proprietaryEFInfo.<member>; a fill or "
+        "repeat pattern (1..200 bytes, TCA SAIP v3.4.1 §8.3.2) removes the "
+        "other one, since the two are never both present (ETSI TS 102 222 "
+        "V17.1.0 §6.3.2.2.2 Table 4a note 1), and an empty pattern value "
+        "removes the file's pattern; pattern_removed in the answer names "
+        "what went."
     ),
     inputs=(
         _SESSION_FIELD,
@@ -22051,6 +22485,43 @@ UPDATE_FILE_DECODED_SPEC = ActionSpec(
     ),
     output_kind="json",
     dispatcher=_with_history(_dispatch_update_file_decoded),
+    requires_card=False,
+    streams=False,
+    tags=("saip", "editor", "write", "json"),
+)
+
+
+UPDATE_PE_DECODED_SPEC = ActionSpec(
+    id="saip.update_pe_decoded",
+    subsystem="SAIP",
+    title="Update profile element JSON",
+    description=(
+        "Replace a whole profile element with the JSON object the PE "
+        "detail's JSON tab shows (saip.show_pe ``decoded``). The JSON is "
+        "read back by the type of every member, pySim re-builds the "
+        "element from it, and an element pySim refuses leaves the session "
+        "unchanged. Keys starting with '_' are display summaries and are "
+        "ignored."
+    ),
+    inputs=(
+        _SESSION_FIELD,
+        ActionField(
+            name="section_key",
+            label="Section key",
+            kind="string",
+            required=True,
+            help="PE section key (as returned by saip.show_pe).",
+        ),
+        ActionField(
+            name="payload",
+            label="JSON payload",
+            kind="json",
+            required=True,
+            help="The element's JSON object, as the JSON tab shows it.",
+        ),
+    ),
+    output_kind="json",
+    dispatcher=_with_history(_dispatch_update_pe_decoded),
     requires_card=False,
     streams=False,
     tags=("saip", "editor", "write", "json"),
@@ -24193,6 +24664,7 @@ get_registry().register(GET_DIRTY_SPEC)
 get_registry().register(UPDATE_FILE_FIELD_SPEC)
 get_registry().register(UPDATE_FILE_CONTENT_SPEC)
 get_registry().register(UPDATE_FILE_DECODED_SPEC)
+get_registry().register(UPDATE_PE_DECODED_SPEC)
 get_registry().register(UPDATE_RECORD_BYTES_SPEC)
 get_registry().register(SAVE_PACKAGE_SPEC)
 get_registry().register(GENERATE_TEST_PROFILE_SPEC)
@@ -25816,7 +26288,9 @@ ADD_PE_SPEC = ActionSpec(
         "pinCodes, pukCodes, genericFileManagement, securityDomain; "
         "other pySim-registered types still resolve but come up "
         "empty. The ProfileHeader (index 0) and PE-End (last index) "
-        "anchors are immovable per TCA SAIP v3.4.1 §8.2.1 / §8.10."
+        "anchors are immovable per TCA SAIP v3.4.1 §8.2.1 / §8.10. "
+        "The new PE takes the next free identification (one above the "
+        "highest in use); every other PE keeps its own (§8.1.3)."
     ),
     inputs=(
         _SESSION_FIELD,
@@ -27092,15 +27566,31 @@ GFM_REMOVE_FILE_SPEC = ActionSpec(
     subsystem="SAIP",
     title="Remove a file from a GFM PE",
     description=(
-        "Delete the create/update/delete operation at the supplied "
-        "0-based position inside the canonical GFM transaction. Used "
-        "by the file-system tab to retract entries without flushing "
-        "the entire PE."
+        "Remove one file from a PE-GenericFileManagement: its createFCP "
+        "and the fillFileOffset / fillFileContent commands that write it "
+        "(TCA SAIP v3.4.1 §8.3.5). The file is named by field_path "
+        "(fileManagementCMD[t][c]) or by its position in the file list. "
+        "A DF or ADF that files are still created in, and the PE's last "
+        "command, are refused."
     ),
     inputs=(
         _SESSION_FIELD,
-        ActionField(name="pe_index", label="PE index", kind="int", required=True, min_value=0),
-        ActionField(name="position", label="Position", kind="int", required=True, min_value=0),
+        ActionField(name="pe_index", label="PE index", kind="int", required=False, min_value=0),
+        ActionField(name="position", label="Position", kind="int", required=False, min_value=0),
+        ActionField(
+            name="section_key",
+            label="Section key",
+            kind="string",
+            required=False,
+            help="The PE by its section key instead of pe_index.",
+        ),
+        ActionField(
+            name="field_path",
+            label="Field path",
+            kind="string",
+            required=False,
+            help="The file by fileManagementCMD[t][c] (its createFCP) instead of position.",
+        ),
     ),
     output_kind="json",
     dispatcher=_with_history(_dispatch_gfm_remove_file),
@@ -27109,6 +27599,78 @@ GFM_REMOVE_FILE_SPEC = ActionSpec(
     tags=("saip", "gfm", "remove", "edit"),
 )
 
+
+
+GFM_COPY_FILES_SPEC = ActionSpec(
+    id="saip.gfm_copy_files",
+    subsystem="SAIP",
+    title="Copy a file from a GFM PE",
+    description=(
+        "Copy one file a PE-GenericFileManagement creates into a clip: an EF "
+        "with its fillFileOffset / fillFileContent commands, or a DF with "
+        "every file a PE-GFM creates below it (TCA SAIP v3.4.1 §8.3.5). "
+        "Paths in the clip are relative to the copied file. Read-only; "
+        "saip.gfm_paste_files creates the clip in an open package."
+    ),
+    inputs=(
+        _SESSION_FIELD,
+        ActionField(name="section_key", label="Section key", kind="string", required=True),
+        ActionField(
+            name="field_path",
+            label="Field path",
+            kind="string",
+            required=True,
+            help="The file by fileManagementCMD[t][c] (its createFCP).",
+        ),
+    ),
+    output_kind="json",
+    dispatcher=_dispatch_gfm_copy_files,
+    requires_card=False,
+    streams=False,
+    tags=("saip", "gfm", "copy"),
+)
+
+
+GFM_PASTE_FILES_SPEC = ActionSpec(
+    id="saip.gfm_paste_files",
+    subsystem="SAIP",
+    title="Paste files into a GFM PE",
+    description=(
+        "Create the files of a clip from saip.gfm_copy_files in this package: "
+        "one FileManagement with a filePath before each DF the files are "
+        "created in (TCA SAIP v3.4.1 §8.3.5), appended to the named "
+        "PE-GenericFileManagement or to a new one. A file ID the destination "
+        "already holds, a destination DF the profile lacks or creates later, "
+        "and a path deeper than four file IDs are refused."
+    ),
+    inputs=(
+        _SESSION_FIELD,
+        ActionField(name="clip", label="Clip", kind="text", required=True,
+                    help="The clip saip.gfm_copy_files returned, as JSON."),
+        ActionField(
+            name="section_key",
+            label="Section key",
+            kind="string",
+            required=False,
+            help="The PE-GFM that takes the files; empty inserts a new PE-GFM.",
+        ),
+        ActionField(
+            name="parent_path",
+            label="Destination DF",
+            kind="string",
+            required=False,
+            help="3F00/7F10, ADF.USIM/5F50 or filePath hex; empty: the DF it was copied from.",
+        ),
+        ActionField(name="file_id", label="New file ID", kind="hex", required=False,
+                    help="Another fileID for the copied file."),
+        ActionField(name="preview", label="Preview only", kind="bool", required=False, default=False),
+    ),
+    output_kind="json",
+    dispatcher=_dispatch_gfm_paste_files_entry,
+    requires_card=False,
+    streams=False,
+    tags=("saip", "gfm", "paste", "edit"),
+)
 
 CONNECTIVITY_DECODE_SPEC = ActionSpec(
     id="saip.connectivity_decode",
@@ -27284,6 +27846,8 @@ for _spec in (
     GFM_SET_DF_CONTEXT_SPEC,
     GFM_REORDER_FILES_SPEC,
     GFM_REMOVE_FILE_SPEC,
+    GFM_COPY_FILES_SPEC,
+    GFM_PASTE_FILES_SPEC,
     CONNECTIVITY_DECODE_SPEC,
     CONNECTIVITY_ENCODE_SPEC,
     CONNECTIVITY_BEARER_CATALOG_SPEC,

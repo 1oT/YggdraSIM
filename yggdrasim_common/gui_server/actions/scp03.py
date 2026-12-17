@@ -29,6 +29,7 @@ import logging
 import os
 from typing import Any
 
+from yggdrasim_common.apdu_chunking import get_response_cla
 from yggdrasim_common.command_log import log_flag_present
 
 from .registry import ActionContext, ActionField, ActionSpec, get_registry
@@ -82,14 +83,14 @@ def _resolve_reader_binding(reader_name: str) -> tuple[int, str]:
     A registered remote reader resolves before the PC/SC enumeration is
     consulted: it has no ordinal there, and every scan, open and rescan
     re-resolves the name, so the lookup has to answer the same way each
-    time for the session to stay bound. While the SIM backend is selected,
-    the simulator's reader (or no name) binds to the simulated card under
-    the simulator's name, not the first PC/SC reader's.
+    time for the session to stay bound. While the SIM backend or a plugin's
+    card backend is selected, its reader (or no name) binds to that card
+    under the backend's reader name, not the first PC/SC reader's.
     """
     from yggdrasim_common.card_backend import (
-        SIMULATED_READER_NAME,
-        is_simulated_card_backend,
-        is_simulated_reader_name,
+        is_virtual_card_backend,
+        is_virtual_reader_name,
+        virtual_reader_name,
     )
     from yggdrasim_common.remote_readers import (
         REMOTE_READER_INDEX,
@@ -97,8 +98,8 @@ def _resolve_reader_binding(reader_name: str) -> tuple[int, str]:
     )
 
     cleaned = str(reader_name or "").strip()
-    if is_simulated_reader_name(cleaned) or (len(cleaned) == 0 and is_simulated_card_backend()):
-        return 0, SIMULATED_READER_NAME
+    if is_virtual_reader_name(cleaned) or (len(cleaned) == 0 and is_virtual_card_backend()):
+        return 0, virtual_reader_name()
     remote_binding = lookup_remote_reader(cleaned)
     if remote_binding is not None:
         return REMOTE_READER_INDEX, remote_binding.name
@@ -145,9 +146,16 @@ def _open_card_transporter(reader_index: int, reader_name: str = "") -> Any:
     # CardTransporter.__init__ eagerly calls connect(); we monkey-patch
     # our already-chosen connection in so its hardcoded index-0 doesn't
     # steal the wrong reader. This is the minimal surgical approach.
+    from yggdrasim_common.gui_server.esim_binding import action_esim_port
+
+    # The port tab the page ran this from (an eSIM Port of a card session), or
+    # None for today's connection.
+    esim_port = action_esim_port()
+    port_kwargs = {} if esim_port is None else {"esim_port": esim_port}
     connection = card_backend.create_card_connection(
         reader_index=reader_index,
         reader_name=reader_name,
+        **port_kwargs,
     )
     transporter = CardTransporter.__new__(CardTransporter)
     from SCP03.crypto.session import Scp03Session
@@ -209,6 +217,12 @@ def _scan_transporter_to_session(
             "atr_hex": atr_hex,
         }
         metadata.update(dict(metadata_extra or {}))
+        from yggdrasim_common.gui_server.esim_binding import action_esim_port
+
+        if action_esim_port() is not None:
+            # A port view of the reader's card session: the claim key and the
+            # port strip's protection of the card session read it.
+            metadata.setdefault("esim_port", action_esim_port())
 
         tree_payload = structured or {"tree": [], "scan_cache": {}}
         raw_tree = tree_payload.get("tree", [])
@@ -296,6 +310,9 @@ def _restore_fs_root_best_effort(session_or_transporter: Any) -> dict[str, Any]:
     if transporter is None:
         return result
 
+    secure_session = getattr(transporter, "session", None)
+    session_open = secure_session is not None and getattr(secure_session, "is_authenticated", False) is True
+
     try:
         # TS 102 221 §11.1.1: P1=00 resolves the file ID against the current
         # DF, so once the card sits inside an ADF (ADF.USIM, ISD-R, ...) the
@@ -316,6 +333,16 @@ def _restore_fs_root_best_effort(session_or_transporter: Any) -> dict[str, Any]:
             # reset does. Without this the card stays unreadable for the rest
             # of the session and every file click falls into the caller's
             # reset-and-rescan recovery path.
+            if session_open:
+                # A card reset ends the secure session (GPC v2.3.1 clause
+                # 10.2.3); the operator's session outweighs the MF restore.
+                channel = getattr(secure_session, "authenticated_channel", None)
+                result["sw"] = f"{sw1:02X}{sw2:02X}"
+                result["skipped"] = (
+                    f"secure session open on channel {0 if channel is None else int(channel)}: "
+                    "no card reset to reach the MF"
+                )
+                return result
             result["reset"] = True
             transporter.reset()
             _data, sw1, sw2 = transporter.transmit("00A40004023F00", silent=True)
@@ -1752,16 +1779,16 @@ def _apdu_with_corrected_le(apdu_hex: str, correct_le: int) -> str:
 
 
 def _get_response_cla(apdu_hex: str) -> int:
-    """Return an interindustry GET RESPONSE CLA preserving logical channel.
+    """Return the GET RESPONSE class for the command *apdu_hex*.
 
-    Proprietary class bits and secure-messaging indicators are cleared.
-    Channels 0..3 use first interindustry coding; channels 4..19 retain
-    the further-interindustry ``0x40`` coding.
+    The rule is ``yggdrasim_common.apdu_chunking.get_response_cla``, which
+    the SCP03 and SCP11 transports call too: the logical channel kept, a
+    channel from 4 to 19 in the '4X' form whether the command was '4X' or
+    'CX' (ETSI TS 102 221 v18.4 clause 10.1.1, Table 10.5), and a class
+    'A0' command's '9Fxx' collected in class 'A0' (TS 51.011 v4.15 clause
+    9.4.1).
     """
-    cla = int(apdu_hex[:2], 16)
-    if (cla & 0x80) == 0 and (cla & 0x40):
-        return 0x40 | (cla & 0x0F)
-    return cla & 0x03
+    return get_response_cla(int(apdu_hex[:2], 16))
 
 
 def _ascii_preview(data: bytes) -> str:
@@ -2066,7 +2093,7 @@ def _dispatch_send_apdu(
     steps_budget = 16
     retry_6c_requested = retry_6c_flag
     retry_warning = ""
-    get_response_cla = _get_response_cla(apdu_hex)
+    continuation_cla = _get_response_cla(apdu_hex)
     last_wire_apdu = apdu_hex
     last_response_mode = "replace"
     last_chunk_length = len(merged)
@@ -2075,7 +2102,7 @@ def _dispatch_send_apdu(
         steps_budget -= 1
         if sw1 in (0x61, 0x9F) and follow_61_flag:
             length = sw2 if sw2 != 0 else 0x00
-            get_resp = f"{get_response_cla:02X}C00000{length:02X}"
+            get_resp = f"{continuation_cla:02X}C00000{length:02X}"
             chunk, sw1, sw2 = transporter.transmit(get_resp, silent=True)
             chunk_bytes = bytes(chunk or b"")
             merged = merged + chunk_bytes
@@ -3441,7 +3468,7 @@ LIST_PROFILES_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_list_profiles,
     requires_card=True,
-    tags=("profiles", "sgp22"),
+    tags=("scope:isdr", "profiles", "sgp22"),
 )
 
 
@@ -4682,7 +4709,7 @@ EXPORT_EUICC_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_export_euicc,
     requires_card=True,
-    tags=("export", "euicc", "yaml"),
+    tags=("scope:isdr", "export", "euicc", "yaml"),
 )
 
 
@@ -5560,7 +5587,7 @@ GET_EID_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_get_eid,
     requires_card=True,
-    tags=("euicc", "eid", "read-only"),
+    tags=("scope:isdr", "euicc", "eid", "read-only"),
 )
 
 
@@ -5573,7 +5600,7 @@ GET_EUICC_CERTS_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_get_euicc_certs,
     requires_card=True,
-    tags=("euicc", "certs", "read-only"),
+    tags=("scope:isdr", "euicc", "certs", "read-only"),
 )
 
 
@@ -5586,7 +5613,7 @@ GET_EUICC_CONFIGURED_DATA_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_get_euicc_configured_data,
     requires_card=True,
-    tags=("euicc", "configured-data", "read-only"),
+    tags=("scope:isdr", "euicc", "configured-data", "read-only"),
 )
 
 
@@ -5603,7 +5630,7 @@ GET_SGP32_ALL_DATA_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_get_sgp32_all_data,
     requires_card=True,
-    tags=("euicc", "sgp32", "bulk", "read-only"),
+    tags=("scope:isdr", "euicc", "sgp32", "bulk", "read-only"),
 )
 
 
@@ -5626,7 +5653,7 @@ ENABLE_PROFILE_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_enable_profile,
     requires_card=True,
-    tags=("destructive", "euicc", "profile", "lifecycle"),
+    tags=("scope:isdr", "destructive", "euicc", "profile", "lifecycle"),
 )
 
 
@@ -5649,7 +5676,7 @@ DISABLE_PROFILE_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_disable_profile,
     requires_card=True,
-    tags=("destructive", "euicc", "profile", "lifecycle"),
+    tags=("scope:isdr", "destructive", "euicc", "profile", "lifecycle"),
 )
 
 
@@ -5682,7 +5709,7 @@ DELETE_PROFILE_SPEC = ActionSpec(
     output_kind="json",
     dispatcher=_dispatch_delete_profile,
     requires_card=True,
-    tags=("euicc", "profile", "lifecycle", "destructive"),
+    tags=("scope:isdr", "euicc", "profile", "lifecycle", "destructive"),
 )
 
 
@@ -8686,12 +8713,17 @@ def _dispatch_run_script(
 
     from SCP03.main import entry_cmd
 
+    from yggdrasim_common.command_log import refuse_command_logs
+
     sink = io.StringIO()
     err: str = ""
     try:
         with contextlib.redirect_stdout(sink):
             with contextlib.redirect_stderr(sink):
-                entry_cmd("; ".join(commands), yaml_out=yaml_path)
+                # The check above reads the request's own lines; a RUN file's
+                # lines are refused by the shell under this scope.
+                with refuse_command_logs("read from a terminal command line only."):
+                    entry_cmd("; ".join(commands), yaml_out=yaml_path)
     except SystemExit:
         pass
     except Exception as error:  # noqa: BLE001 -- surface engine failure

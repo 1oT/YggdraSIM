@@ -24,6 +24,7 @@ checkout) opens a menu:
 | --- | --- |
 | `1` | Admin Shell - Local Management (the SCP03 shell, section 4.1) |
 | `2` | OTA Simulator - Remote Management (the SCP80 shell, section 4.2) |
+| `2B` | Local OTA Platform (section 4.2.1) |
 | `3A` | eSIM Management Relay (section 4.3) |
 | `3C` | Local SMDPP (section 4.4) |
 | `3D` | Local eIM (section 4.5) |
@@ -63,6 +64,7 @@ Each module also has a command of its own, which is what scripts use:
 | --- | --- | --- |
 | `yggdrasim-scp03` | The SCP03 admin shell | File system, Applications |
 | `yggdrasim-scp80` | The SCP80 OTA shell | Over-the-Air |
+| `yggdrasim-ota-local` | The Local OTA platform shell | Local OTA |
 | `yggdrasim-scp11-live` (or `yggdrasim-scp11`) | The eSIM Management console | Management |
 | `yggdrasim-scp11-local-access` | The Local SM-DP+ shell | Local SM-DP+ |
 | `yggdrasim-scp11-eim-local` | The Local eIM shell | Local eIM |
@@ -117,7 +119,18 @@ profile lifecycle.
 `yggdrasim-scp03`, `yggdrasim-scp11-live` and
 `yggdrasim-scp11-local-access` take `--reader "<reader name>"`, the exact
 PC/SC name or `Remote Lab: <device>`. Without it, and in the other shells,
-the first reader is used (`USER_MANUAL.md` section 3.1).
+the first reader is used (`USER_MANUAL.md` section 3.1). The Local eIM
+console (`yggdrasim-scp11-eim-local`) and the OTA shell (`yggdrasim-scp80`)
+take `--reader "<reader name>"` too, and a PC/SC index only when it is given
+(`--reader-index <n>`, or `set reader_idx <n>` in the OTA shell for that
+run): without either their card verbs open no reader and say how to name one.
+
+On a card with several enabled Profiles (MEP), the reader is followed by the
+eSIM port: every card shell takes `--esim-port N`, `--esim-port isdr` or
+`--esim-port ask`, with `--mep-preagreed` and `--mep-modes` beside it, and has the
+verbs `PORTS` and `PORT <n>|RESET`. The eSIM Management, Local SM-DP+ and Local
+eIM shells run on `isdr`; the SCP03 and OTA shells on a Profile's port. The
+concept page "eSIM Ports and Multiple Enabled Profiles" has the model.
 
 ### 2.4 More detail: --debug, --log, TRACE, RECORD
 
@@ -135,7 +148,7 @@ yggdrasim-scp11-live --cmd "GET-EID --log eid.log; EXIT"
 
 ```text
 === 2026-11-18 09:31:26 +0100  eSIM Management > GET-EID ===
-  09:31:26.742  [INIT: TERMINAL CAPABILITY] > 80AA000005A903840101
+  09:31:26.742  [INIT: TERMINAL CAPABILITY] > 80AA00000AA9088100830107840101
   09:31:26.742  [INIT: TERMINAL CAPABILITY] < SW: 9000 Data:
   09:31:26.742  [INIT: SELECT ISD-R CH1] > 01A4040010A0000005591010FFFFFFFF8900000100
   ...
@@ -266,6 +279,40 @@ yggdrasim-scp80 --cmd "show; build; exit"
 `build` is the dry run: check the counter and the APDU it prints before the
 first `send`.
 
+#### 4.2.1 Local OTA platform
+
+`yggdrasim-ota-local`, or launcher key `2B`. An OTA platform on this
+machine: card records with their key sets, a queue of operations per card,
+SCP80 Command Packets with their PoRs, and an SCP81 Remote Administration
+Server. It keeps its counters in the SCP80 shell's counter file, so the two
+never reuse each other's counter.
+
+| Verb | Does |
+| --- | --- |
+| `CARD ADD <name> eid= iccid= [route=reader\|bridge\|export] [reader=]` | Adds a card record; `CARD LIST`, `SHOW`, `SET`, `REMOVE` |
+| `KEYSET ADD <card> <name> scp80 ...` / `... scp81 ...` | Adds a key set; a key may be read from `@file` |
+| `QUEUE <card> <keyset> rfm\|ram <format> <apdu>...` | Queues a script; `TRIGGER` and `PARAMS` queue the SCP81 session trigger and parameters |
+| `OPS`, `OP <id>`, `PREVIEW <id>`, `CANCEL <id>` | Lists, shows and cancels operations |
+| `SEND <id>`, `SEND NEXT <card>` | Sends an operation to the card's reader, or through the HIL bridge for `route=bridge`, and reads its PoR |
+| `EXPORT <id>`, `POR <id> <hex>` | Hands the packet out for another route; reads the PoR that came back |
+| `COUNTERS <card>`, `COUNTERS SET ...` | The counters per key set and TAR |
+| `SERVE start\|stop\|info`, `SESSIONS` | The SCP81 server and its sessions |
+
+```bash
+yggdrasim-ota-local --cmd "CARD LIST; OPS; exit"
+```
+
+`SEND` holds the card's reader for its length; another YggdraSIM process
+that has the reader makes it wait, or refuses it when that process runs
+until stopped. A card with `route=bridge` sits in a modem behind a live HIL
+bridge started with ENVELOPE injection (HIL bridge guide, section 7.1):
+`SEND` puts each ENVELOPE on it through the bridge's `POST /envelope` and
+holds no reader of this machine. A refused first ENVELOPE (injection off,
+no live session, the modem's command pending) or a busy toolkit (`93xx`)
+leaves the operation CREATED with its counter unspent; a PoR in the
+ENVELOPE's answer is read at once, and one the card sends by SMS-SUBMIT
+(`91xx`) reaches the modem, to be imported with `POR`. `PREVIEW <id>` shows the packet before the first `SEND`.
+
 ### 4.3 eSIM Management console
 
 `yggdrasim-scp11-live [--reader "<reader name>"]` (or `yggdrasim-scp11`),
@@ -277,7 +324,7 @@ releases it again.
 | --- | --- |
 | Utilities | `SCAN`, `RESET`, `STATUS`, `LIST`, `METADATA <id, AID or alias>`, `HELP [EXPERT]` |
 | LPAd | `DOWNLOAD-PROFILE <activation code>`, `ENABLE-PROFILE <ICCID or AID>`, `DISABLE-PROFILE <ICCID or AID>`, `DELETE-PROFILE <ICCID or AID>` |
-| IPAd | `DISCOVER`, `DOWNLOAD [matchingId]`, `ADD-INITIAL-EIM`, `EIM-CERT-STORE`, `EIM-LISTEN`, `EIM-LISTEN-CERT` |
+| IPAd | `DISCOVER`, `DOWNLOAD [matchingId]`, `ADD-INITIAL-EIM`, `EIM-CERT-STORE`, `DEVICE-FUNCTION`, `EIM-LISTEN`, `EIM-LISTEN-CERT` |
 | Expert (`HELP EXPERT`) | `GET-EID`, `GET-NOTIFICATIONS`, `REMOVE-NOTIFICATION <seq>`, `CLEAR-NOTIFICATIONS`, `GET-EUICC-INFO1`, `GET-EUICC-INFO2`, `GET-RAT`, `GET-CERTS`, `GET-EIM-CONFIG`, `GET-ALL-DATA`, `GET-SMDP`, `SET-SMDP <address>`, `GET-ES9`, `SET-ES9`, `SET-ES9-TLS`, `SET-ES9-CA`, `ES9-CERT-INFO`, `READ-METADATA`, `GET-POL`, `SET-POL`, `STORE-METADATA`, `AIDS`, `FLOW`, `VERIFY-SCP11`, `EIM-AUTHENTICATE` |
 
 Read the card first:
@@ -315,7 +362,9 @@ and removes the delivered ones from the card (`USER_MANUAL.md` section
 ```
 
 - `DOWNLOAD-PROFILE LPA:1$<SM-DP+ address>$<matching ID>` downloads and
-  installs a profile.
+  installs a profile. The verb can be left out: a line that starts with an
+  activation code (`1$...` or `LPA:1$...`) runs `DOWNLOAD-PROFILE`. A bare
+  matching ID is not enough, since it cannot be told from a mistyped command.
 - `GET-ES9` shows the active ES9+ base URL. `SET-ES9`, `SET-ES9-TLS` and
   `SET-ES9-CA` change it, its TLS verification and its CA bundle, for the
   session or, with `--persist`, for later sessions as well.
@@ -324,6 +373,10 @@ and removes the delivered ones from the card (`USER_MANUAL.md` section
   APDU script, Enter sends nothing). A run first resets the card's eIM
   configuration, so every other eIM leaves the card. `EIM-CERT-STORE` keeps
   the certificates and configurations the wizard reuses.
+- `DEVICE-FUNCTION rollback|fallback|return` runs a rollback, a fallback or
+  a return from fallback as the device's IPA, resets the card and tells the
+  eIM (`SCP11/live/README.md` has the details); `report=no` leaves the
+  report to the next eIM poll of the same session.
 - `EIM-LISTEN` answers eIM packages an eIM injects (SGP.32 eIM Package
   Injection) until it is stopped; `SCP11/eim_local/GUIDE.md` section 6.4.5
   covers it with the Local eIM.
@@ -427,7 +480,9 @@ The verbs of daily work:
 `DELETE-EIM`, `DISABLE`, `DOWNLOAD`, `ENABLE`, `EXECUTE-FALLBACK`,
 `FALLBACK`, `GET-RAT`, `IMMEDIATE-ENABLE`, `IPA-DATA`, `LIST-EIM`,
 `LIST-PROFILES`, `RAW-ECO`, `RAW-PSMO`, `REFRESH`, `RETURN-FALLBACK`,
-`ROLLBACK`, `UNSET-FALLBACK`, `UPDATE-EIM`. For example:
+`ROLLBACK`, `UNSET-FALLBACK`, `UPDATE-EIM`, and a card's private PSMOs and
+eCOs (`IPAE-READ-SETTINGS`, `IPAE-SET-SETTINGS`, `IPAE-FALLBACK`,
+`IPAE-ROLLBACK`; the eIM-local guide, section 11.5). For example:
 
 ```bash
 yggdrasim-scp11-eim-local --cmd "QUEUE ENABLE 89049032123451234512345678901235 89881111111111111129 --plan; EXIT"
@@ -478,6 +533,7 @@ specification behind it.
 | --- | --- |
 | `INFO`, `TREE`, `CHECK`, `DUMP [ALL, TYPE or NAA] [DECODED]` | Read the package |
 | `LINT [STRICT]`, `LINT HELP`, `LINT PROFILES` | Lint it; the help lists the options and preset gates |
+| `AUTOLINT [ON or OFF]` | Print a one-line lint summary after every `USE` (off by default, saved); the editor lints on open and on every save whatever this says, and its pane menu (F10) switches that |
 | `INSPECT` (or `TUI`) | The full-screen editor; `yggdrasim-profile-package --inspect --profile <file>` opens it directly |
 | `DIFF <a> <b>`, `DIFF-TUI <a> <b>` | Compare two packages |
 | `NEW-PROFILE`, `NEW-TEMPLATE`, `NEW-PROFILE-WIZARD`, `PRESETS` | Start a package from a preset |

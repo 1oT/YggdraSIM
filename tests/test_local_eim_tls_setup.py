@@ -775,6 +775,34 @@ class SurfaceTests(unittest.TestCase):
         self.assertIn("Usage:", run("ASSOCIATE nonsense"))
         run("TLS-SETUP USE identity")
 
+    def test_new_reads_associate_as_apply_and_refuses_a_flag_it_does_not_take(self) -> None:
+        # "TLS-SETUP NEW <name> ... --use --associate --yes" built and served the setup, never re-ran ASSOCIATE,
+        # and the card refused the new leaf (bad_certificate) while it still trusted the old certificate.
+        from SCP11.eim_local.engine_shell import EngineVerbs
+        from SCP11.eim_local.main import EimLocalShell
+
+        shell = EimLocalShell()
+
+        def run(line: str) -> str:
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                shell._dispatch_command_line(line, source="test")
+            return buffer.getvalue()
+
+        with mock.patch.object(EngineVerbs, "cmd_associate", autospec=True) as associate:
+            built = run("TLS-SETUP NEW apply-ca chain=root trust=root --use --associate --yes")
+            self.assertIn("TLS setup apply-ca built", built)
+            self.assertEqual([call.args[1:] for call in associate.call_args_list], [("setup=apply-ca --yes",)])
+            self.assertNotIn("ASSOCIATE sends the new trust", built)
+            run("TLS-SETUP NEW apply-leaf chain=root trust=root --associate")
+            self.assertEqual(associate.call_args_list[-1].args[1:], ("setup=apply-leaf",))
+            refused = run("TLS-SETUP NEW typo chain=root --use --asociate")
+            self.assertIn("TLS-SETUP NEW does not take --asociate", refused)
+            self.assertNotIn("built", refused)
+            self.assertEqual(associate.call_count, 2)
+        self.assertNotIn("typo", run("TLS-SETUP"))
+        run("TLS-SETUP USE identity")
+
     def test_the_gui_actions(self) -> None:
         from yggdrasim_common.gui_server.actions.eim_local_ops import SPECS
         from yggdrasim_common.gui_server.actions.registry import ActionContext

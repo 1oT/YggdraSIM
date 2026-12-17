@@ -28,9 +28,21 @@ from __future__ import annotations
 __all__ = [
     "APDU_CASE_HINTS",
     "APDU_REQUIRES_DATA",
+    "MANAGE_LSI_OPERATIONS",
     "case_hint_for",
     "requires_data",
 ]
+
+
+#: MANAGE LSI (CLA '80', INS '7C'), P1 by TS 102 221 v18.4 §11.1.25.2 Table 11.34c; P2 is the LSI.
+#: The card session (yggdrasim_common/esim_ports.py) and the dissector read this one table.
+MANAGE_LSI_OPERATIONS: dict[int, str] = {
+    0x00: "select LSI",
+    0x01: "reset LSE",
+    0x02: "assign SWP",
+    0x03: "retrieve SWP",
+    0x04: "configure LSIs",
+}
 
 
 #: ``(CLA, INS)`` first, then a bare ``INS``. See :func:`case_hint_for`.

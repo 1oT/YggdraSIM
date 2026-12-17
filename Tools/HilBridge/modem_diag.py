@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .atr_speed import ATR_START_BYTES, atr_layout
 from .protocol import (
     GSMTAP_COMPAT_MODES,
     GSMTAP_COMPAT_NATIVE,
@@ -51,7 +52,6 @@ DEFAULT_RETRY_SECONDS = 1.0
 
 NULL_PROCEDURE_BYTE = 0x60
 PPS_START_BYTE = 0xFF
-ATR_START_BYTES = (0x3B, 0x3F)
 # A bound only: an ATR is far shorter, and a run this long is not one.
 MAX_ATR_BUFFER = 64
 # P3 addresses at most 256 data bytes in one exchange.
@@ -186,31 +186,15 @@ def _hex(data: bytes) -> str:
 def atr_expected_length(atr: bytes) -> int | None:
     """Length the ATR declares, or None while the bytes so far cannot tell.
 
-    TS and T0, the interface bytes each TDi announces, the historical bytes
-    T0 counts, and TCK when a TDi indicates a protocol other than T=0. ETSI
-    TS 102 221 V18.4.0 clause 6.3.0 defers the ATR to ISO/IEC 7816-3, which
-    the specification library does not carry; this is the structure the
-    APDU dissector's ``split.looks_like_atr`` checks.
+    ETSI TS 102 221 V18.4.0 clause 6.3.0 defers the ATR to ISO/IEC 7816-3,
+    which the specification library does not carry; ``atr_speed.atr_layout``
+    walks the structure the APDU dissector's ``split.looks_like_atr`` checks.
     """
-    data = bytes(atr)
-    if len(data) < 2 or data[0] not in ATR_START_BYTES:
+    layout = atr_layout(atr)
+    if layout is None:
         return None
-    historical = data[1] & 0x0F
-    indicator = data[1] >> 4
-    offset = 2
-    needs_tck = False
-    while True:
-        interface_count = bin(indicator & 0x0F).count("1")
-        if len(data) < offset + interface_count:
-            return None
-        offset += interface_count
-        if indicator & 0x08 == 0:
-            break
-        td = data[offset - 1]
-        if td & 0x0F != 0:
-            needs_tck = True
-        indicator = td >> 4
-    return offset + historical + (1 if needs_tck else 0)
+    interface_end, historical, needs_tck = layout
+    return interface_end + historical + (1 if needs_tck else 0)
 
 
 def _pps_length(pps0: int) -> int:

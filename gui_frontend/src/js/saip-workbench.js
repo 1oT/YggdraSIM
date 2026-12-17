@@ -572,6 +572,139 @@
       ev.stopPropagation();
       applyBtn.click();
     });
+    // Read alone by tests that lift this helper out of the bundle.
+    if (typeof saipTrackPendingEdits === "function") saipTrackPendingEdits(scope, applyBtn);
+  }
+
+  // Pending edits. An editor whose fields were changed holds the change
+  // until it is applied: by its own Apply, or by the workbench when the
+  // editor is about to go (another element, package or tab, a redraw) and
+  // before Save, Close or an action runs. What it applies goes into the
+  // open session, the working copy, so it stays until the package is
+  // saved or closed without saving. ``scope`` holds the editor's controls
+  // and ``applyBtn`` applies them; the innermost scope takes an edit.
+  var _saipPendingEditScopes = new Set();
+  var _saipPendingEditObserver = null;
+  var _saipMutationSeq = 0;
+
+  function saipTrackPendingEdits(scope, applyBtn) {
+    if (!scope || !applyBtn || scope.__saipEditApply) return;
+    scope.__saipEditApply = applyBtn;
+    // A control that sends its own request when it changes (the access
+    // rule picker of an FCP row) leaves nothing pending.
+    function note(ev) {
+      if (ev.__saipMutationSeq === undefined) ev.__saipMutationSeq = _saipMutationSeq;
+    }
+    scope.addEventListener("input", note, true);
+    scope.addEventListener("change", note, true);
+    function mark(ev) {
+      if (ev.__saipEditScope) return;
+      ev.__saipEditScope = scope;
+      if (ev.__saipMutationSeq !== undefined && ev.__saipMutationSeq !== _saipMutationSeq) return;
+      if (!saipEventTargetIsEditable(ev.target)) return;
+      // A find box reads the editor; it does not edit it.
+      if (ev.target.type === "search") return;
+      if (ev.target.closest && ev.target.closest("[data-saip-no-pending]")) return;
+      var pkg = saipActivePackage();
+      scope.__saipPendingEdit = { pkgId: pkg ? pkg.id : null };
+      scope.classList.add("saip-edit-pending");
+      if (!scope.title) {
+        scope.title = "Edited: applied when you leave this element or save.";
+        scope.__saipPendingTitle = true;
+      }
+      _saipPendingEditScopes.add(scope);
+      saipWatchPendingEdits();
+    }
+    scope.addEventListener("input", mark);
+    scope.addEventListener("change", mark);
+    // The editor's own Apply, Cancel or Discard settles the pending edit.
+    scope.addEventListener("click", function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+      if (!btn || !scope.contains(btn)) return;
+      var text = String(btn.textContent || "").trim();
+      if (btn === applyBtn || /^(Cancel|Discard|Revert|Reset)\b/.test(text)) {
+        saipSettlePendingEdit(scope);
+      }
+    });
+  }
+
+  function saipSettlePendingEdit(scope) {
+    _saipPendingEditScopes.delete(scope);
+    scope.__saipPendingEdit = null;
+    scope.classList.remove("saip-edit-pending");
+    if (scope.__saipPendingTitle) {
+      scope.removeAttribute("title");
+      scope.__saipPendingTitle = false;
+    }
+  }
+
+  // A redraw takes an editor out of the page with its controls intact, so
+  // its Apply still reads what was typed.
+  function saipWatchPendingEdits() {
+    if (_saipPendingEditObserver || typeof MutationObserver !== "function") return;
+    _saipPendingEditObserver = new MutationObserver(function () {
+      if (_saipPendingEditScopes.size === 0) return;
+      Array.from(_saipPendingEditScopes).forEach(function (scope) {
+        if (!scope.isConnected) saipApplyPendingEdit(scope);
+      });
+    });
+    _saipPendingEditObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function saipApplyPendingEdit(scope, attempt) {
+    var entry = scope.__saipPendingEdit;
+    var btn = scope.__saipEditApply;
+    if (!entry || !btn) {
+      saipSettlePendingEdit(scope);
+      return;
+    }
+    // An Apply in flight disables its button; the edit waits for it.
+    if (btn.disabled) {
+      if ((attempt || 0) < 100) {
+        setTimeout(function () { saipApplyPendingEdit(scope, (attempt || 0) + 1); }, 100);
+        return;
+      }
+    }
+    saipSettlePendingEdit(scope);
+    var seq = _saipMutationSeq;
+    btn.click();
+    if (_saipMutationSeq !== seq || scope.isConnected) return;
+    // Refused before it reached the session: the editor is gone, so the
+    // reason goes to the message dock.
+    setTimeout(function () {
+      if (_saipMutationSeq !== seq) return;
+      var statusEl = scope.querySelector("[class*='status']");
+      var reason = statusEl ? String(statusEl.textContent || "").trim() : "";
+      logBus.emit({
+        level: "warn",
+        source: "saip.edit",
+        message: "An edit was not applied when its editor closed"
+          + (reason ? ": " + reason : "."),
+      });
+    }, 0);
+  }
+
+  function saipApplyPendingEdits(pkg) {
+    Array.from(_saipPendingEditScopes).forEach(function (scope) {
+      var entry = scope.__saipPendingEdit;
+      if (pkg && entry && entry.pkgId && entry.pkgId !== pkg.id) return;
+      saipApplyPendingEdit(scope);
+    });
+  }
+
+  function saipHasPendingEdits(pkg) {
+    return Array.from(_saipPendingEditScopes).some(function (scope) {
+      var entry = scope.__saipPendingEdit;
+      return Boolean(entry) && (!pkg || !entry.pkgId || entry.pkgId === pkg.id);
+    });
+  }
+
+  function saipDropPendingEdits(pkg) {
+    Array.from(_saipPendingEditScopes).forEach(function (scope) {
+      var entry = scope.__saipPendingEdit;
+      if (pkg && entry && entry.pkgId && entry.pkgId !== pkg.id) return;
+      saipSettlePendingEdit(scope);
+    });
   }
 
   // Session mutations in flight. The server takes two requests in whatever
@@ -581,6 +714,7 @@
   var _saipInFlightMutations = new Set();
 
   function saipMutationFetch(path, options) {
+    _saipMutationSeq += 1;
     var request = apiFetch(path, options);
     var settled = Promise.resolve(request).then(
       function () {},
@@ -1276,7 +1410,7 @@
     var incomingPath = String((respData && respData.source_path) || "").trim();
     if (incomingPath) {
       (commandState.saipWorkbench.packages || []).filter(function (pkg) {
-        return pkg && pkg.sourcePath === incomingPath && !pkg.dirty;
+        return pkg && pkg.sourcePath === incomingPath && !pkg.dirty && !saipHasPendingEdits(pkg);
       }).forEach(function (pkg) {
         saipClosePackage(pkg.id, drawer, peList, detail, validation, true);
       });
@@ -3080,6 +3214,9 @@
 
   async function saipRibbonHistory(pkg, action, peList, detail, validation) {
     if (!pkg || !pkg.sessionId) return;
+    // Undo and Redo step through applied edits; one still being typed is
+    // dropped rather than applied behind the step.
+    saipDropPendingEdits(pkg);
     try {
       var resp = await saipMutationFetch("/api/actions/saip." + action + "/run", {
         method: "POST",
@@ -3097,6 +3234,11 @@
       });
       saipInvalidateStructuralCaches(pkg);
       await saipRefreshDirty(pkg);
+      // An undo or redo can take a PE away or bring one back: the rows
+      // carry the count the top tab and the drawer show.
+      await saipLoadPeRows(pkg);
+      var drawerEl = saipDrawerEl();
+      if (drawerEl) renderSaipDrawer(drawerEl, peList, detail, validation);
       renderSaipActiveSlots(peList, detail, validation);
     } catch (err) {
       logBus.emit({ level: "error", source: "saip." + action, message: String(err && err.message || err) });
@@ -3755,6 +3897,12 @@
         if (tag === "SCRIPT" || tag === "STYLE" || tag === "INPUT" || tag === "TEXTAREA") {
           return NodeFilter.FILTER_REJECT;
         }
+        // A JSON box's search backdrop mirrors its textarea's text; a padded
+        // mark there would shift every mark after it.
+        if (typeof node.parentNode.closest === "function"
+            && node.parentNode.closest(".saip-json-find-backdrop")) {
+          return NodeFilter.FILTER_REJECT;
+        }
         return node.nodeValue.toLowerCase().indexOf(lower) === -1
           ? NodeFilter.FILTER_REJECT
           : NodeFilter.FILTER_ACCEPT;
@@ -4161,7 +4309,8 @@
         : "Open a package first.",
       onClick: function () {
         if (!pkg) return;
-        if (pkg.dirty) {
+        var unsaved = pkg.dirty === true || saipHasPendingEdits(pkg);
+        if (unsaved) {
           var ok = window.confirm(
             "Package '" + pkg.filename + "' has unsaved changes. Close anyway?"
           );
@@ -4173,7 +4322,7 @@
           peList,
           detail,
           validation,
-          pkg.dirty === true
+          unsaved
         );
       },
     }));
@@ -4959,12 +5108,15 @@
       // a per-severity boolean map
       // driving which findings render -- PASS hidden by default since
       // operators usually want to see what's wrong, not what's right.
-      // ``valAutoRunPending`` flips on after package open so the
-      // first paint kicks off ``saip.validate`` exactly once without
-      // racing against repeated re-renders.
+      // ``valAutoRunPending`` is re-armed by every edit and lints at
+      // the next render of the expanded panel. ``valAutoLintPending``
+      // lints at the next render whether the panel is folded or not:
+      // set on open and after each save. Both follow the Auto switch.
       valDockCollapsed: true,
       valSeverityFilter: { fail: true, warn: true, info: true, pass: false },
       valAutoRunPending: true,
+      valAutoLintPending: saipAutoLintEnabled(),
+      validationRunning: false,
       // SA-3 dirty-state tracking
       dirty: Boolean(resp.dirty),
       dirtyPeIndices: Array.isArray(resp.dirty_pe_indices)
@@ -5209,7 +5361,9 @@
       );
       close.addEventListener("click", function (event) {
         event.stopPropagation();
-        if (pkg.dirty) {
+        // An edit not yet applied is unsaved as well; closing drops it.
+        var unsaved = pkg.dirty === true || saipHasPendingEdits(pkg);
+        if (unsaved) {
           var ok = window.confirm(
             "Package '" + pkg.filename + "' has unsaved changes. Close anyway?"
           );
@@ -5221,7 +5375,7 @@
           peList,
           detail,
           validation,
-          pkg.dirty === true
+          unsaved
         );
       });
       li.appendChild(select);
@@ -5338,6 +5492,8 @@
               ? " · stored values → " + data.variable_sidecar_path : ""),
         });
         await saipRefreshDirty(pkg);
+        // Lint what was saved; the render below starts it.
+        if (saipAutoLintEnabled()) pkg.valAutoLintPending = true;
       }
     } catch (err) {
       pkg.saveStatus = "Error: " + String(err && err.message || err);
@@ -5512,9 +5668,20 @@
         return;
       }
       var data = resp.data || {};
+      var wasDirty = pkg.dirty === true;
+      var dirtyCount = Array.isArray(pkg.dirtyPeIndices) ? pkg.dirtyPeIndices.length : -1;
       pkg.dirty = Boolean(data.dirty);
       pkg.dirtyPeIndices = Array.isArray(data.pe_indices) ? data.pe_indices.slice() : [];
       pkg.dirtySequenceWide = Boolean(data.sequence_wide);
+      // An edit applied when its editor went has no view of its own to
+      // redraw the package list, which shows the unsaved state.
+      if (wasDirty !== pkg.dirty || dirtyCount !== pkg.dirtyPeIndices.length) {
+        var drawerEl = saipDrawerEl();
+        var slots = drawerEl ? saipResolveSlots({}) : null;
+        if (drawerEl && slots && slots.peList && slots.detail) {
+          renderSaipDrawer(drawerEl, slots.peList, slots.detail, slots.validation);
+        }
+      }
     } catch (_err) {
       // Network hiccup -- leave previous state intact.
     }
@@ -5834,6 +6001,18 @@
   // their parent wrapper changes per tab.
   function renderSaipTabBody(tabBody, pkg, peList, detail, validation) {
     if (!tabBody) return;
+    // Emptying the body detaches the list and the detail, and an element
+    // detached or attached again reads scrollTop 0: the place each pane was
+    // at is read here, for the package and view it showed, and the marker
+    // is cleared so the panes' own renders below do not read it again.
+    if (saipIsDomNode(peList)) {
+      saipCaptureListUiState(peList);
+      peList.__saipUiPkg = null;
+    }
+    if (saipIsDomNode(detail)) {
+      saipCaptureDetailUiState(detail);
+      detail.__saipUiPkg = null;
+    }
     tabBody.innerHTML = "";
 
     var top = pkg.activeTopTab || "profile_elements";
@@ -6888,8 +7067,8 @@
 
   // SA-G2: vertical card list. Each PE renders as a stacked card with a
   // type-derived icon glyph on the left, a friendly name + sub-label
-  // in the middle, chips for FS / APP / dirty state, and an
-  // identification badge on the right (PE index in the package). The
+  // in the middle, chips for FS / APP / dirty state, and on the right
+  // the PEHeader identification beside the position in the package. The
   // active selection picks up the accent ring; dirty PEs gain a
   // subtle warning border so the operator sees pending edits at a
   // glance without having to jump to the dirty-state ribbon chip.
@@ -7329,22 +7508,52 @@
       if (row.has_fs) chips.appendChild(saipMakeChip("FS", "fs"));
       if (row.has_apps) chips.appendChild(saipMakeChip("APP", "app"));
       if (isDirty) chips.appendChild(saipMakeChip("●", "dirty", "Unsaved edits"));
-      if (worstSev) {
-        var sevLabel = worstSev === "FAIL" ? "✗" : worstSev === "WARN" ? "!" : "·";
-        var sevKind = worstSev === "FAIL" ? "lint-fail"
-          : worstSev === "WARN" ? "lint-warn" : "lint-info";
-        chips.appendChild(saipMakeChip(sevLabel, sevKind, worstSev + " finding(s) from linter"));
-      }
+      if (worstSev) saipAppendPeLintChip(chips, worstSev);
       body.appendChild(chips);
     }
     card.appendChild(body);
-
-    var badge = document.createElement("span");
-    badge.className = "saip-pe-card-id";
-    badge.textContent = String(row.index);
-    badge.title = "PE identification (zero-based index)";
-    card.appendChild(badge);
+    card.appendChild(saipBuildPeNumbers(row));
     return card;
+  }
+
+  // TCA SAIP v3.4.1 §8.1.3: every PE but the ProfileHeader carries a
+  // PEHeader identification, unique within the profile, and an eUICC names
+  // that number in PEStatus (§8.11) when it reports an error. It need not
+  // follow package order, so the list shows it beside the position.
+  function saipPeIdentificationLabel(row) {
+    var value = row ? row.identification : null;
+    if (typeof value !== "number" || !isFinite(value)) return null;
+    return {
+      text: "ID " + value,
+      title: "PEHeader identification " + value + " (TCA SAIP v3.4.1 §8.1.3), "
+        + "the number an eUICC reports in PEStatus. Position in the package: "
+        + Number(row.index) + ".",
+    };
+  }
+
+  // The right-hand column of a PE card: the PEHeader identification, then
+  // the position. The ProfileHeader keeps an empty slot so the positions
+  // stay aligned in the compact list.
+  function saipBuildPeNumbers(row) {
+    var numbers = document.createElement("span");
+    numbers.className = "saip-pe-card-numbers";
+    var ident = document.createElement("span");
+    ident.className = "saip-pe-card-ident";
+    var label = saipPeIdentificationLabel(row);
+    if (label) {
+      ident.textContent = label.text;
+      ident.title = label.title;
+    } else {
+      ident.classList.add("is-empty");
+      ident.setAttribute("aria-hidden", "true");
+    }
+    numbers.appendChild(ident);
+    var position = document.createElement("span");
+    position.className = "saip-pe-card-id";
+    position.textContent = String(row.index);
+    position.title = "Position " + row.index + " in the package (zero-based)";
+    numbers.appendChild(position);
+    return numbers;
   }
 
   // ── PE icon + friendly-name registry ───────────────────────────────
@@ -7450,6 +7659,43 @@
   function saipPeFriendlyName(peType) {
     var entry = saipPeRegistryEntry(peType);
     return entry.friendly;
+  }
+
+  function saipAppendPeLintChip(chips, worstSev) {
+    var sevLabel = worstSev === "FAIL" ? "✗" : worstSev === "WARN" ? "!" : "·";
+    var sevKind = worstSev === "FAIL" ? "lint-fail"
+      : worstSev === "WARN" ? "lint-warn" : "lint-info";
+    chips.appendChild(saipMakeChip(sevLabel, sevKind, worstSev + " finding(s) from linter"));
+  }
+
+  // A lint that lands after the element list was drawn (on open, after a
+  // save) puts its severity chips on the cards in place, so the list keeps
+  // its scroll position and selection.
+  function saipRefreshPeLintChips(pkg) {
+    if (!pkg || saipActivePackage() !== pkg) return;
+    var list = document.querySelector(".saip-pe-list .saip-pe-cards");
+    if (!list) return;
+    var worst = saipBuildPeWorstSeverity(pkg);
+    list.querySelectorAll("li.saip-pe-card[data-pe-index]").forEach(function (card) {
+      var body = card.querySelector(".saip-pe-card-body");
+      if (!body) return;
+      var chips = body.querySelector(".saip-pe-card-chips");
+      if (chips) {
+        chips.querySelectorAll(".saip-pe-chip--lint-fail, .saip-pe-chip--lint-warn, .saip-pe-chip--lint-info")
+          .forEach(function (chip) { chip.remove(); });
+      }
+      var sev = worst[Number(card.getAttribute("data-pe-index"))];
+      if (sev) {
+        if (!chips) {
+          chips = document.createElement("div");
+          chips.className = "saip-pe-card-chips";
+          body.appendChild(chips);
+        }
+        saipAppendPeLintChip(chips, sev);
+      } else if (chips && chips.children.length === 0) {
+        chips.remove();
+      }
+    });
   }
 
   function saipMakeChip(text, kind, title) {
@@ -8324,7 +8570,7 @@
   function saipCaptureDetailUiState(detail) {
     var pkg = detail && detail.__saipUiPkg;
     var key = detail && detail.__saipUiKey;
-    if (!pkg || !key) return;
+    if (!pkg || !key || !detail.isConnected) return;
     var body = detail.querySelector(".saip-detail-body");
     if (!body) return;
     var state = { scrollTop: body.scrollTop, folds: {}, tab: "" };
@@ -8422,12 +8668,26 @@
     }, 5000);
   }
 
+  // The list pane scrolls in its ``.saip-pe-scroll`` body, which every
+  // render replaces; the pane itself never scrolls.
+  function saipListScroller(peList) {
+    return (peList && peList.querySelector(".saip-pe-scroll")) || peList;
+  }
+
   function saipCaptureListUiState(peList) {
     var previous = peList && peList.__saipUiPkg;
     var key = peList && peList.__saipUiKey;
-    if (!previous || !key) return;
+    if (!previous || !key || !peList.isConnected) return;
     if (!previous.uiListScroll) previous.uiListScroll = {};
-    previous.uiListScroll[key] = peList.scrollTop;
+    var top = saipListScroller(peList).scrollTop;
+    // A render inside the restore window (rows still loading) finds the
+    // list shorter than the saved offset; the saved offset stands.
+    var pending = peList.__saipUiPending;
+    if (pending && pending.key === key && pending.pkg === previous
+        && Date.now() < pending.until && top < pending.top) {
+      top = pending.top;
+    }
+    previous.uiListScroll[key] = top;
   }
 
   function saipRestoreListUiState(peList, pkg) {
@@ -8435,12 +8695,18 @@
     var key = pkg.activeTopTab || "profile_elements";
     peList.__saipUiPkg = pkg;
     peList.__saipUiKey = key;
+    peList.__saipUiPending = null;
     var saved = pkg.uiListScroll ? pkg.uiListScroll[key] : null;
     if (typeof saved !== "number" || !(saved > 0)) return;
-    peList.scrollTop = saved;
-    setTimeout(function () {
-      if (peList.__saipUiKey === key && peList.__saipUiPkg === pkg) peList.scrollTop = saved;
-    }, 60);
+    peList.__saipUiPending = { key: key, pkg: pkg, top: saved, until: Date.now() + 1500 };
+    function apply() {
+      if (peList.__saipUiKey !== key || peList.__saipUiPkg !== pkg) return;
+      var scroller = saipListScroller(peList);
+      if (Math.abs(scroller.scrollTop - saved) > 2) scroller.scrollTop = saved;
+    }
+    apply();
+    setTimeout(apply, 60);
+    setTimeout(apply, 400);
   }
 
   function renderSaipDetail(detail, pkg, peList, validation) {
@@ -8616,8 +8882,17 @@
     head.appendChild(icon);
     var headChips = document.createElement("div");
     headChips.className = "saip-detail-head-chips";
+    var headIdent = saipPeIdentificationLabel({
+      identification: data.pe_header ? data.pe_header.identification : null,
+      index: Number(data.pe_index || 0),
+    });
     headChips.innerHTML =
-      '<span class="cc-chip">#' + Number(data.pe_index || 0) + '</span>'
+      '<span class="cc-chip" title="Position in the package (zero-based)">#'
+      + Number(data.pe_index || 0) + '</span>'
+      + (headIdent
+        ? '<span class="cc-chip" title="' + escapeHtml(headIdent.title) + '">'
+          + escapeHtml(headIdent.text) + '</span>'
+        : "")
       + '<span class="cc-chip">type: <code>' + escapeHtml(data.type || "") + '</code></span>'
       + (data.label ? '<span class="cc-chip">label: ' + escapeHtml(data.label) + '</span>' : "");
     head.appendChild(headChips);
@@ -8698,7 +8973,7 @@
       activate(tabJson, "json");
       bodyHost.classList.add("saip-detail-body--json");
       bodyHost.innerHTML = "";
-      bodyHost.appendChild(renderSaipPeJsonView(data));
+      bodyHost.appendChild(renderSaipPeJsonView(data, pkg, peList, validation));
     }
     tabEditor.addEventListener("click", showEditor);
     tabJson.addEventListener("click", showJson);
@@ -10102,6 +10377,287 @@
     return lines.join("\n");
   }
 
+  // Text search in a JSON box. Every JSON view in the workbench is a
+  // textarea or a pre, and the package Find (Ctrl+F) leaves textareas out
+  // because a textarea cannot hold marks. saipJsonFindWrap puts a find row
+  // above any such box: a pre gets its matches marked in place, a textarea
+  // gets a backdrop that mirrors its text, wrapping and scroll position
+  // while a query is set. Matching is plain text and ignores case.
+  var SAIP_JSON_FIND_MARK_CAP = 2000;
+
+  function saipJsonFindMatches(text, query, cap) {
+    var source = String(text || "");
+    var needle = String(query || "");
+    var out = { total: 0, ranges: [] };
+    if (needle.length === 0) return out;
+    var limit = typeof cap === "number" ? cap : SAIP_JSON_FIND_MARK_CAP;
+    var hay = source.toLowerCase();
+    var lowNeedle = needle.toLowerCase();
+    // A character whose lower case has another length would shift every
+    // offset after it; such a text is searched as written.
+    if (hay.length !== source.length || lowNeedle.length !== needle.length) {
+      hay = source;
+      lowNeedle = needle;
+    }
+    var idx = hay.indexOf(lowNeedle);
+    while (idx !== -1) {
+      if (out.ranges.length < limit) out.ranges.push([idx, idx + lowNeedle.length]);
+      out.total += 1;
+      idx = hay.indexOf(lowNeedle, idx + lowNeedle.length);
+    }
+    return out;
+  }
+
+  function saipJsonFindCountText(matches, current) {
+    if (!matches || matches.total === 0) return "no match";
+    var text = (current + 1) + " / " + matches.total;
+    if (matches.ranges.length < matches.total) {
+      text += " (first " + matches.ranges.length + " marked)";
+    }
+    return text;
+  }
+
+  function saipJsonFindPaint(host, text, ranges, current) {
+    while (host.firstChild) host.removeChild(host.firstChild);
+    var cursor = 0;
+    ranges.forEach(function (range, i) {
+      if (range[0] > cursor) host.appendChild(document.createTextNode(text.slice(cursor, range[0])));
+      var mark = document.createElement("mark");
+      mark.className = "saip-json-find-hit" + (i === current ? " is-current" : "");
+      mark.textContent = text.slice(range[0], range[1]);
+      host.appendChild(mark);
+      cursor = range[1];
+    });
+    if (cursor < text.length) host.appendChild(document.createTextNode(text.slice(cursor)));
+  }
+
+  // The backdrop takes the textarea's box, font and wrapping so a mark
+  // sits under the characters it marks; the scroll bar's width goes to
+  // its padding because the backdrop shows none.
+  var _SAIP_JSON_FIND_COPIED_STYLES = [
+    "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariantLigatures",
+    "fontFeatureSettings", "lineHeight", "letterSpacing", "wordSpacing", "tabSize",
+    "textTransform", "textIndent", "textAlign", "whiteSpace", "wordBreak",
+    "overflowWrap", "direction", "paddingTop", "paddingLeft",
+    "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
+    "borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius",
+    "borderBottomLeftRadius",
+  ];
+
+  function saipJsonFindSyncBackdrop(box, backdrop, background) {
+    var cs = window.getComputedStyle(box);
+    _SAIP_JSON_FIND_COPIED_STYLES.forEach(function (name) {
+      backdrop.style[name] = cs[name];
+    });
+    var borderX = parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    var borderY = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    var barX = Math.max(0, box.offsetWidth - box.clientWidth - borderX);
+    var barY = Math.max(0, box.offsetHeight - box.clientHeight - borderY);
+    backdrop.style.paddingRight = (parseFloat(cs.paddingRight) + barX) + "px";
+    backdrop.style.paddingBottom = (parseFloat(cs.paddingBottom) + barY) + "px";
+    backdrop.style.top = box.offsetTop + "px";
+    backdrop.style.left = box.offsetLeft + "px";
+    backdrop.style.width = box.offsetWidth + "px";
+    backdrop.style.height = box.offsetHeight + "px";
+    backdrop.style.backgroundColor = background;
+  }
+
+  function saipJsonFindWrap(box) {
+    var isArea = String(box.tagName || "").toUpperCase() === "TEXTAREA";
+    var wrap = document.createElement("div");
+    wrap.className = "saip-json-find-wrap";
+
+    var row = document.createElement("div");
+    row.className = "saip-json-find";
+    var input = document.createElement("input");
+    input.type = "search";
+    input.className = "saip-json-find-input";
+    input.placeholder = "Find in JSON";
+    input.title = "Enter: next match, Shift+Enter: previous, Esc: clear";
+    input.setAttribute("aria-label", "Find text in this JSON");
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    var count = document.createElement("span");
+    count.className = "saip-json-find-count";
+    count.setAttribute("aria-live", "polite");
+    var prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "btn btn-small saip-json-find-step";
+    prevBtn.textContent = "Prev";
+    prevBtn.title = "Previous match (Shift+Enter)";
+    var nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "btn btn-small saip-json-find-step";
+    nextBtn.textContent = "Next";
+    nextBtn.title = "Next match (Enter)";
+    row.appendChild(input);
+    row.appendChild(count);
+    row.appendChild(prevBtn);
+    row.appendChild(nextBtn);
+    wrap.appendChild(row);
+
+    var stage = document.createElement("div");
+    stage.className = "saip-json-find-stage";
+    wrap.appendChild(stage);
+    var backdrop = null;
+    var layer = null;
+    if (isArea) {
+      backdrop = document.createElement("div");
+      backdrop.className = "saip-json-find-backdrop";
+      backdrop.setAttribute("aria-hidden", "true");
+      backdrop.hidden = true;
+      layer = document.createElement("div");
+      layer.className = "saip-json-find-layer";
+      backdrop.appendChild(layer);
+      stage.appendChild(backdrop);
+    }
+    box.classList.add("saip-json-find-box");
+    stage.appendChild(box);
+
+    var state = { query: "", current: 0, matches: { total: 0, ranges: [] }, text: null,
+      typing: null, watch: null, background: "" };
+
+    function boxText() {
+      return isArea ? String(box.value || "") : String(box.textContent || "");
+    }
+
+    function stopWatching() {
+      if (state.watch !== null) window.clearInterval(state.watch);
+      state.watch = null;
+    }
+
+    function clearMarks() {
+      if (isArea) {
+        box.classList.remove("is-finding");
+        backdrop.hidden = true;
+        while (layer.firstChild) layer.removeChild(layer.firstChild);
+      } else if (box.querySelector(".saip-json-find-hit")) {
+        box.textContent = boxText();
+      }
+      stopWatching();
+    }
+
+    function scrollToCurrent(host) {
+      var mark = host.querySelector(".saip-json-find-hit.is-current");
+      if (!mark) return;
+      if (isArea) {
+        box.scrollTop = Math.max(0, mark.offsetTop - box.clientHeight / 3);
+        box.scrollLeft = Math.max(0, mark.offsetLeft - box.clientWidth / 3);
+      } else if (typeof mark.scrollIntoView === "function") {
+        mark.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
+
+    function render(jump) {
+      var text = boxText();
+      state.text = text;
+      if (state.query.length === 0) {
+        count.textContent = "";
+        clearMarks();
+        return;
+      }
+      state.matches = saipJsonFindMatches(text, state.query);
+      var shown = state.matches.ranges.length;
+      if (shown === 0) state.current = 0;
+      else if (state.current >= shown) state.current = 0;
+      else if (state.current < 0) state.current = shown - 1;
+      count.textContent = saipJsonFindCountText(state.matches, state.current);
+      if (isArea) {
+        if (!box.classList.contains("is-finding")) {
+          state.background = window.getComputedStyle(box).backgroundColor;
+        }
+        box.classList.add("is-finding");
+        backdrop.hidden = false;
+        saipJsonFindSyncBackdrop(box, backdrop, state.background);
+        // A trailing newline opens a line in the textarea but none in a div.
+        saipJsonFindPaint(layer, text + " ", state.matches.ranges, state.current);
+        if (jump) scrollToCurrent(layer);
+        backdrop.scrollTop = box.scrollTop;
+        backdrop.scrollLeft = box.scrollLeft;
+      } else {
+        saipJsonFindPaint(box, text, state.matches.ranges, state.current);
+        if (jump) scrollToCurrent(box);
+      }
+      // Reset, Insert variable and a re-synced draft set the value without
+      // an input event; the marks follow the text while a query is set.
+      if (state.watch === null) {
+        state.watch = window.setInterval(function () {
+          if (!box.isConnected) {
+            stopWatching();
+            return;
+          }
+          if (boxText() !== state.text) render(false);
+        }, 500);
+      }
+    }
+
+    // A query typed and stepped before the typing pause ends starts at its
+    // first match (its last for Prev) rather than one past it.
+    function step(delta) {
+      if (state.typing !== null) {
+        window.clearTimeout(state.typing);
+        state.typing = null;
+      }
+      if (input.value !== state.query) {
+        state.query = input.value;
+        state.current = delta < 0 ? -1 : 0;
+      } else {
+        state.current += delta;
+      }
+      render(true);
+    }
+
+    input.addEventListener("input", function (ev) {
+      ev.stopPropagation();
+      if (state.typing !== null) window.clearTimeout(state.typing);
+      state.typing = window.setTimeout(function () {
+        state.typing = null;
+        state.query = input.value;
+        state.current = 0;
+        render(true);
+      }, 150);
+    });
+    input.addEventListener("change", function (ev) { ev.stopPropagation(); });
+    // The field sits inside edit cards whose Ctrl+Enter applies the JSON and
+    // inside forms; no key typed here reaches them.
+    input.addEventListener("keydown", function (ev) {
+      ev.stopPropagation();
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        step(ev.shiftKey ? -1 : 1);
+        return;
+      }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        if (state.typing !== null) window.clearTimeout(state.typing);
+        state.typing = null;
+        input.value = "";
+        state.query = "";
+        render(false);
+      }
+    });
+    prevBtn.addEventListener("click", function () { step(-1); });
+    nextBtn.addEventListener("click", function () { step(1); });
+
+    if (isArea) {
+      box.addEventListener("scroll", function () {
+        if (backdrop.hidden) return;
+        backdrop.scrollTop = box.scrollTop;
+        backdrop.scrollLeft = box.scrollLeft;
+      });
+      box.addEventListener("input", function () {
+        if (state.query.length > 0) render(false);
+      });
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(function () {
+          if (state.query.length > 0 && box.isConnected) render(false);
+        }).observe(box);
+      }
+    }
+    return wrap;
+  }
+
   // Uniform JSON view used by every PE type. Mirrors the layout of
   // the file-detail JSON tab -- title + lead, copy-toolbar, then a
   // monospaced read-only textarea with the formatted JSON. The view
@@ -10109,18 +10665,22 @@
   // through the typed Editor cards / decoded-edit panel, which give
   // per-field validation; a "paste a whole new PE document" path
   // would bypass that and is not part of the public surface.
-  function renderSaipPeJsonView(data) {
+  function renderSaipPeJsonView(data, pkg, peList, validation) {
     var card = document.createElement("div");
     card.className = "saip-file-card saip-file-card--wide saip-pe-json-card";
     var title = document.createElement("h5");
     title.textContent = "JSON projection";
     card.appendChild(title);
+    var sectionKey = String((data && data.section_key) || "");
+    var editable = !!(pkg && pkg.sessionId && sectionKey);
     var hint = document.createElement("p");
     hint.className = "saip-edit-hint";
-    hint.textContent =
-      "Formatted JSON of the decoded PE -- the same shape across "
-      + "every PE type. Read-only here; per-field edits go through "
-      + "the Editor tab.";
+    hint.textContent = editable
+      ? "Formatted JSON of the decoded PE, the same shape for every PE type. "
+        + "Edit it in place and Apply JSON: the whole element, its files included, "
+        + "is rebuilt from it (hex text becomes bytes, a CHOICE is a "
+        + "[\"name\", value] pair). Keys starting with '_' are summaries and are ignored."
+      : "Formatted JSON of the decoded PE, the same shape for every PE type.";
     card.appendChild(hint);
 
     var jsonText;
@@ -10136,22 +10696,24 @@
 
     var tools = document.createElement("div");
     tools.className = "saip-file-data-tools";
+    var ta = document.createElement("textarea");
     var copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "btn btn-small";
     copyBtn.textContent = "Copy JSON";
-    copyBtn.title = "Copy the formatted JSON to the clipboard.";
+    copyBtn.title = "Copy the JSON as it stands in the box.";
     copyBtn.addEventListener("click", function () {
       function flashOk() {
         copyBtn.classList.add("is-copied");
         setTimeout(function () { copyBtn.classList.remove("is-copied"); }, 700);
       }
+      var clip = ta.value || jsonText;
       if (typeof copyTextToClipboard === "function") {
-        copyTextToClipboard(jsonText).then(function (ok) { if (ok) flashOk(); });
+        copyTextToClipboard(clip).then(function (ok) { if (ok) flashOk(); });
         return;
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(jsonText).then(flashOk).catch(function () {});
+        navigator.clipboard.writeText(clip).then(flashOk).catch(function () {});
       }
     });
     tools.appendChild(copyBtn);
@@ -10160,19 +10722,107 @@
     sizeChip.textContent = jsonText.length + " chars · "
       + jsonText.split("\n").length + " lines";
     tools.appendChild(sizeChip);
+
+    var status = document.createElement("span");
+    status.className = "saip-wizard-status";
+    var resetBtn = null;
+    var applyBtn = null;
+    if (editable) {
+      resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "btn btn-small";
+      resetBtn.textContent = "Revert";
+      resetBtn.title = "Discard the edits in the box and show the element as it is.";
+      tools.appendChild(resetBtn);
+      tools.appendChild(saipInsertVariableButton(pkg, ta, { anchor: tools, applyRoot: card, caret: true }));
+      applyBtn = document.createElement("button");
+      applyBtn.type = "button";
+      applyBtn.className = "btn btn-primary btn-small saip-json-apply";
+      applyBtn.textContent = "Apply JSON";
+      applyBtn.title = "Rebuild the whole element from this JSON (saip.update_pe_decoded).";
+      tools.appendChild(applyBtn);
+      tools.appendChild(status);
+    }
     card.appendChild(tools);
 
-    var ta = document.createElement("textarea");
     ta.className = "saip-json-input cc-hex saip-pe-json-text";
     ta.spellcheck = false;
     ta.autocomplete = "off";
-    ta.readOnly = true;
+    ta.readOnly = !editable;
     ta.setAttribute("aria-label", "Profile element JSON");
     ta.rows = Math.min(40, Math.max(8, jsonText.split("\n").length));
     ta.value = jsonText;
-    card.appendChild(ta);
+    card.appendChild(saipJsonFindWrap(ta));
+    if (!editable) return card;
 
+    saipBindApplyChord(card, applyBtn);
+    function setStatus(text, tone) {
+      status.textContent = text;
+      status.className = "saip-wizard-status" + (tone ? " saip-wizard-status--" + tone : "");
+    }
+    ta.addEventListener("input", function () { setStatus("", ""); });
+    resetBtn.addEventListener("click", function () {
+      ta.value = jsonText;
+      setStatus("", "");
+    });
+    applyBtn.addEventListener("click", function () {
+      var parsed;
+      try {
+        parsed = JSON.parse(ta.value);
+      } catch (err) {
+        setStatus("JSON parse error: " + (err && err.message || err), "error");
+        return;
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        setStatus("expected the element's JSON object.", "error");
+        return;
+      }
+      applyBtn.disabled = true;
+      resetBtn.disabled = true;
+      setStatus("applying...", "");
+      saipApplyPeDecoded(pkg, data, parsed, peList, validation).then(function (error) {
+        applyBtn.disabled = false;
+        resetBtn.disabled = false;
+        if (error) setStatus(error, "error");
+      });
+    });
     return card;
+  }
+
+  // Whole-element write behind the PE JSON tab: saip.update_pe_decoded
+  // rebuilds the element from the JSON, then the detail is read again (the
+  // JSON tab stays the active view). Resolves to an error text, or "" once
+  // applied.
+  async function saipApplyPeDecoded(pkg, data, payload, peList, validation) {
+    var sectionKey = String((data && data.section_key) || "");
+    try {
+      var resp = await saipMutationFetch("/api/actions/saip.update_pe_decoded/run", {
+        method: "POST",
+        body: JSON.stringify({
+          inputs: { session_id: pkg.sessionId, section_key: sectionKey, payload: payload },
+        }),
+      });
+      if (!resp.ok) {
+        saipMarkSessionUnavailable(pkg, resp, "saip.update_pe_decoded");
+        var message = String(resp.error || "update failed");
+        logBus.emit({ level: "error", source: "saip.update_pe_decoded", message: message });
+        return message;
+      }
+      var result = resp.data || {};
+      saipNotePlaceholderEdit(pkg, result, "saip.update_pe_decoded");
+      logBus.emit({
+        level: "info",
+        source: "saip.update_pe_decoded",
+        message: sectionKey + " <- JSON (" + String(result.type || data.type || "") + ")",
+      });
+      pkg.showFileCache = {};
+      await saipRefreshPeDetailAfterMutation(pkg, result.pe_index, sectionKey, peList, validation);
+      return "";
+    } catch (err) {
+      var text = String(err && err.message || err);
+      logBus.emit({ level: "error", source: "saip.update_pe_decoded", message: text });
+      return text;
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -11491,6 +12141,110 @@
         throw new Error("Character \"" + ch + "\" is not in the GSM 7-bit default alphabet.");
       }
       out.push(septet);
+    }
+    return out;
+  }
+
+  // Text to GSM 7-bit septets for a packed field: default alphabet, an
+  // extension-table character as the 0x1B escape pair (TS 23.038 v19
+  // §6.2.1.1). Returns null when a character has neither, so the caller
+  // can fall back to UCS2.
+  function _saipGsm7Septets(text) {
+    var out = [];
+    var s = String(text || "");
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var septet = _SAIP_GSM7_ALPHABET.indexOf(ch);
+      if (septet >= 0 && septet !== 0x1B) {
+        out.push(septet);
+        continue;
+      }
+      var ext = -1;
+      Object.keys(_SAIP_GSM7_EXT).forEach(function (code) {
+        if (ext < 0 && _SAIP_GSM7_EXT[code] === ch) ext = Number(code);
+      });
+      if (ext < 0) return null;
+      out.push(0x1B, ext);
+    }
+    return out;
+  }
+
+  // Septets packed eight to seven octets, first septet in the low bits of
+  // the first octet (TS 23.038 v19 §6.1.2.1.1); the inverse of
+  // _saipDecodeGsm7Packed. Unused high bits of the last octet stay 0.
+  function _saipPackGsm7(septets) {
+    var out = [];
+    var acc = 0;
+    var nbits = 0;
+    for (var i = 0; i < septets.length; i++) {
+      acc |= (septets[i] & 0x7F) << nbits;
+      nbits += 7;
+      while (nbits >= 8) {
+        out.push(acc & 0xFF);
+        acc >>>= 8;
+        nbits -= 8;
+      }
+    }
+    if (nbits > 0) out.push(acc & 0xFF);
+    return out;
+  }
+
+  // TS 24.008 v19.5 §10.5.3.5a Network Name contents, octets 3 to n (the
+  // value of an EF.PNN '43' / '45' object, TS 31.102 v19.5 §4.2.58). Octet 3 per
+  // Table 10.5.94: b8 ext = 1, b7-b5 coding scheme (000 GSM 7-bit default
+  // alphabet packed, 001 UCS2), b4 Add CI, b3-b1 spare bits in the last
+  // octet. GSM 7-bit is written whenever every character has a code, UCS2
+  // otherwise -- the same choice as _encode_network_name_ie in
+  // Tools/ProfilePackage/saip_asn1_encode.py.
+  function _saipEncodeNetworkNameIe(text, addCi) {
+    var s = String(text || "");
+    var ci = addCi ? 0x08 : 0x00;
+    var septets = _saipGsm7Septets(s);
+    if (septets === null) {
+      var ucs2 = [0x90 | ci];
+      for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        ucs2.push((c >> 8) & 0xFF, c & 0xFF);
+      }
+      return ucs2;
+    }
+    var packed = _saipPackGsm7(septets);
+    var spare = packed.length * 8 - septets.length * 7;
+    return [0x80 | ci | (spare & 0x07)].concat(packed);
+  }
+
+  // Reads Network Name contents (octet 3 onwards) back to text. ``text``
+  // is null when the octets are no readable Network Name (b8 clear, a
+  // reserved coding scheme); ``asciiReading`` is set when a GSM 7-bit
+  // name declares no spare bits, leaves bits over, and every octet is
+  // printable ASCII: the shape of a name written as unpacked ASCII, which
+  // a handset shows as different characters.
+  function _saipDecodeNetworkNameIe(value) {
+    var v = Array.isArray(value) ? value : [];
+    if (v.length === 0) {
+      return { text: "", addCi: false, coding: null, spare: 0, asciiReading: null };
+    }
+    var header = v[0] & 0xFF;
+    var coding = (header >> 4) & 0x07;
+    var addCi = (header & 0x08) !== 0;
+    var spare = header & 0x07;
+    var body = v.slice(1);
+    var out = { text: null, addCi: addCi, coding: coding, spare: spare, asciiReading: null };
+    if ((header & 0x80) === 0) return out;
+    if (coding === 0) {
+      out.text = _saipDecodeGsm7Packed(body, spare);
+      var printable = body.length > 0 && body.every(function (b) {
+        return b >= 0x20 && b < 0x7F;
+      });
+      if (spare === 0 && (body.length * 8) % 7 !== 0 && printable) {
+        out.asciiReading = String.fromCharCode.apply(null, body);
+      }
+    } else if (coding === 1) {
+      var t = "";
+      for (var i = 0; i + 1 < body.length; i += 2) {
+        t += String.fromCharCode(((body[i] & 0xFF) << 8) | (body[i + 1] & 0xFF));
+      }
+      out.text = t;
     }
     return out;
   }
@@ -13996,6 +14750,8 @@
   // b8-b5 non-zero is proprietary; otherwise '00' no information, '01'
   // creation, '03' initialisation, x1x1 operational activated, x1x0
   // operational deactivated, 11xx termination.
+  // ETSI TS 102 221 V18.4.0 §11.1.1.4.9 Table 11.7b, every row: a value
+  // the table does not list (02, 08-0B) is RFU.
   function saipLcsiStateName(lcsi) {
     if (lcsi & 0xF0) return "proprietary";
     if (lcsi === 0x00) return "no information";
@@ -14004,7 +14760,66 @@
     if ((lcsi & 0x0C) === 0x0C) return "termination state";
     if ((lcsi & 0x0D) === 0x05) return "operational - activated";
     if ((lcsi & 0x0D) === 0x04) return "operational - deactivated";
-    return null;
+    return "RFU";
+  }
+
+  // The choices of the FCP editor's LCSI list: each value Table 11.7b
+  // defines (b2 of an operational state and b1-b2 of termination are
+  // "-", so each spelling is listed), then a free hex value for a
+  // proprietary or RFU byte.
+  var _SAIP_LCSI_OPTIONS = [
+    { hex: "05", label: "05 \u00b7 Operational state - activated" },
+    { hex: "07", label: "07 \u00b7 Operational state - activated (b2 set)" },
+    { hex: "04", label: "04 \u00b7 Operational state - deactivated" },
+    { hex: "06", label: "06 \u00b7 Operational state - deactivated (b2 set)" },
+    { hex: "00", label: "00 \u00b7 No information given" },
+    { hex: "01", label: "01 \u00b7 Creation state" },
+    { hex: "03", label: "03 \u00b7 Initialization state" },
+    { hex: "0C", label: "0C \u00b7 Termination state" },
+    { hex: "0D", label: "0D \u00b7 Termination state (b1 set)" },
+    { hex: "0E", label: "0E \u00b7 Termination state (b2 set)" },
+    { hex: "0F", label: "0F \u00b7 Termination state (b1 and b2 set)" },
+  ];
+
+  // The LCSI list beside the hex input: a choice writes its byte into the
+  // input (and fires ``input`` so the state chip and Apply see it), a typed
+  // byte selects its entry, anything else selects "Other value".
+  function saipBuildLcsiSelect(input) {
+    var select = document.createElement("select");
+    select.className = "saip-fd-select saip-fcp-lcsi-select";
+    select.title = "Life cycle status integer, ETSI TS 102 221 V18.4.0 \u00a711.1.1.4.9 Table 11.7b.";
+    select.setAttribute("aria-label", "Life cycle status");
+    var empty = document.createElement("option");
+    empty.value = "";
+    empty.disabled = true;
+    empty.textContent = "Not set (the template's, '05' when none)";
+    select.appendChild(empty);
+    _SAIP_LCSI_OPTIONS.forEach(function (opt) {
+      var o = document.createElement("option");
+      o.value = opt.hex;
+      o.textContent = opt.label;
+      select.appendChild(o);
+    });
+    var other = document.createElement("option");
+    other.value = "other";
+    other.textContent = "Other value (proprietary or RFU: type the hex)";
+    select.appendChild(other);
+    function fromInput() {
+      var compact = String(input.value || "").replace(/\s+/g, "").toUpperCase();
+      var known = _SAIP_LCSI_OPTIONS.some(function (opt) { return opt.hex === compact; });
+      select.value = compact.length === 0 ? "" : (known ? compact : "other");
+    }
+    select.addEventListener("change", function () {
+      if (select.value === "other") {
+        input.focus();
+        return;
+      }
+      input.value = select.value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    input.addEventListener("input", fromInput);
+    fromInput();
+    return select;
   }
 
   function saipDecodeLcsi(hexValue) {
@@ -16410,7 +17225,7 @@
           template: row.node || {},
           decoded: decoded[row.key] || null,
         }, null, 2);
-        detailPanel.appendChild(pre);
+        detailPanel.appendChild(saipJsonFindWrap(pre));
         return;
       }
       if (!row.inPe) {
@@ -17489,6 +18304,7 @@
       ev.preventDefault();
       apply.click();
     });
+    saipTrackPendingEdits(row, apply);
     row.appendChild(label);
     row.appendChild(input);
     row.appendChild(apply);
@@ -17978,19 +18794,38 @@
       keys.forEach(function (key) {
         var row = document.createElement("div");
         row.className = "saip-sd-param-list-row saip-app-instance-row";
+        var textWrap = document.createElement("div");
         var text = document.createElement("span");
         text.className = "saip-app-instance-text";
         var components = (Array.isArray(key.components) ? key.components : []).map(function (comp) {
           return String(comp.key_type_label || saipFormatHexByte(comp.key_type)) + " "
             + String(String(comp.key_data_hex || "").length / 2) + " B";
         });
+        var usage = saipSdKeyUsageReading(key.usage_qualifier_hex);
+        var access = saipSdKeyAccessReading(key.key_access_hex || "00");
         text.textContent = "KVN " + saipFormatHexByte(key.key_version)
           + (key.key_version_protocol ? " (" + String(key.key_version_protocol) + ")" : "")
           + " · KID " + saipFormatHexByte(key.key_identifier)
-          + " · usage " + (key.usage_qualifier_hex || "--")
-          + " · access " + (key.key_access_hex || "00")
+          + " · usage " + (usage.hex || "--") + (usage.short ? " " + usage.short : "")
+          + " · access " + access.hex + (access.short ? " " + access.short : "")
           + (components.length ? " · " + components.join(", ") : "");
-        row.appendChild(text);
+        textWrap.appendChild(text);
+        // The decoded usage bits and access byte under the key, as the key
+        // list overview of the decoded view reads them. TCA SAIP v3.4.1
+        // §8.6.3: the eUICC ignores both for SCP80 and SCP81 keys.
+        var protocol = String(key.key_version_protocol || "");
+        var decoded = document.createElement("span");
+        decoded.className = "saip-sd-key-decode";
+        var otaKey = protocol === "SCP80" || protocol === "SCP81";
+        decoded.textContent = "Usage: " + (usage.long || "--")
+          + " · Access: " + (access.long || "--")
+          + (otaKey ? " -- not used for " + protocol + " keys" : "");
+        if (otaKey) {
+          decoded.title = "TCA SAIP v3.4.1 §8.6.3: the eUICC ignores keyAccess and "
+            + "keyUsageQualifier when the KeyObject carries an SCP80 or SCP81 key.";
+        }
+        textWrap.appendChild(decoded);
+        row.appendChild(textWrap);
         var buttons = document.createElement("span");
         buttons.className = "saip-sd-param-footer";
         buttons.appendChild(saipTypedButton("Replace…", "Replace this key's usage, access and value.",
@@ -20512,6 +21347,49 @@
       + (names.length ? names.join(", ") : "no usage set");
   }
 
+  // A keyUsageQualifier for the typed SD key rows: the GP name of the value
+  // (C-MAC, C-ENC, ...) as the short form, the bits of GP Card Spec v2.4
+  // §11.1.9 Tables 11-17 and 11-18 as the long one (b7-b1 of the second
+  // byte are RFU).
+  function saipSdKeyUsageReading(hex) {
+    var clean = String(hex || "").replace(/\s+/g, "").toUpperCase();
+    if (!/^[0-9A-F]{2}([0-9A-F]{2})?$/.test(clean)) return { hex: clean, short: "", long: "" };
+    var val = parseInt(clean.length === 2 ? clean + "00" : clean, 16);
+    var names = _SAIP_KEY_USAGE_OPTIONS.filter(function (option) {
+      return (val & option.mask) !== 0;
+    }).map(function (option) { return option.label; });
+    if ((val & 0x007F) !== 0) names.push("RFU bits of the second byte");
+    var named = _GP_KEY_USAGE_NAMED[clean.slice(2) === "00" ? clean.slice(0, 2) : clean] || "";
+    return {
+      hex: clean,
+      short: named ? "(" + named + ")" : "",
+      long: names.length ? names.join(", ") : "no usage set",
+    };
+  }
+
+  // A keyAccess byte for the same rows, every row of GP Card Spec v2.4
+  // §11.1.10 Table 11-19: the four named values, '03'-'1F' RFU and
+  // '20'-'FE' proprietary.
+  function saipSdKeyAccessReading(hex) {
+    var clean = String(hex || "").replace(/\s+/g, "").toUpperCase();
+    if (!/^[0-9A-F]{2}$/.test(clean)) return { hex: clean, short: "", long: "" };
+    var value = parseInt(clean, 16);
+    var option = null;
+    _SAIP_KEY_ACCESS_OPTIONS.forEach(function (opt) {
+      if (opt.hex === clean) option = opt;
+    });
+    var short = _SAIP_SD_KEY_ACCESS_SHORT[value] || "";
+    var long = option ? option.name : "";
+    if (!option && value >= 0x03 && value <= 0x1F) {
+      short = "RFU";
+      long = "RFU";
+    } else if (!option && value >= 0x20 && value <= 0xFE) {
+      short = "proprietary";
+      long = "Reserved for proprietary use";
+    }
+    return { hex: clean, short: short ? "(" + short + ")" : "", long: long };
+  }
+
   // GP Card Spec v2.3.1 §11.1.8 Table 11-16 (pages 154-155): key type.
   // '81'-'84' and '90'-'91' are reserved for historical reasons.
   var _GP_KEY_TYPE = {
@@ -21665,6 +22543,18 @@
     return ops;
   }
 
+  // TCA SAIP V3.4.1 §8.3.2 ProprietaryInfo gives specialFileInformation
+  // DEFAULT '00'H and fileDetails DEFAULT '01'H. DER never encodes a member
+  // equal to its default (ITU-T X.690 (02/2021) §11.5) and the decoder fills
+  // it back in, so such a value is not in the package. The server's FCP
+  // summary drops it the same way (_PROPRIETARY_INFO_DEFAULTS in
+  // actions/saip.py); without this a transparent EF showed fileDetails '01'
+  // flagged as forbidden.
+  var _SAIP_PROPRIETARY_INFO_DEFAULTS = {
+    specialfileinformation: "00",
+    filedetails: "01",
+  };
+
   function saipGfmBuildCommandView(cmd) {
     var ops = saipGfmCommandOps(cmd);
     var payloadOps = [];
@@ -21740,6 +22630,7 @@
               if (!innerHex) return;
               var inner = String(innerKey || "").toLowerCase();
               var cleanedInner = String(innerHex).replace(/\s+/g, "").toUpperCase();
+              if (_SAIP_PROPRIETARY_INFO_DEFAULTS[inner] === cleanedInner) return;
               if (inner === "specialfileinformation") fcp.proprietary_special_info = cleanedInner;
               if (inner === "filedetails") fcp.proprietary_details = cleanedInner;
               if (inner === "fillpattern") fcp.proprietary_fill_pattern = cleanedInner;
@@ -22151,19 +23042,19 @@
       "2-byte hex File Identifier of the new EF (4 hex digits).",
       true,
     );
-    var descIn = _input(
-      "Descriptor",
-      "4121",
-      "FCP tag 82 -- File Descriptor Byte per ETSI TS 102 221 "
-      + "§11.1.1.4.3. Defaults to 4121 (transparent EF) when blank.",
-      false,
-    );
+    // Path and FID only: the file is created as a transparent EF
+    // (descriptor 4121) and opens in the editor below, where its descriptor, size,
+    // life cycle and the rest are set.
+    var addHint = document.createElement("span");
+    addHint.className = "saip-gfm-addbar-label";
+    addHint.textContent = "Created as a transparent EF; set the rest in the editor below.";
 
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "saip-gfm-addbar-submit";
     btn.textContent = "Add file";
     bar.appendChild(btn);
+    bar.appendChild(addHint);
 
     var status = document.createElement("span");
     status.className = "saip-gfm-addbar-status";
@@ -22194,8 +23085,6 @@
           var parent = String((parentIn && parentIn.value) || "").trim();
           if (parent.length > 0) inputs.parent_path = parent;
         }
-        var desc = String(descIn.value || "").trim();
-        if (desc.length > 0) inputs.file_descriptor = desc;
         var resp = await saipMutationFetch(
           "/api/actions/saip.gfm_add_file_element/run",
           { method: "POST", body: JSON.stringify({ inputs: inputs }) },
@@ -22210,6 +23099,12 @@
             ? " (txn " + data.transaction_index + ")"
             : "");
         status.dataset.state = "ok";
+        // The card drawn next selects the new file (saipEditorRenderGfmCard).
+        pkg.gfmFocusFile = {
+          sectionKey: sectionKey,
+          transactionIndex: data.transaction_index,
+          fileId: fid,
+        };
         // Mirror saipRefreshAfterAddFile's invalidations so the FS
         // tree and PE editor pick up the new transaction.
         if (pkg.fileRows) pkg.fileRows = null;
@@ -22242,6 +23137,494 @@
     });
 
     return bar;
+  }
+
+  // The row to select when the card is drawn, once: the file Add file just
+  // created (its createFCP sits in the transaction the action reported and
+  // carries the FID typed), or the row a removal left in place.
+  function saipGfmTakeFocusIndex(pkg, sectionKey, cmdViews) {
+    var focus = pkg && pkg.gfmFocusFile;
+    if (!focus || focus.sectionKey !== sectionKey) {
+      // The row the operator was on when the PE was last shown.
+      var kept = pkg && pkg.gfmSelection ? pkg.gfmSelection[sectionKey] : undefined;
+      return typeof kept === "number" && kept >= 0 && kept < cmdViews.length ? kept : 0;
+    }
+    pkg.gfmFocusFile = null;
+    if (typeof focus.index === "number") {
+      return Math.max(0, Math.min(focus.index, cmdViews.length - 1));
+    }
+    var prefix = "fileManagementCMD[" + String(focus.transactionIndex) + "]";
+    var wanted = String(focus.fileId || "").toUpperCase();
+    for (var i = cmdViews.length - 1; i >= 0; i--) {
+      var v = cmdViews[i];
+      if (String(v.fieldPath || "").indexOf(prefix) === 0
+          && String(v.fileId || "").toUpperCase() === wanted) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  // Remove file, under the selected GFM file: the question is a line in the
+  // card (no dialog), and Remove sends saip.gfm_remove_file for the file's
+  // createFCP address. The server takes the content commands that write the
+  // file with it and refuses a DF or ADF that files are still created in.
+  // Where a GFM command creates its file, as one line: the current DF,
+  // how it was selected and what follows it, with room for the file's
+  // controls at the end. The clause is the strip's tooltip.
+  function saipGfmBuildCurrentDfStrip(v, cmdViews, adfMap) {
+    var card = document.createElement("section");
+    card.className = "saip-gfm-where";
+    card.title = "TCA SAIP v3.4.1 \u00A78.3.5: a file is created in the current DF; the PE starts "
+      + "at the MF, filePath selects a DF or ADF by path from the MF, a created DF or ADF is "
+      + "selected automatically.";
+    var line = document.createElement("div");
+    line.className = "saip-gfm-where-line";
+    card.appendChild(line);
+    function addPart(className, text, title) {
+      var part = document.createElement("span");
+      part.className = className;
+      part.textContent = text;
+      if (title) part.title = title;
+      line.appendChild(part);
+      return part;
+    }
+    addPart("saip-gfm-where-title", "Current DF");
+    addPart("saip-gfm-where-path", saipGfmFormatParentPath(v.parentHex, adfMap), "Path");
+    addPart("saip-gfm-where-label", "Selected by");
+    addPart("saip-gfm-where-note", saipGfmParentSourceText(v, cmdViews));
+    var hops = saipGfmChainHops(v.parentHex);
+    if (hops.length > 0 && adfMap && adfMap[hops[0]]) {
+      addPart(
+        "saip-gfm-where-note",
+        hops[0] + " is the temporary file ID of " + adfMap[hops[0]],
+        "ADF: TCA SAIP v3.4.1 \u00A78.3.2 Fcp.fileID",
+      );
+    }
+    if (v.createsContainer) {
+      addPart(
+        "saip-gfm-where-note",
+        "then " + (v.displayName || v.fileId) + " is the current DF",
+        "After creation: the commands that follow create their files in it.",
+      );
+    }
+    var actions = document.createElement("span");
+    actions.className = "saip-gfm-where-actions";
+    line.appendChild(actions);
+    return card;
+  }
+
+  function saipGfmBuildRemoveControl(pkg, sectionKey, v, index, peList, validation) {
+    var wrap = document.createElement("div");
+    wrap.className = "saip-gfm-remove";
+    var name = v.displayName || v.fileId || ("file " + (index + 1));
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-small";
+    btn.textContent = "Remove file";
+    btn.title = "Remove " + name + " and the content commands that write it from this PE.";
+    wrap.appendChild(btn);
+    var confirmLine = document.createElement("div");
+    confirmLine.className = "saip-gfm-remove-confirm";
+    confirmLine.setAttribute("role", "alert");
+    confirmLine.hidden = true;
+    var question = document.createElement("span");
+    question.textContent = "Remove " + name + (v.fileId ? " (" + v.fileId + ")" : "")
+      + " and its content from this PE?";
+    var yes = document.createElement("button");
+    yes.type = "button";
+    yes.className = "btn btn-small btn-danger";
+    yes.textContent = "Remove";
+    var no = document.createElement("button");
+    no.type = "button";
+    no.className = "btn btn-small";
+    no.textContent = "Keep";
+    var status = document.createElement("span");
+    status.className = "saip-gfm-addbar-status";
+    confirmLine.appendChild(question);
+    confirmLine.appendChild(yes);
+    confirmLine.appendChild(no);
+    confirmLine.appendChild(status);
+    wrap.appendChild(confirmLine);
+
+    btn.addEventListener("click", function () {
+      confirmLine.hidden = false;
+      status.textContent = "";
+    });
+    no.addEventListener("click", function () {
+      confirmLine.hidden = true;
+    });
+    yes.addEventListener("click", async function () {
+      yes.disabled = true;
+      no.disabled = true;
+      status.textContent = "Removing...";
+      status.dataset.state = "pending";
+      try {
+        var resp = await saipMutationFetch("/api/actions/saip.gfm_remove_file/run", {
+          method: "POST",
+          body: JSON.stringify({
+            inputs: { session_id: pkg.sessionId, section_key: sectionKey, field_path: v.fieldPath },
+          }),
+        });
+        if (!resp.ok) {
+          saipMarkSessionUnavailable(pkg, resp, "saip.gfm_remove_file");
+          throw new Error(String(resp.error || "request failed"));
+        }
+        var data = resp.data || {};
+        logBus.emit({
+          level: "info",
+          source: "saip.gfm_remove_file",
+          message: sectionKey + "::" + v.fieldPath + " removed (" + name + ")",
+        });
+        // Field paths after the removed file move, so every cached file
+        // view of the package is dropped; the row before it is selected.
+        pkg.gfmFocusFile = { sectionKey: sectionKey, index: Math.max(0, index - 1) };
+        pkg.showFileCache = {};
+        await saipRefreshPeDetailAfterMutation(pkg, data.pe_index, sectionKey, peList, validation);
+      } catch (err) {
+        status.textContent = String(err && err.message || err);
+        status.dataset.state = "error";
+        yes.disabled = false;
+        no.disabled = false;
+      }
+    });
+    return wrap;
+  }
+
+  // Copy and paste of GFM files between open packages. Copy reads one file a
+  // PE-GenericFileManagement creates (a DF with every GFM file below it) into
+  // a clip held on the workbench, so it outlives a package switch; Paste
+  // asks saip.gfm_paste_files for a preview, shows it as a line in the card
+  // (no dialog), and creates the files on Paste (TCA SAIP v3.4.1 §8.3.5).
+  function saipGfmClipHeld() {
+    var wb = commandState.saipWorkbench;
+    return (wb && wb.gfmClip) || null;
+  }
+
+  // The GFM PEs of a package with the section keys the backend gives them:
+  // the first of a type keeps the bare name, the next ones take _2, _3, ...
+  function saipGfmClipTargets(pkg) {
+    var out = [];
+    var seen = 0;
+    (Array.isArray(pkg && pkg.peRows) ? pkg.peRows : []).forEach(function (row) {
+      if (String(row.type || "") !== "genericFileManagement") return;
+      seen += 1;
+      out.push({
+        key: seen === 1 ? "genericFileManagement" : "genericFileManagement_" + seen,
+        peIndex: row.index,
+      });
+    });
+    return out;
+  }
+
+  // Every DF, ADF and the MF of a package, as the chains the file tree uses.
+  function saipGfmClipDestinations(pkg) {
+    var chains = ["3F00"];
+    (Array.isArray(pkg && pkg.fileRows) ? pkg.fileRows : []).forEach(function (row) {
+      var kind = String(row.kind || "");
+      var chain = String(row.fid_chain || "");
+      if ((kind === "df" || kind === "adf" || kind === "mf") && chain
+          && chain.indexOf("MALFORMED") < 0 && chains.indexOf(chain) < 0) {
+        chains.push(chain);
+      }
+    });
+    return chains;
+  }
+
+  // opts: sectionKey / fieldPath (the file to copy, when it is one a GFM PE
+  // creates), copyRefusal (why it cannot be copied), destination (a fixed
+  // destination DF chain), target (the GFM PE preselected for a paste).
+  function saipGfmBuildClipTools(pkg, opts, peList, validation) {
+    opts = opts || {};
+    var wrap = document.createElement("div");
+    wrap.className = "saip-gfm-clip";
+    if (!pkg || !pkg.sessionId) return wrap;
+    var status = document.createElement("span");
+    status.className = "saip-gfm-addbar-status";
+    status.setAttribute("role", "status");
+
+    function setStatus(text, state) {
+      status.textContent = text;
+      status.dataset.state = state || "";
+    }
+
+    if (opts.fieldPath) {
+      var copyRow = document.createElement("div");
+      copyRow.className = "saip-gfm-clip-row";
+      var copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn btn-small";
+      copyBtn.textContent = opts.isContainer ? "Copy DF with its files" : "Copy file";
+      copyBtn.title = opts.copyRefusal
+        || (opts.isContainer
+          ? "Copy this DF and every file a GFM PE creates below it, to paste in any open package."
+          : "Copy this EF with its content, to paste in any open package.");
+      copyBtn.disabled = !!opts.copyRefusal;
+      copyRow.appendChild(copyBtn);
+      wrap.appendChild(copyRow);
+      copyBtn.addEventListener("click", async function () {
+        copyBtn.disabled = true;
+        setStatus("Copying...", "pending");
+        try {
+          var resp = await apiFetch("/api/actions/saip.gfm_copy_files/run", {
+            method: "POST",
+            body: JSON.stringify({
+              inputs: { session_id: pkg.sessionId, section_key: opts.sectionKey, field_path: opts.fieldPath },
+            }),
+          });
+          if (!resp.ok) {
+            saipMarkSessionUnavailable(pkg, resp, "saip.gfm_copy_files");
+            throw new Error(String(resp.error || "request failed"));
+          }
+          var data = resp.data || {};
+          var root = (data.clip && data.clip.root) || {};
+          commandState.saipWorkbench.gfmClip = {
+            clip: data.clip,
+            label: String(root.name || root.file_id || "file"),
+            fileId: String(root.file_id || ""),
+            sourceParent: String(root.source_parent || ""),
+            fileCount: data.file_count || 1,
+            sourcePackage: String(pkg.filename || ""),
+          };
+          logBus.emit({ level: "info", source: "saip.gfm_copy_files", message: String(data.summary || "copied") });
+          setStatus(String(data.summary || "Copied."), "ok");
+          if (typeof opts.onCopied === "function") opts.onCopied(String(data.summary || "Copied."));
+        } catch (err) {
+          setStatus(String(err && err.message || err), "error");
+        } finally {
+          copyBtn.disabled = !!opts.copyRefusal;
+        }
+      });
+    }
+
+    var held = saipGfmClipHeld();
+    if (held && opts.allowPaste !== false) {
+      wrap.appendChild(saipGfmBuildPasteForm(pkg, held, opts, setStatus, peList, validation));
+    }
+    if (opts.notice) setStatus(opts.notice, "ok");
+    wrap.appendChild(status);
+    return wrap;
+  }
+
+  function saipGfmBuildPasteForm(pkg, held, opts, setStatus, peList, validation) {
+    var form = document.createElement("div");
+    form.className = "saip-gfm-clip-row saip-gfm-clip-paste";
+    var lead = document.createElement("span");
+    lead.className = "saip-gfm-clip-lead";
+    lead.textContent = "Clipboard: " + held.label + " (" + held.fileId + ")"
+      + (held.fileCount > 1 ? " with " + (held.fileCount - 1) + " file(s) below it" : "")
+      + (held.sourcePackage ? ", from " + held.sourcePackage : "");
+    form.appendChild(lead);
+
+    function field(labelText, control) {
+      var label = document.createElement("label");
+      label.className = "saip-gfm-addbar-field";
+      var caption = document.createElement("span");
+      caption.className = "saip-gfm-addbar-label";
+      caption.textContent = labelText;
+      label.appendChild(caption);
+      label.appendChild(control);
+      form.appendChild(label);
+      return control;
+    }
+
+    var dest = null;
+    if (opts.destination) {
+      var fixed = document.createElement("span");
+      fixed.className = "saip-gfm-clip-fixed";
+      fixed.textContent = opts.destination;
+      field("Into DF", fixed);
+    } else {
+      dest = document.createElement("select");
+      var chains = saipGfmClipDestinations(pkg);
+      var wanted = chains.indexOf(held.sourceParent) >= 0 ? held.sourceParent : chains[0];
+      chains.forEach(function (chain) {
+        var option = document.createElement("option");
+        option.value = chain;
+        option.textContent = chain;
+        if (chain === wanted) option.selected = true;
+        dest.appendChild(option);
+      });
+      field("Into DF", dest);
+    }
+
+    var target = document.createElement("select");
+    var newOption = document.createElement("option");
+    newOption.value = "";
+    newOption.textContent = "a new GFM PE";
+    target.appendChild(newOption);
+    saipGfmClipTargets(pkg).forEach(function (t) {
+      var option = document.createElement("option");
+      option.value = t.key;
+      option.textContent = t.key + " (PE " + t.peIndex + ")";
+      if (t.key === opts.target) option.selected = true;
+      target.appendChild(option);
+    });
+    field("In PE", target);
+
+    var fid = document.createElement("input");
+    fid.type = "text";
+    fid.spellcheck = false;
+    fid.placeholder = held.fileId;
+    fid.title = "Another file ID for the pasted " + held.label + "; empty keeps " + held.fileId + ".";
+    field("File ID", fid);
+
+    var pasteBtn = document.createElement("button");
+    pasteBtn.type = "button";
+    pasteBtn.className = "btn btn-small";
+    pasteBtn.textContent = "Paste...";
+    form.appendChild(pasteBtn);
+
+    var confirmLine = document.createElement("div");
+    confirmLine.className = "saip-gfm-remove-confirm saip-gfm-clip-confirm";
+    confirmLine.setAttribute("role", "alert");
+    confirmLine.hidden = true;
+    form.appendChild(confirmLine);
+    var asked = null;
+
+    function withdraw() {
+      asked = null;
+      confirmLine.hidden = true;
+      confirmLine.innerHTML = "";
+    }
+    [target, fid].concat(dest ? [dest] : []).forEach(function (control) {
+      control.addEventListener("input", withdraw);
+      control.addEventListener("change", withdraw);
+    });
+
+    function inputs(preview) {
+      var out = {
+        session_id: pkg.sessionId,
+        clip: JSON.stringify(held.clip),
+        section_key: target.value,
+        parent_path: opts.destination || (dest ? dest.value : ""),
+        preview: preview,
+      };
+      var typed = String(fid.value || "").trim().toUpperCase();
+      if (typed) out.file_id = typed;
+      return out;
+    }
+
+    async function run(body, mutation) {
+      var call = mutation ? saipMutationFetch : apiFetch;
+      var resp = await call("/api/actions/saip.gfm_paste_files/run", {
+        method: "POST",
+        body: JSON.stringify({ inputs: body }),
+      });
+      if (!resp.ok) {
+        saipMarkSessionUnavailable(pkg, resp, "saip.gfm_paste_files");
+        throw new Error(String(resp.error || "request failed"));
+      }
+      return resp.data || {};
+    }
+
+    pasteBtn.addEventListener("click", async function () {
+      withdraw();
+      var typed = String(fid.value || "").trim();
+      if (typed && /^[0-9A-Fa-f]{4}$/.test(typed) === false) {
+        setStatus("File ID must be exactly 4 hex digits.", "error");
+        return;
+      }
+      pasteBtn.disabled = true;
+      setStatus("Checking...", "pending");
+      var body = inputs(false);
+      try {
+        var plan = await run(Object.assign({}, body, { preview: true }), false);
+        setStatus("", "");
+        asked = body;
+        var question = document.createElement("span");
+        question.textContent = "Paste " + String(plan.summary || "").replace(/\.$/, "") + "?";
+        confirmLine.appendChild(question);
+        (plan.warnings || []).forEach(function (text) {
+          var note = document.createElement("span");
+          note.className = "saip-gfm-clip-note";
+          note.textContent = String(text);
+          confirmLine.appendChild(note);
+        });
+        var yes = document.createElement("button");
+        yes.type = "button";
+        yes.className = "btn btn-small";
+        yes.textContent = "Paste";
+        var no = document.createElement("button");
+        no.type = "button";
+        no.className = "btn btn-small";
+        no.textContent = "Cancel";
+        confirmLine.appendChild(yes);
+        confirmLine.appendChild(no);
+        confirmLine.hidden = false;
+        no.addEventListener("click", withdraw);
+        yes.addEventListener("click", async function () {
+          if (!asked) return;
+          var sent = asked;
+          yes.disabled = true;
+          no.disabled = true;
+          setStatus("Pasting...", "pending");
+          try {
+            var done = await run(sent, true);
+            logBus.emit({ level: "info", source: "saip.gfm_paste_files", message: String(done.summary || "pasted") });
+            (done.warnings || []).forEach(function (text) {
+              logBus.emit({ level: "warn", source: "saip.gfm_paste_files", message: String(text) });
+            });
+            await saipGfmAfterPaste(pkg, done, sent, opts, peList, validation);
+          } catch (err) {
+            setStatus(String(err && err.message || err), "error");
+            yes.disabled = false;
+            no.disabled = false;
+          }
+        });
+      } catch (err) {
+        setStatus(String(err && err.message || err), "error");
+      } finally {
+        pasteBtn.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  // A paste may insert a PE, which moves every PE index after it, so the
+  // package's caches go; the view that asked selects the pasted file.
+  async function saipGfmAfterPaste(pkg, done, sent, opts, peList, validation) {
+    saipInvalidateStructuralCaches(pkg);
+    await saipRefreshDirty(pkg);
+    // The PE rows carry the count the top tab and the drawer show.
+    await saipLoadPeRows(pkg);
+    var peListEl = peList || document.querySelector(".saip-pe-list");
+    var detailEl = document.querySelector(".saip-workbench .saip-detail")
+      || document.querySelector(".saip-detail");
+    var validationEl = validation || document.querySelector(".saip-validation");
+    var drawerEl = saipDrawerEl();
+    if (drawerEl && peListEl && detailEl) {
+      renderSaipDrawer(drawerEl, peListEl, detailEl, validationEl);
+    }
+    if (opts.view === "file") {
+      pkg.activeTopTab = "file_system";
+      await saipLoadFileRows(pkg);
+      var rows = Array.isArray(pkg.fileRows) ? pkg.fileRows : [];
+      var row = null;
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].section_key === done.section_key && rows[i].field_path === done.field_path) {
+          row = rows[i];
+          break;
+        }
+      }
+      if (row && peListEl && detailEl) {
+        saipOpenFileRow(pkg, row, peListEl, detailEl, validationEl);
+        return;
+      }
+    } else {
+      pkg.selectedPeIndex = done.pe_index;
+      var root = (done.files && done.files[0]) || "";
+      pkg.gfmFocusFile = {
+        sectionKey: done.section_key,
+        transactionIndex: done.transaction_index,
+        fileId: root.split("/").pop(),
+      };
+      await saipLoadShowPe(pkg, done.pe_index);
+    }
+    if (peListEl && detailEl) {
+      renderSaipActiveSlots(peListEl, detailEl, validationEl);
+    }
+    saipRefreshSaveBadge(pkg);
   }
 
   // Split one or more GFM command sequences into individual file
@@ -22411,6 +23794,25 @@
       }
     }
 
+    // Paste of a copied GFM file, into this PE by default; drawn while the
+    // workbench holds a clip and again when a Copy below takes one.
+    var pasteHost = document.createElement("div");
+    card.appendChild(pasteHost);
+    function renderPaste() {
+      pasteHost.innerHTML = "";
+      if (!saipGfmClipHeld() || !pkg || !pkg.sessionId) return;
+      if (!Array.isArray(pkg.peRows) && !pasteHost.__saipPeRowsAsked) {
+        pasteHost.__saipPeRowsAsked = true;
+        saipLoadPeRows(pkg).then(function () {
+          if (pasteHost.isConnected) renderPaste();
+        });
+      }
+      pasteHost.appendChild(saipGfmBuildClipTools(
+        pkg, { target: sectionKey, view: "pe" }, peList, validation,
+      ));
+    }
+    renderPaste();
+
     if (cmdViews.length === 0) {
       var emptyHint = document.createElement("p");
       emptyHint.className = "saip-edit-card-hint";
@@ -22550,7 +23952,7 @@
         var pre = document.createElement("pre");
         pre.className = "saip-hexdump";
         pre.textContent = v.jsonText;
-        detailPanel.appendChild(pre);
+        detailPanel.appendChild(saipJsonFindWrap(pre));
         return;
       }
 
@@ -22561,10 +23963,12 @@
           section_key: sectionKey,
           field_path: v.fieldPath,
         };
-        // A template session locates its placeholders server-side: the
-        // literal inside ``payloadOps`` is display text, not bytes, so the
-        // file view's image and ranges are merged in before rendering.
-        if (saipInlineTemplateActive(pkg) && pkg.sessionId && v.fieldPath) {
+        // The file's image comes from the server, as in the file tree: the
+        // body a file is created with (its fillPattern or repeatPattern,
+        // TS 102 222 V17.1.0 §6.3.2.2.2 Table 4a, under the fill commands) and, in a
+        // template session, the placeholders it holds. ``payloadOps`` alone
+        // knows only the fill commands.
+        if (pkg.sessionId && v.fieldPath) {
           var viewKey = sectionKey + "::" + v.fieldPath;
           var cachedView = pkg.showFileCache ? pkg.showFileCache[viewKey] : null;
           if (!cachedView) {
@@ -22576,7 +23980,7 @@
             [
               "body_hex", "body_size", "body_record_size", "body_record_count",
               "body_declared_size", "inline_placeholders", "decoded",
-              "inline_length_fields",
+              "inline_length_fields", "records", "arr_records",
             ].forEach(function (key) {
               if (cachedView[key] !== undefined) gfmData[key] = cachedView[key];
             });
@@ -22588,28 +23992,22 @@
 
       // Where this command creates its file: the current DF and how it
       // was selected, read from the command walk rather than the JSON tab.
-      var whereCard = saipEditorCard(
-        "Current DF",
-        "SAIP V3.4.1 \u00A78.3.5: a file is created in the current DF; the PE starts at the MF, "
-          + "filePath selects a DF or ADF by path from the MF, a created DF or ADF is selected automatically.",
-      );
-      saipEditorKv(whereCard, "Path", saipGfmFormatParentPath(v.parentHex, adfMap), { mono: true });
-      saipEditorKv(whereCard, "Selected by", saipGfmParentSourceText(v, cmdViews));
-      var whereHops = saipGfmChainHops(v.parentHex);
-      if (whereHops.length > 0 && adfMap[whereHops[0]]) {
-        saipEditorKv(
-          whereCard,
-          "ADF",
-          whereHops[0] + " is the temporary file ID of " + adfMap[whereHops[0]]
-            + " (SAIP V3.4.1 \u00A78.3.2 Fcp.fileID).",
-        );
-      }
-      if (v.createsContainer) {
-        saipEditorKv(
-          whereCard,
-          "After creation",
-          (v.displayName || v.fileId) + " becomes the current DF for the commands that follow.",
-        );
+      var whereCard = saipGfmBuildCurrentDfStrip(v, cmdViews, adfMap);
+      if (pkg && pkg.sessionId && v.fieldPath) {
+        var whereActions = whereCard.querySelector(".saip-gfm-where-actions");
+        var isAdf = v.createsContainer && !!(v.fcp && v.fcp.df_name);
+        whereActions.appendChild(saipGfmBuildClipTools(pkg, {
+          sectionKey: sectionKey,
+          fieldPath: v.fieldPath,
+          isContainer: !!v.createsContainer,
+          copyRefusal: isAdf
+            ? "An ADF is not copied: its file ID is a temporary file ID unique within the profile "
+              + "(TCA SAIP v3.4.1 \u00A78.3.2). Copy a DF or EF inside it."
+            : "",
+          allowPaste: false,
+          onCopied: renderPaste,
+        }, peList, validation));
+        whereActions.appendChild(saipGfmBuildRemoveControl(pkg, sectionKey, v, selectedIdx, peList, validation));
       }
       detailPanel.appendChild(whereCard);
 
@@ -22643,6 +24041,10 @@
 
     function selectRow(idx) {
       selectedIdx = idx;
+      if (pkg && sectionKey) {
+        if (!pkg.gfmSelection) pkg.gfmSelection = {};
+        pkg.gfmSelection[sectionKey] = idx;
+      }
       rowEls.forEach(function (el, i) {
         var selected = i === idx;
         el.classList.toggle("is-active", selected);
@@ -22650,6 +24052,24 @@
         el.tabIndex = selected ? 0 : -1;
       });
       renderDetail();
+    }
+
+    // The file editors change a file through the backend and then ask the
+    // surface showing it to redraw (saipRedrawFileSurfaces). The card is
+    // built from the PE, so it is drawn again from the PE as it is now,
+    // on the row selected then.
+    if (pkg && sectionKey) {
+      if (!pkg.templateFileRedraw) pkg.templateFileRedraw = {};
+      pkg.templateFileRedraw[sectionKey] = function () {
+        if (!card.isConnected || typeof pkg.selectedPeIndex !== "number") return false;
+        pkg.gfmFocusFile = { sectionKey: sectionKey, index: selectedIdx };
+        if (pkg.showPeCache) delete pkg.showPeCache[pkg.selectedPeIndex];
+        var slots = saipResolveSlots({ peList: peList, validation: validation });
+        if (slots.peList && slots.detail) {
+          renderSaipDetail(slots.detail, pkg, slots.peList, slots.validation);
+        }
+        return true;
+      };
     }
 
     rowEls.forEach(function (el, i) {
@@ -22687,7 +24107,10 @@
       "Generic file-management views",
     );
 
-    selectRow(0);
+    selectRow(saipGfmTakeFocusIndex(pkg, sectionKey, cmdViews));
+    if (rowEls[selectedIdx] && selectedIdx > 0) {
+      rowEls[selectedIdx].scrollIntoView({ block: "nearest" });
+    }
 
     // The ADF names come from the package file list. When it is not
     // loaded yet, the chip, the group heads and the detail are labelled
@@ -22861,8 +24284,8 @@
     var label = document.createElement("span");
     label.className = "saip-draft-chip-label";
     label.textContent = "Draft";
-    label.title = "Typed, not applied. Kept while you switch packages or elements; "
-      + "Apply stores it, Discard drops it.";
+    label.title = "Typed, not applied yet: applied when you leave this element or save; "
+      + "Discard drops it.";
     wrap.appendChild(label);
     var discard = document.createElement("button");
     discard.type = "button";
@@ -24254,6 +25677,69 @@
     return parseInt(compact, 16) + " B ('" + compact + "')";
   }
 
+  // The hex efFileSize for a size typed in decimal: the width the stored
+  // value has while the size fits in it, else the fewest octets, at most 4
+  // (the reach of saipEfFileSizeChip). "" for a size that is no whole
+  // number of bytes or does not fit.
+  function saipEfSizeHexFromDecimal(text, currentHex) {
+    var digits = String(text || "").replace(/\s+/g, "");
+    if (!/^[0-9]+$/.test(digits)) return "";
+    var value = Number(digits);
+    if (!Number.isSafeInteger(value) || value > 0xFFFFFFFF) return "";
+    var hex = value.toString(16).toUpperCase();
+    if (hex.length % 2 !== 0) hex = "0" + hex;
+    var width = String(currentHex || "").replace(/\s+/g, "").length;
+    if (width % 2 === 0 && width <= 8) {
+      while (hex.length < width) hex = "00" + hex;
+    }
+    return hex;
+  }
+
+  // The decimal twin of the EF size hex input: each rewrites the other as
+  // the operator types, and a decimal value that does not convert marks
+  // itself invalid and leaves the hex as it was.
+  function saipBuildEfSizeDecimalInput(hexInput) {
+    var wrap = document.createElement("label");
+    wrap.className = "saip-fcp-size-dec";
+    var dec = document.createElement("input");
+    dec.type = "text";
+    dec.inputMode = "numeric";
+    dec.autocomplete = "off";
+    dec.spellcheck = false;
+    dec.placeholder = "bytes";
+    dec.title = "EF size in decimal bytes; editing it rewrites the hex value.";
+    var unit = document.createElement("span");
+    unit.textContent = "B (decimal)";
+    wrap.appendChild(dec);
+    wrap.appendChild(unit);
+    function fromHex() {
+      var compact = String(hexInput.value || "").replace(/\s+/g, "").toUpperCase();
+      var ok = compact.length === 0
+        || (/^[0-9A-F]+$/.test(compact) && compact.length % 2 === 0 && compact.length <= 8);
+      dec.value = compact.length && ok ? String(parseInt(compact, 16)) : "";
+      dec.removeAttribute("aria-invalid");
+      hexInput.toggleAttribute("aria-invalid", !ok);
+    }
+    hexInput.addEventListener("input", fromHex);
+    dec.addEventListener("input", function () {
+      var text = dec.value.trim();
+      if (text.length === 0) {
+        dec.removeAttribute("aria-invalid");
+        return;
+      }
+      var hex = saipEfSizeHexFromDecimal(text, hexInput.value);
+      if (!hex) {
+        dec.setAttribute("aria-invalid", "true");
+        return;
+      }
+      dec.removeAttribute("aria-invalid");
+      hexInput.value = hex;
+      hexInput.removeAttribute("aria-invalid");
+    });
+    fromHex();
+    return wrap;
+  }
+
   // The read-only value of an FCP row a link takes from its source file
   // (TCA SAIP v3.4.1 §8.3.3 note 1): what the card creates the file with.
   function saipLinkedFcpValueText(spec, sourceFcp, sourceKind) {
@@ -24362,6 +25848,140 @@
     var rfu = b & 0x3F;
     if (rfu !== 0) parts.push("RFU=0x" + rfu.toString(16).toUpperCase());
     return parts.join(" · ");
+  }
+
+  // ETSI TS 102 222 V17.1.0 §6.3.2.2.2 Table 5: b8 sets high update
+  // activity, b7 makes the file readable and updatable when deactivated,
+  // and any value with b6..b1 set is RFU. The boxes set b8 and b7 and keep
+  // whatever else the byte holds.
+  var SAIP_SPECIAL_INFO_BITS = [
+    { mask: 0x80, label: "High update activity", bit: "b8" },
+    { mask: 0x40, label: "Readable and updatable when deactivated", bit: "b7" },
+  ];
+
+  function saipSpecialInfoByte(hexValue) {
+    var compact = String(hexValue || "").replace(/\s+/g, "").replace(/^0x/i, "");
+    if (compact.length === 0) return { byte: 0, valid: true, empty: true, rfu: 0 };
+    if (!/^[0-9a-fA-F]{2}$/.test(compact)) return { byte: 0, valid: false, empty: false, rfu: 0 };
+    var b = parseInt(compact, 16);
+    return { byte: b, valid: true, empty: false, rfu: b & 0x3F };
+  }
+
+  function saipSpecialInfoWithBit(hexValue, mask, on) {
+    var parsed = saipSpecialInfoByte(hexValue);
+    var base = parsed.valid ? parsed.byte : 0;
+    var next = on ? (base | mask) : (base & ~mask & 0xFF);
+    return (next < 16 ? "0" : "") + next.toString(16).toUpperCase();
+  }
+
+  function saipBuildSpecialInfoBits(input) {
+    var box = document.createElement("div");
+    box.className = "saip-fcp-sfi-bits";
+    var checks = SAIP_SPECIAL_INFO_BITS.map(function (spec) {
+      var label = document.createElement("label");
+      label.className = "saip-fcp-sfi-bit";
+      label.title = "ETSI TS 102 222 V17.1.0 Table 5, " + spec.bit;
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.addEventListener("change", function () {
+        input.value = saipSpecialInfoWithBit(input.value, spec.mask, cb.checked);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      var text = document.createElement("span");
+      text.textContent = spec.label + " (" + spec.bit + ")";
+      label.appendChild(cb);
+      label.appendChild(text);
+      box.appendChild(label);
+      return { cb: cb, mask: spec.mask };
+    });
+    var rfuNote = document.createElement("span");
+    rfuNote.className = "saip-fcp-sfi-rfu";
+    box.appendChild(rfuNote);
+    function sync() {
+      var parsed = saipSpecialInfoByte(input.value);
+      checks.forEach(function (c) {
+        c.cb.checked = parsed.valid && (parsed.byte & c.mask) !== 0;
+        c.cb.disabled = !parsed.valid;
+      });
+      rfuNote.textContent = !parsed.valid
+        ? "Not one byte of hex."
+        : (parsed.rfu !== 0
+          ? "RFU bits 0x" + (parsed.rfu < 16 ? "0" : "") + parsed.rfu.toString(16).toUpperCase()
+            + " set (Table 5: any other value is RFU); the boxes keep them."
+          : "");
+      rfuNote.hidden = rfuNote.textContent.length === 0;
+    }
+    input.addEventListener("input", sync);
+    sync();
+    return box;
+  }
+
+  // ETSI TS 102 222 V17.1.0 §6.3.2.2.2 Table 4a note 1: tags 'C1' (fill
+  // pattern) and 'C2' (repeat pattern) are never both present, so the FCP
+  // editor has one pattern field and a choice of which the hex is applied
+  // as; the server removes the other on Apply. A pattern the template
+  // supplies is overwritten by one the Fcp names (TCA SAIP v3.4.1 §8.3.3),
+  // so only the file's own two patterns can conflict.
+  function saipFcpPatternState(fcp) {
+    function clean(value) {
+      return String(value || "").replace(/\s+/g, "").toUpperCase();
+    }
+    var fill = clean(fcp && fcp.proprietary_fill_pattern);
+    var repeat = clean(fcp && fcp.proprietary_repeat_pattern);
+    var fillTemplate = String((fcp && fcp.proprietary_fill_pattern_source) || "") === "template";
+    var repeatTemplate = String((fcp && fcp.proprietary_repeat_pattern_source) || "") === "template";
+    var ownFill = fill.length > 0 && !fillTemplate;
+    var ownRepeat = repeat.length > 0 && !repeatTemplate;
+    var kind = "fillPattern";
+    if (ownRepeat && !ownFill) kind = "repeatPattern";
+    else if (!ownFill && !ownRepeat && repeat.length > 0 && fill.length === 0) kind = "repeatPattern";
+    var value = kind === "repeatPattern" ? repeat : fill;
+    return {
+      kind: kind,
+      value: value,
+      other: kind === "repeatPattern" ? fill : repeat,
+      conflict: ownFill && ownRepeat,
+      inherited: value.length > 0 && (kind === "repeatPattern" ? repeatTemplate : fillTemplate),
+    };
+  }
+
+  var SAIP_FCP_PATTERN_KINDS = [
+    { value: "fillPattern", label: "Fill pattern (C1)" },
+    { value: "repeatPattern", label: "Repeat pattern (C2)" },
+  ];
+
+  function saipBuildFcpPatternEditor(state) {
+    var el = document.createElement("div");
+    el.className = "saip-fcp-pattern-editor";
+    var select = document.createElement("select");
+    select.className = "saip-fcp-pattern-kind";
+    select.setAttribute("aria-label", "Apply the hex as");
+    SAIP_FCP_PATTERN_KINDS.forEach(function (kind) {
+      var opt = document.createElement("option");
+      opt.value = kind.value;
+      opt.textContent = kind.label;
+      select.appendChild(opt);
+    });
+    select.value = state.kind;
+    var input = document.createElement("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.value = state.value;
+    input.dataset.sub = "proprietaryEFInfo." + state.kind;
+    // The choice names what Apply writes; it neither applies nor touches
+    // the typed hex.
+    select.addEventListener("change", function () {
+      input.dataset.sub = "proprietaryEFInfo." + select.value;
+    });
+    el.appendChild(select);
+    el.appendChild(input);
+    return {
+      el: el,
+      input: input,
+      select: select,
+      getSubKey: function () { return "proprietaryEFInfo." + select.value; },
+    };
   }
 
   // Decode the 1-byte ``fileDetails`` proprietary value (TCA SAIP
@@ -24676,6 +26296,43 @@
     if (tabData) tabs.appendChild(tabData);
     if (tabTemplate) tabs.appendChild(tabTemplate);
     tabs.appendChild(tabJson);
+    var clipRow = null;
+    (Array.isArray(pkg && pkg.fileRows) ? pkg.fileRows : []).some(function (row) {
+      if (row.section_key === sectionKey && row.field_path === fieldPath) {
+        clipRow = row;
+        return true;
+      }
+      return false;
+    });
+    if (clipRow && pkg.sessionId) {
+      var clipKind = String(clipRow.kind || "");
+      var clipIsGfm = String(clipRow.source || "") === "gfm";
+      var clipIsContainer = clipKind === "mf" || clipKind === "df" || clipKind === "adf";
+      if (clipIsGfm || (clipIsContainer && saipGfmClipHeld())) {
+        var clipHost = document.createElement("div");
+        var drawClip = function (notice) {
+          clipHost.innerHTML = "";
+          clipHost.appendChild(saipGfmBuildClipTools(pkg, {
+            notice: notice || "",
+            sectionKey: sectionKey,
+            fieldPath: clipIsGfm ? fieldPath : "",
+            isContainer: clipIsContainer,
+            copyRefusal: clipKind === "mf"
+              ? "The MF is not copied. Copy a DF or EF in it."
+              : clipKind === "adf"
+                ? "An ADF is not copied: its file ID is a temporary file ID unique within the "
+                  + "profile (TCA SAIP v3.4.1 \u00A78.3.2). Copy a DF or EF inside it."
+                : "",
+            allowPaste: clipIsContainer,
+            destination: clipIsContainer ? String(clipRow.fid_chain || "") : "",
+            view: "file",
+            onCopied: drawClip,
+          }, peList, validation));
+        };
+        drawClip();
+        host.appendChild(clipHost);
+      }
+    }
     host.appendChild(tabs);
     host.appendChild(bodyHost);
 
@@ -25065,7 +26722,7 @@
     ta.autocomplete = "off";
     ta.rows = Math.min(40, Math.max(8, jsonText.split("\n").length));
     ta.value = jsonText;
-    card.appendChild(ta);
+    card.appendChild(saipJsonFindWrap(ta));
     saipBindApplyChord(card, applyJson);
 
     function clearStatus() {
@@ -25985,9 +27642,15 @@
 
     var editTable = document.createElement("table");
     editTable.className = "saip-edit-table";
+    var patternRowDone = false;
     _SAIP_EDIT_FIELDS.forEach(function (spec) {
       var fromLink = !!linkFcp
         && Object.prototype.hasOwnProperty.call(linkSource.fcp, spec.row);
+      // The fill and repeat patterns share one editable row (saipFcpPatternState);
+      // a link's read-only rows stay apart.
+      var mergedPattern = spec.sub === "proprietaryEFInfo.fillPattern" && !fromLink;
+      if (spec.sub === "proprietaryEFInfo.repeatPattern" && !fromLink && patternRowDone) return;
+      var patternState = mergedPattern ? saipFcpPatternState(fcp) : null;
       var rowFcp = fromLink ? linkFcp : fcp;
       var rowKind = fromLink ? linkKind : fileKind;
       var glyph = saipFcpApplyGlyph(
@@ -26001,13 +27664,16 @@
       if (!fromLink || inheritedFromTemplate) ownStored = "";
       if (fromLink) inheritedFromTemplate = false;
       var hasValue = String(rowFcp[spec.row] || "").trim().length > 0
-        || ownStored.length > 0;
+        || ownStored.length > 0
+        || (patternState !== null && (patternState.value.length > 0 || patternState.other.length > 0));
+      if (patternState !== null) inheritedFromTemplate = patternState.inherited;
       var isForbidden = glyph && glyph.label === "F";
       // Forbidden + empty rows would otherwise fill the table with
       // greyed-out clutter (e.g. ``Link path`` on a transparent EF).
       // Render them only when the package already carries a value
       // (so dirty data stays visible and editable).
       if (isForbidden && !hasValue) return;
+      if (mergedPattern) patternRowDone = true;
 
       var tr = document.createElement("tr");
       tr.className = "saip-edit-row";
@@ -26018,7 +27684,7 @@
       td1.className = "saip-edit-label";
       var labelMain = document.createElement("span");
       labelMain.className = "saip-edit-label-text";
-      labelMain.textContent = spec.label;
+      labelMain.textContent = mergedPattern ? "Fill / repeat pattern" : spec.label;
       td1.appendChild(labelMain);
       if (glyph) {
         var glyphEl = document.createElement("span");
@@ -26040,6 +27706,7 @@
       td2.className = "saip-edit-input";
       var input;
       var getHexValue;
+      var getSubKey = function () { return spec.sub; };
       var getExtraInputs = null;
       var readOnlyRow = false;
       var applyButton = null;
@@ -26116,6 +27783,13 @@
         input = hidden;
         getHexValue = function () { return hidden.value; };
         readOnlyRow = true;
+      } else if (mergedPattern) {
+        var patternEditor = saipBuildFcpPatternEditor(patternState);
+        td2.appendChild(patternEditor.el);
+        input = patternEditor.input;
+        if (inheritedFromTemplate) input.classList.add("saip-fcp-template-input");
+        getHexValue = function () { return patternEditor.input.value; };
+        getSubKey = patternEditor.getSubKey;
       } else {
         input = document.createElement("input");
         input.type = "text";
@@ -26128,6 +27802,9 @@
         }
         td2.appendChild(input);
         getHexValue = function () { return input.value; };
+        if (spec.sub === "proprietaryEFInfo.specialFileInformation") {
+          td2.appendChild(saipBuildSpecialInfoBits(input));
+        }
         if (spec.sub === "securityAttributesReferenced") {
           // The record the reference names, in decimal beside the stored
           // hex byte, kept current while the operator types.
@@ -26146,6 +27823,7 @@
           // The state the byte encodes (TS 102 221 §11.1.1.4.9, Table
           // 11.7b) beside the stored hex, kept current while the operator
           // types.
+          td2.insertBefore(saipBuildLcsiSelect(input), input);
           var stateChip = document.createElement("div");
           stateChip.className = "saip-edit-readonly saip-fcp-lcsi-chip";
           var refreshStateChip = function () {
@@ -26158,23 +27836,24 @@
           td2.appendChild(stateChip);
         }
         if (spec.sub === "efFileSize") {
-          // The size in decimal beside the stored hex, kept current while
-          // the operator types (a record EF's size is the chip above).
-          var sizeChip = document.createElement("div");
-          sizeChip.className = "saip-edit-readonly saip-fcp-size-chip";
-          var refreshSizeChip = function () {
-            var text = saipEfFileSizeChip(input.value);
-            sizeChip.textContent = text;
-            sizeChip.hidden = text.length === 0;
-          };
-          input.addEventListener("input", refreshSizeChip);
-          refreshSizeChip();
-          td2.appendChild(sizeChip);
+          // The size in decimal beside the stored hex, either one editable:
+          // typing in one rewrites the other (a record EF's size is the
+          // chip above). Apply sends the hex.
+          td2.appendChild(saipBuildEfSizeDecimalInput(input));
         }
       }
 
       var captionParts = [];
-      if (spec.caption) captionParts.push(spec.caption);
+      if (mergedPattern) {
+        captionParts.push("ETSI TS 102 222 V17.1.0 §6.3.2.2.2 tags 'C1' / 'C2' -- a fill "
+          + "pattern opens the body of a transparent EF and every record of a record EF and "
+          + "its last byte fills the rest; a repeat pattern is repeated across the body or "
+          + "every record, cut where each ends. Never both (Table 4a note 1): Apply writes "
+          + "the hex as the chosen one and removes the other; Apply with the field empty "
+          + "removes the pattern.");
+      } else if (spec.caption) {
+        captionParts.push(spec.caption);
+      }
       if (fromLink) {
         captionParts.push("From the source file " + linkLabel + ".");
         if (ownStored.length > 0
@@ -26273,7 +27952,16 @@
         var maxCap = saipDecodeMaxFileSize(rowFcp[spec.row]);
         if (maxCap) captionParts.push(maxCap);
       }
-      if (
+      if (mergedPattern) {
+        if (patternState.value.length > 0 && patternState.value.length % 2 === 0) {
+          captionParts.push((patternState.value.length / 2) + " B pattern");
+        }
+        if (patternState.conflict) {
+          captionParts.push("conflict -- the file declares a fill and a repeat pattern ("
+            + (patternState.kind === "fillPattern" ? "repeat" : "fill") + " '"
+            + patternState.other + "'); Apply keeps the chosen one and removes the other.");
+        }
+      } else if (
         spec.sub === "proprietaryEFInfo.fillPattern"
         || spec.sub === "proprietaryEFInfo.repeatPattern"
       ) {
@@ -26288,17 +27976,10 @@
         var sibling = siblingIsRepeat
           ? "proprietary_repeat_pattern"
           : "proprietary_fill_pattern";
-        if (String(rowFcp[sibling] || "").trim().length > 0) {
-          if (compact) {
-            captionParts.push(
-              "conflict -- fillPattern and repeatPattern are both declared; clear one.",
-            );
-          } else if (!fromLink) {
-            captionParts.push(
-              "The file declares a " + (siblingIsRepeat ? "repeat" : "fill")
-              + " pattern; clear it before setting this one.",
-            );
-          }
+        if (String(rowFcp[sibling] || "").trim().length > 0 && compact) {
+          captionParts.push(
+            "conflict -- fillPattern and repeatPattern are both declared; clear one.",
+          );
         }
       }
       if (isForbidden) {
@@ -26347,7 +28028,7 @@
             pkg,
             sectionKey,
             fieldPath,
-            spec.sub,
+            getSubKey(),
             getHexValue(),
             peList,
             validation,
@@ -26356,6 +28037,7 @@
         });
         td3.appendChild(btn);
         applyButton = btn;
+        saipTrackPendingEdits(tr, btn);
       }
       tr.appendChild(td1);
       tr.appendChild(td2);
@@ -26726,7 +28408,7 @@
     tools.appendChild(showJson);
     host.appendChild(tools);
     host.appendChild(rows);
-    host.appendChild(jsonPre);
+    host.appendChild(saipJsonFindWrap(jsonPre));
   }
 
   function saipRenderFileDataPayloadPanel(host, payload, opts) {
@@ -26925,7 +28607,7 @@
     tools.appendChild(showJson);
     host.appendChild(tools);
     host.appendChild(rows);
-    host.appendChild(jsonPre);
+    host.appendChild(saipJsonFindWrap(jsonPre));
   }
 
   function saipStructureUiLabel(structure) {
@@ -27060,6 +28742,10 @@
       var decodedEditHost = document.createElement("div");
       decodedEditHost.className = "saip-decoded-card saip-record-decoded-edit";
       body.appendChild(decodedEditHost);
+      // Filled when the record has no editor of its own: the per-record
+      // reading the file view decoded, or the usual empty note.
+      var decodedFallbackHost = document.createElement("div");
+      body.appendChild(decodedFallbackHost);
       renderedRecordDecodedEditor = true;
       var wantedDecodedIndex = Number(opts.recordDecodedIndex);
       if (!Number.isFinite(wantedDecodedIndex) || wantedDecodedIndex < 0) {
@@ -27080,15 +28766,40 @@
           panelName: "record-decoded:" + String(opts.sectionKey || "")
             + "::" + String(opts.fieldPath || "")
             + "::" + String(opts.recordIndex || ""),
-          filterField: (function (targetIndex) {
+          // A fill longer than one record (one fillFileContent for the
+          // whole file) is no record's editor: editing it here would
+          // rewrite every record from this one's form.
+          filterField: (function (targetIndex, recordSize) {
             var fillCursor = -1;
             return function (field) {
               if (!saipDecodedIsFillPayloadField(field)) return false;
               if (!saipDecodedIsSemanticContentField(field)) return false;
+              var fillLength = Number(field.target_length);
+              if (recordSize > 0 && Number.isFinite(fillLength) && fillLength > recordSize) {
+                return false;
+              }
               fillCursor += 1;
               return fillCursor === targetIndex;
             };
-          }(wantedDecodedIndex)),
+          }(wantedDecodedIndex, Number(opts.recordSize) || 0)),
+          suppressEmptyDirectFileEditor: true,
+          onFieldsResolved: function (info) {
+            if (info && info.hasFields) return;
+            decodedFallbackHost.innerHTML = "";
+            if (opts.decoded && typeof opts.decoded === "object") {
+              saipRenderBackendDecoded(decodedFallbackHost, opts.decoded, {
+                fallbackTitle: "Decoded",
+                fallbackHint: "",
+                decodedTreeOpen: true,
+              });
+              return;
+            }
+            var emptyEl = document.createElement("p");
+            emptyEl.className = "saip-decoded-empty";
+            emptyEl.textContent = "No decodable fields for this view. "
+              + "Use FCP metadata and File data on General, or open the Data tab for the hex dump.";
+            decodedFallbackHost.appendChild(emptyEl);
+          },
         },
       );
     }
@@ -27275,6 +28986,8 @@
 
     var toolbar = document.createElement("div");
     toolbar.className = "saip-record-nav-toolbar";
+    // Choosing a record browses; it is no edit (saipTrackPendingEdits).
+    toolbar.setAttribute("data-saip-no-pending", "");
 
     var prevBtn = document.createElement("button");
     prevBtn.type = "button";
@@ -27776,6 +29489,7 @@
     bar.appendChild(status);
     bar.appendChild(btn);
     host.appendChild(bar);
+    saipTrackPendingEdits(host, btn);
   }
 
   // Two-column form-row helper used across wizards.
@@ -29680,91 +31394,105 @@
     },
   };
 
-  // 3GPP TS 31.102 §4.2.58 / TS 24.008 §10.5.3.5a -- EF.PNN record.
-  // BER-TLV with two optional names:
-  //   43 LL [1 B coding-scheme] [N B name]   Long network name
-  //   45 LL [1 B coding-scheme] [N B name]   Short network name
-  // Coding-scheme byte: 0x80 = GSM7-default-packed.
-  // Wizard exposes ASCII (treated as GSM 7-bit default unpacked into
-  // the 8-bit-encapsulated form 0x80) for simplicity.
+  // 3GPP TS 31.102 v19.5 §4.2.58 -- EF.PNN record: '43' full name
+  // (mandatory), '45' short name, '80' PLMN Additional Information, then
+  // 'FF'. A name is TS 24.008 v19.5 §10.5.3.5a Network Name contents
+  // (_saipEncodeNetworkNameIe). Apply rewrites '43' and '45', keeps a
+  // name that was not changed byte for byte, keeps its Add CI bit, and
+  // carries every other object of the record over unchanged.
   var _SAIP_RECORD_WIZARD_PNN = {
     title: "EF.PNN wizard",
     spec: "3GPP TS 31.102 §4.2.58 -- PLMN Network Name (BER-TLV).",
     render: function (host, recordHex, recordSize, applyFn) {
       var bytes = _saipHexToBytes(recordHex);
       while (bytes.length < recordSize) bytes.push(0xFF);
+      var items = _saipReadBerTlvs(_saipBytesToHex(bytes));
+      var rebuilt = [];
+      items.forEach(function (t) {
+        rebuilt = rebuilt.concat(_saipBerTlv(t.tag, t.value));
+      });
+      var used = bytes.length;
+      while (used > 0 && (bytes[used - 1] & 0xFF) === 0xFF) used--;
+      var readable = _saipBytesToHex(rebuilt) === _saipBytesToHex(bytes.slice(0, used));
 
-      function readTag(tag) {
-        var i = 0;
-        while (i + 1 < bytes.length) {
-          var t = bytes[i] & 0xFF;
-          if (t === 0xFF) break;
-          var l = bytes[i + 1] & 0xFF;
-          if (t === tag && i + 2 + l <= bytes.length) {
-            // Skip the 1-byte coding scheme in the value.
-            return bytes.slice(i + 3, i + 2 + l);
-          }
-          i += 2 + l;
+      function nameField(tag, label, placeholder, hint) {
+        var item = null;
+        items.forEach(function (t) {
+          if (!item && t.tag === tag) item = t;
+        });
+        var decoded = _saipDecodeNetworkNameIe(item ? item.value : []);
+        var input = document.createElement("input");
+        input.type = "text";
+        input.className = "saip-wizard-text saip-wizard-text--wide";
+        input.value = decoded.text === null ? "" : decoded.text;
+        input.placeholder = placeholder;
+        var col = _saipWizardRow(host, label, input, hint);
+        var note = null;
+        if (item && decoded.text === null) {
+          note = "Stored value " + item.valueHex + " is no readable Network Name "
+            + "(header b8 clear or a reserved coding scheme); a name typed here replaces it.";
+        } else if (decoded.asciiReading !== null) {
+          note = "A handset shows \"" + decoded.text + "\": these octets are GSM 7-bit "
+            + "packed by their header, but look like the unpacked ASCII \""
+            + decoded.asciiReading + "\" that this wizard used to write. "
+            + "Type the name again and Apply to store it packed.";
         }
-        return [];
-      }
-      function decode(slice) {
-        var s = "";
-        for (var i = 0; i < slice.length; i++) {
-          var b = slice[i] & 0x7F;
-          if (b >= 0x20 && b < 0x7F) s += String.fromCharCode(b);
+        if (note) {
+          var p = document.createElement("p");
+          p.className = "saip-wizard-hint saip-wizard-hint--warn";
+          p.textContent = note;
+          col.appendChild(p);
         }
-        return s;
+        return {
+          tag: tag,
+          bytes: function () {
+            var text = String(input.value || "");
+            // An object the wizard cannot read stays as stored until a name is typed.
+            if (text.length === 0) return (item && decoded.text === null) ? item.value : null;
+            if (item && decoded.text !== null && text === decoded.text) return item.value;
+            return _saipEncodeNetworkNameIe(text, decoded.addCi);
+          },
+        };
       }
 
-      var longName = decode(readTag(0x43));
-      var shortName = decode(readTag(0x45));
-
-      var longInput = document.createElement("input");
-      longInput.type = "text";
-      longInput.className = "saip-wizard-text saip-wizard-text--wide";
-      longInput.value = longName;
-      longInput.placeholder = "Long network name (≤ 30 chars)";
-      _saipWizardRow(host, "Long name (tag 43)", longInput,
-        "ASCII-subset of GSM 7-bit; encoded with coding-scheme byte 0x80.");
-
-      var shortInput = document.createElement("input");
-      shortInput.type = "text";
-      shortInput.className = "saip-wizard-text saip-wizard-text--wide";
-      shortInput.value = shortName;
-      shortInput.placeholder = "Short name (≤ 12 chars; optional)";
-      _saipWizardRow(host, "Short name (tag 45)", shortInput,
+      var full = nameField("43", "Full name (tag 43)", "Full network name",
+        "GSM 7-bit default alphabet, packed (coding scheme 000); UCS2 (001) when a character has no 7-bit code.");
+      var shortName = nameField("45", "Short name (tag 45)", "Short network name (optional)",
         "Optional. Leave empty to omit the short-name TLV.");
-
-      function asciiBytes(s) {
-        var out = [];
-        for (var i = 0; i < s.length; i++) {
-          var c = s.charCodeAt(i) & 0x7F;
-          out.push(c);
-        }
-        return out;
+      var others = items.filter(function (t) { return t.tag !== "43" && t.tag !== "45"; });
+      if (others.length > 0) {
+        var kept = document.createElement("p");
+        kept.className = "saip-wizard-hint";
+        kept.textContent = "Kept as stored: " + others.map(function (t) {
+          return (t.tag === "80" ? "PLMN Additional Information" : "tag " + t.tag)
+            + " ('" + t.tag + "', " + t.len + " B)";
+        }).join(", ") + ".";
+        host.appendChild(kept);
       }
 
       function compute() {
+        if (!readable) {
+          throw new Error("The record holds bytes outside well-formed TLV objects; use Edit hex.");
+        }
         var out = [];
-        var l = String(longInput.value || "");
-        if (l.length > 0) {
-          var lb = asciiBytes(l);
-          out.push(0x43, lb.length + 1, 0x80);
-          out = out.concat(lb);
+        var fullBytes = full.bytes();
+        var shortProbe = shortName.bytes();
+        if (fullBytes === null && shortProbe === null && others.length === 0) {
+          // Nothing to store: the record becomes an unused 'FF' slot.
+          while (out.length < recordSize) out.push(0xFF);
+          return out;
         }
-        var s = String(shortInput.value || "");
-        if (s.length > 0) {
-          var sb = asciiBytes(s);
-          out.push(0x45, sb.length + 1, 0x80);
-          out = out.concat(sb);
+        if (fullBytes === null) {
+          throw new Error("The full name (tag 43) is mandatory (TS 31.102 §4.2.58).");
         }
-        if (out.length === 0) {
-          // Empty record -- pad with FF so the slot stays valid.
-          out = [];
-        }
+        out = out.concat(_saipBerTlv("43", fullBytes));
+        var shortBytes = shortName.bytes();
+        if (shortBytes !== null) out = out.concat(_saipBerTlv("45", shortBytes));
+        others.forEach(function (t) {
+          out = out.concat(_saipBerTlv(t.tag, t.value));
+        });
         if (out.length > recordSize) {
-          throw new Error("PNN record exceeds record_size " + recordSize + " B.");
+          throw new Error("PNN record needs " + out.length + " B; the record size is " + recordSize + " B.");
         }
         while (out.length < recordSize) out.push(0xFF);
         return out;
@@ -33632,6 +35360,7 @@
 
     var toolbar = document.createElement("div");
     toolbar.className = "saip-record-nav-toolbar saip-record-hex-toolbar";
+    toolbar.setAttribute("data-saip-no-pending", "");
 
     var prevBtn = document.createElement("button");
     prevBtn.type = "button";
@@ -34128,39 +35857,55 @@
     return merged;
   }
 
-  // Linked file card -- TCA SAIP v3.4.1 §8.3.2 ``Fcp.linkPath``. Names the
-  // source file whose body the Data tab shows and where an Apply lands, or
-  // says why the link could not be followed.
+  // Linked file strip -- TCA SAIP v3.4.1 §8.3.2 ``Fcp.linkPath``. One line
+  // over the Data tab: the link path, the source file whose body the tab
+  // shows and an Apply writes, and the PE that holds it; or why the link
+  // could not be followed. The clause text is the strip's tooltip.
   function saipBuildLinkSourceCard(data, pkg, peList, validation) {
     var link = data && data.link_source;
     if (!link || typeof link !== "object") return null;
     var resolved = link.resolved === true;
-    var card = saipEditorCard(
-      "Linked file",
-      resolved
-        ? "TCA SAIP v3.4.1 §8.3.2 linkPath -- this entry is a link: it shares "
-          + "the source file's body, and the source file's fileDescriptor, "
-          + "efFileSize and proprietaryEFInfo apply (§8.3.3 note 1). The bytes "
-          + "below are the source file's; Apply writes them to the source file."
-        : "TCA SAIP v3.4.1 §8.3.2 linkPath -- this entry is a link, but the "
-          + "file it names is not in this package, so the bytes below are the "
-          + "entry's own and Apply is refused.",
-    );
-    card.classList.add("saip-link-source-card");
+    var card = document.createElement("section");
+    card.className = "saip-link-source-card";
     if (!resolved) card.classList.add("saip-link-source-card--unresolved");
-    saipEditorKv(card, "Link path", saipFormatFidPath(link.link_path), { mono: true });
+    card.title = resolved
+      ? "TCA SAIP v3.4.1 §8.3.2 linkPath -- this entry is a link: it shares "
+        + "the source file's body, and the source file's fileDescriptor, "
+        + "efFileSize and proprietaryEFInfo apply (§8.3.3 note 1). The bytes "
+        + "below are the source file's; Apply writes them to the source file."
+      : "TCA SAIP v3.4.1 §8.3.2 linkPath -- this entry is a link, but the "
+        + "file it names is not in this package, so the bytes below are the "
+        + "entry's own and Apply is refused.";
+    var line = document.createElement("div");
+    line.className = "saip-link-source-line";
+    card.appendChild(line);
+    function addPart(className, text, title) {
+      var part = document.createElement("span");
+      part.className = className;
+      part.textContent = text;
+      if (title) part.title = title;
+      line.appendChild(part);
+      return part;
+    }
+    addPart("saip-link-source-title", "Linked file");
+    addPart("saip-link-source-path", saipFormatFidPath(link.link_path) || "--", "Link path");
     if (!resolved) {
-      saipEditorKv(card, "Not found", link.reason || "no file matches this path");
+      addPart(
+        "saip-link-source-note",
+        "Not found: " + (link.reason || "no file matches this path")
+          + ". The bytes below are this entry's own; Apply is refused.",
+      );
       return card;
     }
+    addPart("saip-link-source-arrow", "\u2192").setAttribute("aria-hidden", "true");
     var chainLabel = String(link.fid_chain || "");
     var sourceLabel = String(link.friendly_name || "")
       + (chainLabel ? " (" + chainLabel + ")" : "");
     var jump = document.createElement("button");
     jump.type = "button";
-    jump.className = "btn btn-small saip-linkpath-jump cc-hex";
+    jump.className = "btn btn-small saip-linkpath-jump saip-link-source-jump";
     jump.textContent = "Open " + (sourceLabel || "source file");
-    jump.title = "Open the source file in the FS tree.";
+    jump.title = "Source file: open it in the FS tree.";
     jump.addEventListener("click", function () {
       function openSource() {
         var rows = (pkg && Array.isArray(pkg.fileRows)) ? pkg.fileRows : [];
@@ -34189,28 +35934,27 @@
       }
       openSource();
     });
-    saipEditorKvNode(card, "Source file", jump);
-    saipEditorKv(
-      card,
-      "Source PE",
-      String(link.section_key || "")
-        + (String(link.source || "") === "gfm"
-          ? " (generic file management)"
-          : " (file system template)"),
-    );
+    line.appendChild(jump);
     var chain = Array.isArray(link.chain) ? link.chain : [];
     if (chain.length > 1) {
-      saipEditorKv(card, "Link chain", chain.join(" -> "), { mono: true });
+      addPart("saip-link-source-path", "via " + chain.join(" -> "), "Link chain");
     }
+    addPart(
+      "saip-link-source-pe",
+      "in " + String(link.section_key || ""),
+      "Source PE: " + (String(link.source || "") === "gfm"
+        ? "generic file management"
+        : "file system template"),
+    );
+    addPart("saip-link-source-note", "Apply writes to the source file");
     var ownBytes = Number(link.own_content_bytes) || 0;
     if (ownBytes > 0) {
-      saipEditorKv(
-        card,
-        "Own content",
-        ownBytes + " B of fillFileContent in this entry, written into the "
-          + "shared file after the link is created; shown over the source "
-          + "bytes, and Apply is refused while it is present.",
-      );
+      var own = document.createElement("p");
+      own.className = "saip-link-source-own";
+      own.textContent = "Own content: " + ownBytes + " B of fillFileContent in "
+        + "this entry, written into the shared file after the link is created; "
+        + "shown over the source bytes, and Apply is refused while it is present.";
+      card.appendChild(own);
     }
     return card;
   }
@@ -36257,8 +38001,11 @@
       return;
     }
     var hex = String(hexValue || "").trim();
-    // An empty Link path removes the link; every other row needs a value.
-    var removesLink = hex.length === 0 && subKey === "linkPath";
+    // An empty Link path removes the link and an empty pattern the file's
+    // fill / repeat pattern; every other row needs a value.
+    var removesLink = hex.length === 0 && (subKey === "linkPath"
+      || subKey === "proprietaryEFInfo.fillPattern"
+      || subKey === "proprietaryEFInfo.repeatPattern");
     if (hex.length === 0 && !removesLink) {
       logBus.emit({
         level: "warn",
@@ -36306,6 +38053,16 @@
           level: "info",
           source: "saip.update_file_field",
           message: sectionKey + "::" + fieldPath + "::efFileSize <- " + data.ef_file_size,
+        });
+      }
+      // ETSI TS 102 222 V17.1.0 Table 4a note 1: the server removes the
+      // other pattern when one is set.
+      if (Array.isArray(data.pattern_removed) && data.pattern_removed.length > 0) {
+        logBus.emit({
+          level: "info",
+          source: "saip.update_file_field",
+          message: sectionKey + "::" + fieldPath + "::proprietaryEFInfo."
+            + data.pattern_removed.join(", proprietaryEFInfo.") + " removed",
         });
       }
       // A new size, structure or record geometry returns the file to the
@@ -38871,6 +40628,7 @@
   function saipCancelPendingAutoApplies(pkg) {
     if (!pkg) return;
     pkg.autoApplyJobs = {};
+    saipDropPendingEdits(pkg);
   }
 
   async function saipDecodedApplyPayload(pkg, job) {
@@ -38953,6 +40711,11 @@
   }
 
   async function saipFlushPendingAutoApplies(pkg) {
+    if (_saipPendingEditScopes.size > 0) {
+      saipApplyPendingEdits(pkg);
+      // An Apply may start its request after a step of its own.
+      await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
     if (_saipInFlightMutations.size > 0) {
       await Promise.all(Array.from(_saipInFlightMutations));
     }
@@ -39110,6 +40873,7 @@
         applyBtn.click();
       }
     });
+    saipTrackPendingEdits(form, applyBtn);
 
     applyBtn.addEventListener("click", async function () {
       var payload;
@@ -39533,7 +41297,7 @@
     var pre = document.createElement("pre");
     pre.className = "saip-hexdump cc-hex";
     pre.textContent = JSON.stringify(payload, null, 2);
-    details.appendChild(pre);
+    details.appendChild(saipJsonFindWrap(pre));
     form.appendChild(details);
   }
 
@@ -40187,8 +41951,10 @@
   // §A (PE templates → templateID).
   var _SAIP_FORM_LOCKED_FIELDS = {
     "format": "Decoder display helper. It is regenerated from the encoded value.",
-    "identification": "PE sequence index -- managed by the encoder; "
-      + "reflows automatically when PEs are added or reordered.",
+    "identification": "PEHeader identification (TCA SAIP v3.4.1 §8.1.3), unique "
+      + "within the profile and not the position. A PE added, imported or pasted "
+      + "takes the next free number; no move, removal or edit renumbers the others. "
+      + "A package read with a number missing, zero or repeated is numbered 1..n.",
     "mandated": "ASN.1 NULL marker. Presence of the field signals "
       + "\"PE is mandatory\"; the value is always NULL.",
     "pe-name": "PE class label; derived from the PE type itself. "
@@ -45454,7 +47220,14 @@
     panelJson.className = "saip-rt-panel saip-rt-panel--json";
     panelJson.hidden = true;
     var jsonGrid = saipMakeFormGrid();
-    saipMakeLabeledInput(jsonGrid, "ASN.1-shaped JSON (apply source)", ta);
+    // A caption rather than a label: a label's first form control is the
+    // one it focuses, and the find field above the JSON comes first.
+    var jsonCaption = document.createElement("div");
+    jsonCaption.className = "saip-decoded-form-label";
+    jsonCaption.textContent = "ASN.1-shaped JSON (apply source)";
+    ta.setAttribute("aria-label", "ASN.1-shaped JSON (apply source)");
+    jsonCaption.appendChild(saipJsonFindWrap(ta));
+    jsonGrid.appendChild(jsonCaption);
     panelJson.appendChild(jsonGrid);
 
     tabBar.appendChild(draftHost);
@@ -45561,6 +47334,8 @@
     pkg.validationRequestSeq = Number(pkg.validationRequestSeq || 0) + 1;
     pkg.validation = null;
     pkg.validationError = null;
+    // A run in flight is discarded by the sequence bump above.
+    pkg.validationRunning = false;
     pkg.valAutoRunPending = pkg.sessionUnavailable !== true;
   }
 
@@ -45578,6 +47353,13 @@
   // apply_decoded_edit) reset ``pkg.validation = null`` + flip the
   // pending flag back on so the next render re-validates.
   function renderSaipValidation(host, pkg) {
+    // saipRunValidation renders the panel again, with the run shown.
+    if (saipAutoLintDue(pkg)) {
+      pkg.valAutoLintPending = false;
+      pkg.valAutoRunPending = false;
+      saipRunValidation(pkg, host);
+      return;
+    }
     host.innerHTML = "";
     saipUpdateValidationConsoleCount(pkg);
 
@@ -45595,6 +47377,13 @@
     body.className = "saip-val-dock-body";
     dock.appendChild(body);
 
+    if (pkg.validationRunning) {
+      var running = document.createElement("p");
+      running.className = "loading";
+      running.textContent = "Running linter...";
+      body.appendChild(running);
+      return;
+    }
     if (pkg.validationError) {
       body.appendChild(renderErrorBlock(pkg.validationError));
       return;
@@ -45602,11 +47391,8 @@
     if (!pkg.validation) {
       var empty = document.createElement("p");
       empty.className = "saip-empty";
-      empty.textContent = pkg.valAutoRunPending
-        ? "Preparing linter..."
-        : "Press Validate to run the linter.";
+      empty.textContent = "Press Validate to run the linter.";
       body.appendChild(empty);
-      saipMaybeAutoValidate(pkg, host);
       return;
     }
 
@@ -45758,13 +47544,15 @@
 
     var score = document.createElement("span");
     score.className = "saip-val-score";
-    if (pkg.validationError) {
+    if (pkg.validationRunning) {
+      score.textContent = "Running...";
+    } else if (pkg.validationError) {
       score.textContent = "Error";
       score.classList.add("is-err");
     } else if (pkg.validation) {
       score.textContent = "Score " + Number(pkg.validation.score || 0);
     } else {
-      score.textContent = pkg.valAutoRunPending ? "Running..." : "Not run yet";
+      score.textContent = "Not run yet";
     }
     header.appendChild(score);
 
@@ -45829,6 +47617,27 @@
     strictText.textContent = "Strict";
     strictLabel.appendChild(strictText);
     tools.appendChild(strictLabel);
+
+    var autoLabel = document.createElement("label");
+    autoLabel.className = "saip-val-strict";
+    autoLabel.title = "When checked, the package is linted when it opens and after every save, "
+      + "whether this panel is open or not. Kept in this browser.";
+    var autoBox = document.createElement("input");
+    autoBox.type = "checkbox";
+    autoBox.checked = saipAutoLintEnabled();
+    autoBox.addEventListener("change", function (evt) {
+      evt.stopPropagation();
+      saipSetAutoLintEnabled(Boolean(autoBox.checked));
+      if (autoBox.checked && !pkg.validation && !pkg.validationRunning) {
+        pkg.valAutoLintPending = true;
+        renderSaipValidation(host, pkg);
+      }
+    });
+    autoLabel.appendChild(autoBox);
+    var autoText = document.createElement("span");
+    autoText.textContent = "Auto";
+    autoLabel.appendChild(autoText);
+    tools.appendChild(autoLabel);
     header.appendChild(tools);
 
     header.addEventListener("click", function () {
@@ -46162,14 +47971,34 @@
     setTimeout(tryHighlight, 80);
   }
 
-  function saipMaybeAutoValidate(pkg, host) {
-    // Kick off saip.validate exactly once per package open. The flag
-    // is set by ``saipOpenedPackage`` and cleared as soon as we've
-    // dispatched the request so re-renders don't pile on duplicates.
-    if (!pkg || !pkg.valAutoRunPending) return;
-    if (!pkg.sessionId) return;
-    pkg.valAutoRunPending = false;
-    saipRunValidation(pkg, host);
+  // The Auto switch of the Validation panel: lint on open and after
+  // every save. Kept per browser, on unless switched off.
+  var SAIP_AUTO_LINT_KEY = "yggdrasim:saip-auto-lint";
+
+  function saipAutoLintEnabled() {
+    try {
+      return window.localStorage.getItem(SAIP_AUTO_LINT_KEY) !== "off";
+    } catch (_err) {
+      return true;
+    }
+  }
+
+  function saipSetAutoLintEnabled(enabled) {
+    try {
+      window.localStorage.setItem(SAIP_AUTO_LINT_KEY, enabled ? "on" : "off");
+    } catch (_err) {
+      // Private mode: the switch falls back to on at the next read.
+    }
+  }
+
+  // Open and save lint whether the panel is folded or not; an edit
+  // lints only while the panel is expanded, as before the switch.
+  function saipAutoLintDue(pkg) {
+    if (!pkg || !pkg.sessionId || pkg.sessionUnavailable) return false;
+    if (pkg.validationRunning) return false;
+    if (!saipAutoLintEnabled()) return false;
+    if (pkg.valAutoLintPending) return true;
+    return !pkg.valDockCollapsed && pkg.valAutoRunPending && !pkg.validation;
   }
 
   async function saipRunValidation(pkg, host) {
@@ -46178,7 +48007,10 @@
     var requestSeq = Number(pkg.validationRequestSeq || 0) + 1;
     pkg.validationRequestSeq = requestSeq;
     pkg.validationError = null;
-    host.innerHTML = '<p class="loading">Running linter...</p>';
+    // The header stays while the linter runs, so a folded panel keeps
+    // its chips; the body shows the run when the panel is expanded.
+    pkg.validationRunning = true;
+    renderSaipValidation(host, pkg);
     logBus.emit({
       level: "info",
       source: "saip.validate",
@@ -46202,6 +48034,7 @@
         logBus.emit({ level: "error", source: "saip.validate", message: pkg.validationError });
       } else {
         pkg.validation = resp.data || {};
+        saipRefreshPeLintChips(pkg);
         var s = pkg.validation.summary || {};
         logBus.emit({
           level: s.fail > 0 ? "warn" : "info",
@@ -46220,6 +48053,7 @@
     }
     if (requestSeq === pkg.validationRequestSeq
         && saipFindPackage(pkg.id) === pkg) {
+      pkg.validationRunning = false;
       renderSaipValidation(host, pkg);
     }
   }

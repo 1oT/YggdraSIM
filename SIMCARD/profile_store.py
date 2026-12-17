@@ -209,6 +209,7 @@ def _load_profile_directory(directory_path: str) -> tuple[int, SimProfileEntry] 
         notification_configuration=_deserialize_notification_configuration(
             manifest.get("notification_configuration")
         ),
+        esim_port=_deserialize_esim_port(manifest.get("esim_port")),
     )
     order_index = int(manifest.get("order_index", 0) or 0)
     return order_index, entry
@@ -379,7 +380,25 @@ def _serialize_profile_manifest(profile: SimProfileEntry, *, order_index: int) -
         "ecall_indication": bool(profile.ecall_indication),
         "connectivity_params_http_hex": bytes(profile.connectivity_params_http or b"").hex().upper(),
         "notification_configuration": _serialize_notification_configuration(profile.notification_configuration),
+        **_serialize_esim_port(profile.esim_port),
     }
+
+
+def _serialize_esim_port(port: int | None) -> dict[str, Any]:
+    # Written only for a Profile enabled on an eSIM Port, so a single-interface
+    # card's manifests are what they were.
+    if port is None:
+        return {}
+    return {"esim_port": int(port)}
+
+
+def _deserialize_esim_port(raw: Any) -> int | None:
+    if isinstance(raw, bool) or isinstance(raw, int) is False:
+        return None
+    # TS 102 221 v18.4 §7.5: an LSI is '00' to '1F'.
+    if 0 <= raw <= 0x1F:
+        return int(raw)
+    return None
 
 
 def _serialize_notification_configuration(

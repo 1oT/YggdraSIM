@@ -88,13 +88,13 @@ def _resolve_reader_index(reader_name: str) -> int:
     ``REMOTE_READER_INDEX``; ``_build_session`` then opens the relay channel
     for that name instead of a PC/SC one.
     """
-    from yggdrasim_common.card_backend import is_simulated_reader_name
+    from yggdrasim_common.card_backend import is_virtual_reader_name
     from yggdrasim_common.remote_readers import REMOTE_READER_INDEX, is_remote_reader
 
     cleaned = str(reader_name or "").strip()
     if is_remote_reader(cleaned):
         return REMOTE_READER_INDEX
-    if len(cleaned) == 0 or is_simulated_reader_name(cleaned):
+    if len(cleaned) == 0 or is_virtual_reader_name(cleaned):
         return 0
     try:
         from smartcard.System import readers as list_pcsc_readers
@@ -1412,7 +1412,7 @@ ENABLE_PROFILE_SPEC = ActionSpec(
             label="ICCID / AID / alias",
             kind="string",
             required=True,
-            placeholder="89014104... or A0000005591010FFFFFFFF8900001100",
+            placeholder="8988201234567890123 or A0000005591010FFFFFFFF8900001100",
             help="Target profile identifier.",
         ),
     ),

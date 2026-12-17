@@ -55,10 +55,41 @@ FieldKind = str
 #   "path"       : filesystem file picker (open-file dialog)
 #   "directory"  : filesystem directory picker (open-folder dialog)
 #   "save_path"  : filesystem save-as picker (save-file dialog)
+#   "json"       : multi-line <textarea>; the text reaches the dispatcher
+#                  unchanged and the dispatcher parses it
+#   "float"      : plain input; the value reaches the dispatcher unchanged
+#   "esim_port"  : the eSIM Port the action runs on (a number 0-31, or
+#                  "isdr"), filled by the page from the active port tab
+#                  beside "reader"; ``coerce_input`` gives an int, "isdr"
+#                  or None (yggdrasim_common.esim_ports.parse_esim_port)
 #
 # All of "path", "directory", "save_path" are stored as plain strings by
 # the backend; ``coerce_input`` treats them as ``string``. The distinction
 # exists purely so the frontend can wire a native file-picker.
+KNOWN_FIELD_KINDS = frozenset({
+    "string", "hex", "int", "bool", "enum", "text", "reader",
+    "path", "directory", "save_path", "json", "float", "esim_port",
+})
+
+
+# The scope of a card action on a card with eSIM Ports (SGP.22 v3.1 clause
+# 2.12): "isdr" runs on the ISD-R, whichever port the ISD-R view sends on;
+# "port" runs on one port's own file system and applications. An action says
+# so by tag; one without the tag takes its subsystem's default.
+SCOPE_ISDR = "isdr"
+SCOPE_PORT = "port"
+SCOPE_TAG_PREFIX = "scope:"
+SCOPE_TAG_ISDR = SCOPE_TAG_PREFIX + SCOPE_ISDR
+SCOPE_TAG_PORT = SCOPE_TAG_PREFIX + SCOPE_PORT
+DEFAULT_SCOPE_BY_SUBSYSTEM: dict[str, str] = {
+    "eSIM Management": SCOPE_ISDR,
+    "Local eIM": SCOPE_ISDR,
+    "SCP11 Local": SCOPE_ISDR,
+    "SCP03": SCOPE_PORT,
+    "SCP80": SCOPE_PORT,
+    "Local OTA": SCOPE_PORT,
+    "SIMCARD": SCOPE_PORT,
+}
 
 
 @dataclass(frozen=True)
@@ -200,7 +231,25 @@ class ActionSpec:
             "requires_auth": self.requires_auth,
             "streams": self.streams,
             "tags": list(self.tags),
+            "scope": action_scope(self),
         }
+
+
+def is_card_action(spec: "ActionSpec") -> bool:
+    """True for an action that drives a card: it says so, or it names a reader or a port."""
+    if bool(getattr(spec, "requires_card", False)):
+        return True
+    return any(getattr(entry, "kind", "") in ("reader", "esim_port") for entry in getattr(spec, "inputs", ()))
+
+
+def action_scope(spec: "ActionSpec") -> str:
+    """"isdr" or "port" for a card action (its tag, else its subsystem's default); "" otherwise."""
+    for tag in getattr(spec, "tags", ()):
+        if tag in (SCOPE_TAG_ISDR, SCOPE_TAG_PORT):
+            return tag[len(SCOPE_TAG_PREFIX):]
+    if is_card_action(spec) is False:
+        return ""
+    return DEFAULT_SCOPE_BY_SUBSYSTEM.get(str(getattr(spec, "subsystem", "")), "")
 
 
 class ActionRegistry:
@@ -311,6 +360,7 @@ def ensure_builtin_actions_loaded() -> ActionRegistry:
         "yggdrasim_common.gui_server.actions.simcard",
         "yggdrasim_common.gui_server.actions.suci",
         "yggdrasim_common.gui_server.actions.scp80",
+        "yggdrasim_common.gui_server.actions.ota_local",
         "yggdrasim_common.gui_server.actions.akma",
         "yggdrasim_common.gui_server.actions.yggdracore",
     )
@@ -359,6 +409,13 @@ def coerce_input(field_spec: ActionField, raw: Any) -> Any:
     kind = field_spec.kind
     if kind in ("string", "text", "reader", "path", "directory", "save_path"):
         return str(raw)
+    if kind == "esim_port":
+        from yggdrasim_common.esim_ports import parse_esim_port
+
+        try:
+            return parse_esim_port(raw)
+        except ValueError as err:
+            raise ValueError(f"{field_spec.name}: {err}") from err
     if kind == "hex":
         # Accept the formats operators commonly paste from traces and
         # datasheets: grouped spaces/newlines, colon/dash/underscore

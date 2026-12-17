@@ -107,6 +107,12 @@ slow test from holding the queue. If a test genuinely needs more than 90 s:
 `pytest.mark.slow` surface; invoke it with `--runslow` during release
 validation.
 
+A release-claim run is one process over `tests/` with `--runslow` and
+`-W error::pytest.PytestUnhandledThreadExceptionWarning`. pytest records a
+thread that dies on an unhandled exception as a warning, which
+`--disable-warnings` hides; the flag fails the test that left the thread
+behind.
+
 ## No mass runs
 
 Repo-wide runs such as `pytest`, `python -m pytest`, `pytest tests`, or

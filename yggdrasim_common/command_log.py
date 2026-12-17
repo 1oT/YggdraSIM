@@ -27,6 +27,7 @@ import sys
 import threading
 import time
 import traceback
+from contextvars import ContextVar
 from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdout
 from datetime import datetime
 from pathlib import Path
@@ -505,6 +506,26 @@ class CommandLog:
         self.lines_written += 1
 
 
+# Set while a web request runs shell lines: a file on the server host is then
+# written for no line, a line read from a script file (RUN) included.
+_COMMAND_LOGS_REFUSED: ContextVar[str] = ContextVar("yggdrasim_command_logs_refused", default="")
+
+
+@contextmanager
+def refuse_command_logs(reason: str) -> Iterator[None]:
+    """Refuse ``--log`` (and a shell's own trace file) for every line run inside."""
+    token = _COMMAND_LOGS_REFUSED.set(str(reason or "command logs are refused here."))
+    try:
+        yield
+    finally:
+        _COMMAND_LOGS_REFUSED.reset(token)
+
+
+def command_logs_refused() -> str:
+    """The reason command logs are refused in this context, or ""."""
+    return _COMMAND_LOGS_REFUSED.get()
+
+
 def run_with_command_log(
     line: str,
     execute: Callable[[str], T],
@@ -538,6 +559,12 @@ def run_with_command_log(
         return refused
     if len(requested) == 0:
         return execute(line)
+    refusal = command_logs_refused()
+    if len(refusal) > 0:
+        if raise_refusal:
+            raise ValueError(f"--log: {refusal}")
+        print(f"[!] --log: {refusal}")
+        return refused
     display = shown(command_line) if shown is not None else command_line
     words = command_line.split(None, 1)
     log = CommandLog(requested, title=f"{shell} > {display}", label=words[0] if words else "")

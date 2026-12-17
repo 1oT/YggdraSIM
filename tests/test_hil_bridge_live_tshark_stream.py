@@ -5,11 +5,15 @@ from __future__ import annotations
 
 import io
 import os
+import signal
+import subprocess
+import sys
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from Tools.HilBridge.live_tshark_stream import (
     DEFAULT_STREAM_QUEUE_CAPACITY,
@@ -258,6 +262,148 @@ class LiveTsharkStreamTests(unittest.TestCase):
             stream.stop(timeout=0.5)
             stream.stop(timeout=0.5)
             self.assertFalse(stream.is_alive())
+
+    def test_start_stops_the_process_when_a_reader_thread_cannot_start(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            fifo_path = Path(temp_dir) / "live.fifo"
+            started: list[FakeProcess] = []
+
+            def popen_factory(command, environment):
+                started.append(FakeProcess([]))
+                return started[-1]
+
+            stream = LiveTsharkStream(
+                LiveTsharkStreamOptions(fifo_path=str(fifo_path)),
+                popen_factory=popen_factory,
+            )
+            with mock.patch.object(threading.Thread, "start", side_effect=RuntimeError("can't start new thread")):
+                self.assertFalse(stream.start())
+            self.assertEqual(len(started), 1)
+            self.assertIsNotNone(started[0].poll(), "the started process was left running")
+            self.assertIn("Could not start the tshark readers", stream.error_text())
+            self.assertIsNone(stream._runtime.keepalive_fd)
+
+
+# A stand-in for tshark. Its first child ignores SIGTERM, SIGINT and SIGHUP, as the child tshark
+# forks for dumpcap does until it reaches exec (it still runs tshark's own handler there).
+_FAKE_TSHARK = """#!/bin/sh
+( trap '' TERM INT HUP; while :; do sleep 0.05; done ) &
+echo "$$ $!" > "$FAKE_TSHARK_PIDS"
+exec sleep 30
+"""
+
+
+def _pid_gone(pid: int) -> bool:
+    if os.path.isdir("/proc/self"):
+        try:
+            with open(f"/proc/{pid}/stat", encoding="ascii") as handle:
+                return handle.read().rsplit(")", 1)[1].split()[0] == "Z"
+        except FileNotFoundError:
+            return True
+        except OSError:
+            pass
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
+def _wait_until(predicate, timeout_seconds: float) -> bool:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return predicate()
+
+
+@unittest.skipUnless(os.name == "posix", "process groups are POSIX")
+class LiveTsharkStreamProcessTests(unittest.TestCase):
+    """The capture process and everything it forks end with the stream or its owner."""
+
+    def setUp(self) -> None:
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.directory = Path(temp_dir.name)
+        self.fifo_path = self.directory / "live.fifo"
+        self.pid_file = self.directory / "pids"
+        self.fake_tshark = self.directory / "fake-tshark"
+        self.fake_tshark.write_text(_FAKE_TSHARK, encoding="ascii")
+        self.fake_tshark.chmod(0o700)
+        patcher = mock.patch.dict(os.environ, {"FAKE_TSHARK_PIDS": str(self.pid_file)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _started_pids(self) -> tuple[int, int]:
+        self.assertTrue(
+            _wait_until(lambda: len(self.pid_file.read_text().split()) == 2 if self.pid_file.exists() else False, 10.0),
+            "the stand-in for tshark did not start",
+        )
+        leader, child = (int(word) for word in self.pid_file.read_text().split())
+        for pid in (leader, child):
+            self.addCleanup(self._kill_quietly, pid)
+        return leader, child
+
+    @staticmethod
+    def _kill_quietly(pid: int) -> None:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    def test_the_capture_process_has_a_process_group_of_its_own(self) -> None:
+        stream = LiveTsharkStream(
+            LiveTsharkStreamOptions(fifo_path=str(self.fifo_path), tshark_binary=str(self.fake_tshark))
+        )
+        self.assertTrue(stream.start())
+        try:
+            leader, child = self._started_pids()
+            self.assertEqual(os.getpgid(leader), leader)
+            self.assertNotEqual(os.getpgid(leader), os.getpgrp())
+            self.assertEqual(os.getpgid(child), leader)
+        finally:
+            stream.stop(timeout=1.0)
+
+    def test_stop_ends_what_the_capture_process_forked(self) -> None:
+        stream = LiveTsharkStream(
+            LiveTsharkStreamOptions(fifo_path=str(self.fifo_path), tshark_binary=str(self.fake_tshark))
+        )
+        self.assertTrue(stream.start())
+        leader, child = self._started_pids()
+        stream.stop(timeout=1.0)
+        self.assertTrue(_wait_until(lambda: _pid_gone(leader), 3.0), "the capture process outlived stop()")
+        self.assertTrue(_wait_until(lambda: _pid_gone(child), 3.0), "a child of the capture process outlived stop()")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "PR_SET_PDEATHSIG is Linux")
+    def test_the_capture_process_dies_with_its_owner(self) -> None:
+        owner = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import os, sys, time\n"
+                "sys.path.insert(0, sys.argv[1])\n"
+                "from Tools.HilBridge.live_tshark_stream import LiveTsharkStream, LiveTsharkStreamOptions\n"
+                "stream = LiveTsharkStream(LiveTsharkStreamOptions(fifo_path=sys.argv[2], tshark_binary=sys.argv[3]))\n"
+                "assert stream.start()\n"
+                "deadline = time.monotonic() + 10\n"
+                "while not os.path.exists(sys.argv[4]) and time.monotonic() < deadline:\n"
+                "    time.sleep(0.02)\n"
+                "time.sleep(0.2)\n"
+                "os._exit(0)\n",
+                str(Path(__file__).resolve().parents[1]),
+                str(self.fifo_path),
+                str(self.fake_tshark),
+                str(self.pid_file),
+            ],
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(owner.returncode, 0)
+        leader, _child = self._started_pids()
+        self.assertTrue(_wait_until(lambda: _pid_gone(leader), 3.0), "the capture process outlived its owner")
 
 
 if __name__ == "__main__":

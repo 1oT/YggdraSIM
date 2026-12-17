@@ -8,8 +8,10 @@ connection to the eIM's address while naming the SM-DP+ of the Activation Code
 in InitiateAuthentication (smdpAddress, SGP.22 v3.1 §5.6.1). The card listener
 carries such a session to that SM-DP+ as it came, in the ES9+ ASN.1 binding
 (SGP.22 v3.1 §6.6), when a download trigger this eIM served and still has open
-names the address; the later steps follow their transactionId. Any other
-address is refused the way an SM-DP+ refuses it (invalidDpAddress), so no
+names the address: by its Activation Code, or, for contactDefaultSmdp, by the
+default SM-DP+ address on its eUICC's record (SGP.32 v1.2 §2.11.1.3: the one
+available in the IoT Device). The later steps follow their transactionId. Any
+other address is refused the way an SM-DP+ refuses it (invalidDpAddress), so no
 answer is signed for a server this service is not.
 """
 
@@ -252,11 +254,17 @@ class Es9PassThrough:
         return HTTPStatus.INTERNAL_SERVER_ERROR, b"", f"{text}; left with the card"
 
     def _open_downloads_naming(self, host: str) -> list[Any]:
-        """The served, unfinished download triggers whose Activation Code names *host*."""
+        """The served, unfinished download triggers that name *host*: their Activation Code, or for
+        contactDefaultSmdp the default SM-DP+ address the eUICC's record holds (an IPA data read or a
+        setDefaultDpAddress result put it there)."""
         found = []
         for operation in self.engine.operations(types=(DOWNLOAD_TRIGGER,), states=(STATE_SENT,)):
-            code = str((operation.params or {}).get("activation_code", "") or "")
+            params = operation.params or {}
+            code = str(params.get("activation_code", "") or "")
             address, _matching_id, _oid = activation_code_fields(code)
+            if len(address) == 0 and params.get("contact_default_smdp"):
+                record = self.engine.record(operation.eid)
+                address = str(((record.data or {}) if record is not None else {}).get("default_smdp_address", "") or "")
             if address and host_of(address) == host:
                 found.append(operation)
         return found

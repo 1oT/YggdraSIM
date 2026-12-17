@@ -22,8 +22,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from SCP11.eim_local.engine import codec
-from SCP11.eim_local.engine.catalogue import OperationError
-from SCP11.eim_local.engine.delivery import answer_ipa_euicc_data_request, deliver
+from SCP11.eim_local.engine.catalogue import OperationError, describe, operation_type
+from SCP11.eim_local.engine.delivery import answer_ipa_euicc_data_request, deliver, read_card
 from SCP11.eim_local.engine.service import (
     STATE_CANCELED,
     STATE_CREATED,
@@ -155,12 +155,14 @@ class RoundTripTests(EngineTestBase):
         self.assertNotIn(DISABLED, remaining)
 
     def test_every_remaining_psmo_is_answered(self) -> None:
+        # setDefaultDpAddress ahead of configureImmediateEnable: the eUICC refuses it while immediate enable is
+        # configured (the next test).
         operations = {
             "GET_RAT": self.queue("GET_RAT"),
+            "SET_DEFAULT_DP_ADDRESS": self.queue("SET_DEFAULT_DP_ADDRESS", address="smdpp.example.test"),
             "CONFIGURE_IMMEDIATE_ENABLE": self.queue(
                 "CONFIGURE_IMMEDIATE_ENABLE", enabled="on", default_smdp_address="smdpp.example.test"
             ),
-            "SET_DEFAULT_DP_ADDRESS": self.queue("SET_DEFAULT_DP_ADDRESS", address="smdpp.example.test"),
             "UNSET_FALLBACK_ATTRIBUTE": self.queue("UNSET_FALLBACK_ATTRIBUTE"),
         }
         self.run_queue()
@@ -173,6 +175,46 @@ class RoundTripTests(EngineTestBase):
         unset = self.engine.operation(operations["UNSET_FALLBACK_ATTRIBUTE"])
         self.assertEqual(unset.state, STATE_ERROR)
         self.assertIn("noFallbackAttribute", " ".join(unset.result["items"]))
+
+    def test_set_default_dp_address_is_refused_while_immediate_enable_is_on(self) -> None:
+        # SGP.32 v1.2 §5.9.25: the function is used only while immediate enable is not configured, and the eUICC
+        # rejects it with undefinedError while it is; the record keeps the address the configuration stored.
+        configure = self.queue("CONFIGURE_IMMEDIATE_ENABLE", enabled="on", default_smdp_address="dp.example.test")
+        refused = self.queue("SET_DEFAULT_DP_ADDRESS", address="smdpp.example.test")
+        self.run_queue()
+        self.assertEqual(self.state_of(configure), STATE_SUCCESS)
+        operation = self.engine.operation(refused)
+        self.assertEqual(operation.state, STATE_ERROR)
+        self.assertIn("undefinedError", " ".join(operation.result["items"]))
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], "dp.example.test")
+        self.assertEqual(self.card.state.default_dp_address, "dp.example.test")
+
+    def test_the_default_smdp_address_is_removed_with_an_empty_address(self) -> None:
+        # SGP.32 v1.3 §5.9.25: the eIM removes the address with an empty defaultDpAddress, named by remove=on.
+        set_address = self.queue("SET_DEFAULT_DP_ADDRESS", address="smdpp.example.test")
+        self.run_queue()
+        remove = self.queue("SET_DEFAULT_DP_ADDRESS", remove="on")
+        removal = self.engine.operation(remove)
+        self.assertEqual(describe(operation_type(removal.type), removal.params), "Remove the default SM-DP+ address")
+        self.run_queue()
+        self.assertEqual(self.state_of(set_address), STATE_SUCCESS)
+        self.assertEqual(self.state_of(remove), STATE_SUCCESS)
+        self.assertEqual(self.card.state.default_dp_address, "")
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], "")
+        for params in ({}, {"address": "smdpp.example.test", "remove": "on"}, {"remove": "off"}, {"remove": ""}):
+            with self.subTest(params=params), self.assertRaises(OperationError):
+                self.queue("SET_DEFAULT_DP_ADDRESS", **params)
+        # remove=off, and the page's "not set" (""), are no removal: the address goes out as given.
+        for flag in ("off", ""):
+            with self.subTest(remove=flag):
+                again = self.queue("SET_DEFAULT_DP_ADDRESS", address="smdpp.example.test", remove=flag)
+                operation = self.engine.operation(again)
+                self.assertIs(operation.params.get("remove"), False)
+                self.assertEqual(describe(operation_type(operation.type), operation.params),
+                                 "Set default SM-DP+ address smdpp.example.test")
+                self.run_queue()
+                self.assertEqual(self.state_of(again), STATE_SUCCESS)
+                self.assertEqual(self.card.state.default_dp_address, "smdpp.example.test")
 
     def test_eim_configuration_operations(self) -> None:
         listing = self.queue("LIST_EIM")
@@ -219,6 +261,64 @@ class RoundTripTests(EngineTestBase):
             operation = self.engine.operation(operation_id)
             self.assertNotIn("unverified", operation.flags)
             self.assertEqual(operation.state, STATE_SUCCESS)
+
+
+class AddressOnRecordTests(EngineTestBase):
+    """The default SM-DP+ and root SM-DS addresses on record follow what the eUICC reports.
+
+    SGP.32 v1.2 §2.11.1.2: the eIM asks by tag; both addresses are OPTIONAL
+    in 'BF3C' (SGP.22 v2.7 §5.7.3), so one asked for and absent is none.
+    """
+
+    STALE = "stale.example.test"
+
+    def _put_on_record(self, **values: str) -> None:
+        record = self.engine.record(self.card.eid)
+        record.data.update(values)
+        with self.engine.store.transaction() as connection:
+            self.engine.store.save_record(record, connection)
+
+    def _read_ipa_data(self, **params: object) -> int:
+        operation_id = self.queue("IPA_EUICC_DATA", **params)
+        self.run_queue()
+        self.assertEqual(self.state_of(operation_id), STATE_SUCCESS)
+        return operation_id
+
+    def test_a_default_request_clears_an_address_the_card_no_longer_holds(self) -> None:
+        self.card.state.default_dp_address = ""
+        self._put_on_record(default_smdp_address=self.STALE)
+        self._read_ipa_data()  # no tags: the default tagList, '81' in it
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], "")
+
+    def test_an_address_the_card_holds_is_taken(self) -> None:
+        self.card.state.default_dp_address = "smdpp.example.test"
+        self._put_on_record(default_smdp_address=self.STALE)
+        self._read_ipa_data()
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], "smdpp.example.test")
+
+    def test_a_request_that_did_not_ask_leaves_the_address(self) -> None:
+        self.card.state.default_dp_address = ""
+        self._put_on_record(default_smdp_address=self.STALE)
+        self._read_ipa_data(tags="A8")
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], self.STALE)
+
+    def test_tags_all_asks_for_both_addresses(self) -> None:
+        self.card.state.default_dp_address = ""
+        self._put_on_record(default_smdp_address=self.STALE)
+        self._read_ipa_data(tags="all")
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], "")
+
+    def test_the_answer_to_a_card_without_an_address_carries_no_empty_one(self) -> None:
+        self.card.state.default_dp_address = ""
+        request = codec.build_ipa_euicc_data_request(tag_list=bytes.fromhex("81"))
+        answer = answer_ipa_euicc_data_request(self.card.exchange, request, EIM_ID)
+        self.assertNotIn("default_smdp_address", codec.decode_ipa_euicc_data_response(answer).members)
+
+    def test_a_card_read_without_a_default_address_clears_it(self) -> None:
+        self.card.state.default_dp_address = ""
+        self._put_on_record(default_smdp_address=self.STALE)
+        self.engine.apply_card_reads(self.card.eid, read_card(self.card.exchange))
+        self.assertEqual(self.engine.record(self.card.eid).data["default_smdp_address"], "")
 
 
 class EncodingCrossCheckTests(EngineTestBase):
@@ -517,6 +617,28 @@ class ResultWithoutEidTests(EngineTestBase):
         self.assertEqual(operation.state, STATE_ERROR)
         self.assertIn("127", operation.error)
 
+    def test_a_download_error_names_the_error_response_the_ipa_sent(self) -> None:
+        self.run_queue()
+        operation_id = self.queue("PROFILE_DOWNLOAD_TRIGGER", activation_code="1$smdpp.example.test$MID")
+        served = self.engine.next_package(self.card.eid)
+        self.assertIsNone(self.engine.accept_result(
+            "", answer_ipa_euicc_data_request(self.card.exchange, served.package, EIM_ID)).error)
+        served = self.engine.next_package(self.card.eid)
+        self.assertEqual(served.operation.id, operation_id)
+        transaction_id = bytes.fromhex(self.engine.operation(operation_id).transaction_id)
+        # The ProfileDownloadTriggerResult of SGP.32 v1.3 §2.11.2.3: errorResponse '04' behind the reason, here the
+        # eUICC's AuthenticateServerResponse with authenticateErrorCode ciPKUnknown (7).
+        refused = bytes.fromhex("BF380BA10980040102030A020107")
+        result = codec.tlv(codec.TAG_PROFILE_DOWNLOAD_TRIGGER, codec.tlv(b"\x82", transaction_id)
+                           + codec.tlv(b"\x30", bytes.fromhex("80017F") + codec.tlv(b"\x04", refused)))
+        accepted = self.engine.accept_result("", result)
+        self.assertIsNone(accepted.error)
+        operation = self.engine.operation(operation_id)
+        self.assertEqual(operation.state, STATE_ERROR)
+        self.assertEqual(operation.error, "profileDownloadError reason 127; errorResponse: AuthenticateServer "
+                                          "refused by the eUICC: authenticateErrorCode ciPKUnknown(7)")
+        self.assertEqual(operation.result["error_response"], refused.hex().upper())
+
     def test_unidentified_result_is_missing_eid_and_an_unknown_eid_is_eid_not_found(self) -> None:
         stray = codec.tlv(codec.TAG_IPA_EUICC_DATA, codec.tlv(b"\xA0", codec.tlv(b"\x87", b"\x0F" * 8)))
         self.assertEqual(self.engine.accept_result("", stray).error, codec.MISSING_EID)
@@ -530,7 +652,7 @@ class ExportImportTests(EngineTestBase):
         operation_id = self.queue("PROFILE_INFO_LIST")
         package, steps = self.engine.export(operation_id)
         blocks = [step.apdu for step in steps if step.label.startswith("STORE DATA")]
-        self.assertEqual(b"".join(block[5:] for block in blocks), package)
+        self.assertEqual(b"".join(block[5:5 + block[4]] for block in blocks), package)
         answer = self.card.exchange(package, "LoadEuiccPackage")
         accepted = self.engine.import_result(operation_id, answer.hex())
         self.assertEqual(self.state_of(operation_id), STATE_SUCCESS)
@@ -557,6 +679,34 @@ class CodecTests(unittest.TestCase):
         code = b"1$smdpp.example.test$MID"
         expected = codec.tlv(b"\xBF\x54", codec.tlv(b"\xA0", codec.tlv(b"\x80", code)) + bytes.fromhex("82020102"))
         self.assertEqual(request, expected)
+
+    def test_the_error_response_of_a_download_error_is_read_and_named(self) -> None:
+        refused = bytes.fromhex("BF380BA10980040102030A020107")
+        decoded = codec.decode_profile_download_trigger_result(
+            bytes.fromhex("BF541982020A0B301380017F040E") + refused)
+        self.assertEqual((decoded.ok, decoded.transaction_id, decoded.error_reason, decoded.error_response),
+                         (False, bytes.fromhex("0A0B"), 127, refused))
+        self.assertEqual(codec.decode_profile_download_trigger_result(bytes.fromhex("BF5405300380017F")).error_response,
+                         b"")
+        prepare = codec.tlv(b"\xBF\x21", codec.tlv(b"\xA1", bytes.fromhex("80040102030A020105")))
+        cases = (
+            (refused, "AuthenticateServer refused by the eUICC: authenticateErrorCode ciPKUnknown(7)"),
+            (prepare, "PrepareDownload refused by the eUICC: downloadErrorCode invalidTransactionId(5)"),
+            (bytes.fromhex("BF4103810105"), "CancelSession refused by the eUICC: invalidTransactionId(5)"),
+            (bytes.fromhex("BF410680010A810102"),
+             "the IPA cancelled the session: CancelSessionRequest reason timeout(2)"),
+            (bytes.fromhex("BF3903800101"), "tag BF39, 6 bytes"),
+            (bytes.fromhex("BF3803A10100"), "tag BF38, 6 bytes"),
+            (bytes.fromhex("BF38"), "2 bytes that do not read as one TLV"),
+            (b"", "0 bytes that do not read as one TLV"),
+            (b"\x04", "1 byte that do not read as one TLV"),
+            (bytes.fromhex("BF380580010202"), "7 bytes that do not read as one TLV"),
+            (bytes.fromhex("BF3806800102020101"), "tag BF38, 9 bytes"),
+            (bytes.fromhex("BF2105A103800101"), "tag BF21, 8 bytes"),
+        )
+        for data, expected in cases:
+            with self.subTest(data=data.hex()):
+                self.assertEqual(codec.describe_download_error_response(data), expected)
 
     def test_decoders_refuse_short_and_overclaiming_input(self) -> None:
         decoders = (

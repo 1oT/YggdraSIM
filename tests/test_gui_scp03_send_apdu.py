@@ -544,6 +544,13 @@ def test_send_apdu_malformed_6c_does_not_corrupt_or_retry(monkeypatch):
         ("42CA5A0000", "42C0000002"),
         ("80CA5A0000", "00C0000002"),
         ("81CA5A0000", "01C0000002"),
+        # Channels 4 to 19 in a proprietary class ('CX', ETSI TS 102 221
+        # v18.4 clause 10.1.1, Table 10.4a): GET RESPONSE is '4X' on the
+        # same channel (Table 10.5), never the basic channel or channel 1.
+        ("C0CA5A0000", "40C0000002"),
+        ("C5CA5A0000", "45C0000002"),
+        ("CFCA5A0000", "4FC0000002"),
+        ("E7CA5A0000", "47C0000002"),
     ],
 )
 def test_send_apdu_get_response_preserves_logical_channel(
@@ -593,13 +600,19 @@ def test_send_apdu_corrects_get_response_le_instead_of_replaying_original(
 
 
 def test_send_apdu_follows_legacy_9f_continuation(monkeypatch):
+    """A GSM SIM's '9Fxx' to a class 'A0' command is collected with A0C0.
+
+    TS 51.011 v4.15 clause 9.4.1 gives '9F' 'XX' as the length of the
+    response data, which the SIM hands out to GET RESPONSE in its own class
+    'A0'. The sender asked for it with '00C0', which such a SIM refuses.
+    """
     from yggdrasim_common.gui_server.actions import scp03 as mod
 
     tp = _FakeTransporter()
     fs = _FakeFsController()
     sess = _FakeSession(tp, fs)
     tp.script["A0A40000023F00"] = (b"", 0x9F, 0x02)
-    tp.script["00C0000002"] = (bytes.fromhex("CAFE"), 0x90, 0x00)
+    tp.script["A0C0000002"] = (bytes.fromhex("CAFE"), 0x90, 0x00)
     _install_fake_manager(monkeypatch, sess)
 
     out = mod._dispatch_send_apdu(
@@ -609,7 +622,32 @@ def test_send_apdu_follows_legacy_9f_continuation(monkeypatch):
     )
 
     assert out["response_hex"] == "CAFE"
-    assert tp.calls == ["A0A40000023F00", "00C0000002"]
+    assert tp.calls == ["A0A40000023F00", "A0C0000002"]
+
+
+def _second_get_response_cla(cla: int) -> int:
+    """A second transcription of the GET RESPONSE class rule, for the check below.
+
+    'AX' (GSM, TS 51.011 v4.15 clause 9.4.1): 'A0' to 'A3'. b7 set (ETSI TS
+    102 221 v18.4 clause 10.1.1, Table 10.4a): '4X', X the channel minus 4.
+    Otherwise channel 0 to 3 in b2-b1 of '0X'.
+    """
+    if 0xA0 <= cla <= 0xBF:
+        return 0xA0 + cla % 4
+    if (cla >> 6) & 1:
+        return 0x40 + cla % 16
+    return cla % 4
+
+
+def test_send_apdu_get_response_class_is_the_shared_rule():
+    """The raw sender takes the rule the transports take, for every class byte."""
+    from yggdrasim_common.apdu_chunking import get_response_cla
+    from yggdrasim_common.gui_server.actions import scp03 as mod
+
+    for cla in range(256):
+        apdu = f"{cla:02X}CA5A0000"
+        assert mod._get_response_cla(apdu) == get_response_cla(cla), apdu
+        assert mod._get_response_cla(apdu) == _second_get_response_cla(cla), apdu
 
 
 def test_send_apdu_redacts_credential_command_from_result(monkeypatch):

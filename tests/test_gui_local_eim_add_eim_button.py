@@ -53,3 +53,18 @@ def test_add_eim_takes_a_saved_configuration() -> None:
     assert names[0] == "config" and "association_token" in names
     naming = (REPO / "guides" / "NAMING_CONVENTIONS.md").read_text(encoding="utf-8")
     assert "| Add an eIM (addEim) |" in naming
+
+
+def test_each_linked_eim_row_removes_its_eim_after_a_confirmation() -> None:
+    page = PAGE.read_text(encoding="utf-8")
+    eims = _function(page, "renderEims")
+    assert 'lepButton("Remove"' in eims
+    # Armed first: the first click only changes the label, the second queues.
+    assert eims.index('remove.setAttribute("data-armed", "1");') < eims.index('queue("DELETE-EIM"')
+    assert 'queue("DELETE-EIM", { value: String(entry.eim_id) }' in eims
+    assert "Confirm remove (the card's last eIM)" in eims and "Confirm remove (this eIM)" in eims
+    assert '["eIM ID", "FQDN", "Counter", "Association token", ""]' in eims
+    kind = operation_type("DELETE_EIM")
+    assert kind.verb == "DELETE-EIM" and [spec.name for spec in kind.params] == ["eim_id"]
+    naming = (REPO / "guides" / "NAMING_CONVENTIONS.md").read_text(encoding="utf-8")
+    assert "| Remove / Confirm remove (linked eIM) |" in naming

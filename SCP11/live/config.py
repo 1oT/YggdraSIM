@@ -21,7 +21,6 @@ import os
 from dataclasses import dataclass, field
 
 from yggdrasim_common.runtime_paths import (
-    ensure_runtime_dir,
     ensure_seeded_workspace_file,
     ensure_workspace_dir,
     workspace_path,
@@ -129,7 +128,7 @@ class SGPConfig:
 
     def __post_init__(self):
         ensure_workspace_dir("SCP11", "live")
-        ensure_runtime_dir("SCP11", "live", "dynamic_ca")
+        ensure_workspace_dir("SCP11", "live", "dynamic_ca")
         ev = os.environ.get("EIM_REQUEST_VARIANT", "").strip()
         if ev != "":
             try:

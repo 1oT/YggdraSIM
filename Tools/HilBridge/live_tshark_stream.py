@@ -7,7 +7,9 @@ from __future__ import annotations
 import errno
 import os
 import queue
+import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -26,6 +28,9 @@ DEFAULT_STREAM_DRAIN_LIMIT = 1024
 DEFAULT_STREAM_STARTUP_GRACE_SECONDS = 0.25
 DEFAULT_STREAM_STOP_TIMEOUT_SECONDS = 2.0
 _MAX_STDERR_CAPTURE_BYTES = 4096
+_PR_SET_PDEATHSIG = 1
+# Windows has no SIGKILL; there the stream has no process group of its own and never sends it.
+_SIGKILL = getattr(signal, "SIGKILL", None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,9 +121,37 @@ def _path_is_fifo(path_text: str) -> bool:
         return False
 
 
+def _parent_death_preexec() -> Callable[[], None] | None:
+    """Return a ``preexec_fn`` that has Linux SIGKILL the child when the thread that started it ends.
+
+    The signal follows the thread that called ``Popen``, not the process, so the stream is started
+    from a thread that lives as long as the stream (the TUI's event loop). The kernel drops the
+    setting when exec changes the security domain, as Ubuntu's AppArmor profile for /usr/bin/tshark
+    does; there, and off Linux, an owner that dies without ``stop()`` leaves tshark to end at the
+    FIFO's end: at once when dumpcap had opened it, else after the next writer closes it.
+    """
+    if sys.platform.startswith("linux") is False or _SIGKILL is None:
+        return None
+    try:
+        import ctypes
+
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+    except (OSError, AttributeError):
+        return None
+    parent_pid = os.getpid()
+
+    def _preexec() -> None:
+        prctl(_PR_SET_PDEATHSIG, int(_SIGKILL), 0, 0, 0)
+        if os.getppid() != parent_pid:
+            os._exit(1)
+
+    return _preexec
+
+
 @dataclass(slots=True)
 class _StreamRuntime:
     process: subprocess.Popen | None = None
+    process_group: int | None = None
     stdout_thread: threading.Thread | None = None
     stderr_thread: threading.Thread | None = None
     keepalive_fd: int | None = None
@@ -145,6 +178,7 @@ class LiveTsharkStream:
         self._lock = threading.Lock()
         self._runtime = _StreamRuntime()
         self._popen_factory = popen_factory or self._default_popen
+        self._owns_process_group = popen_factory is None and os.name == "posix"
 
     @property
     def options(self) -> LiveTsharkStreamOptions:
@@ -191,6 +225,8 @@ class LiveTsharkStream:
             return False
         runtime = self._runtime
         runtime.process = process
+        if self._owns_process_group:
+            runtime.process_group = int(process.pid)
         runtime.keepalive_fd = keepalive_fd
         runtime.started_monotonic = time.monotonic()
         runtime.stdout_thread = threading.Thread(
@@ -203,8 +239,13 @@ class LiveTsharkStream:
             name="LiveTsharkStream-stderr",
             daemon=True,
         )
-        runtime.stdout_thread.start()
-        runtime.stderr_thread.start()
+        try:
+            runtime.stdout_thread.start()
+            runtime.stderr_thread.start()
+        except RuntimeError as exc:
+            self.stop()
+            self._set_error(f"Could not start the tshark readers: {exc}")
+            return False
         return True
 
     def is_alive(self) -> bool:
@@ -252,24 +293,32 @@ class LiveTsharkStream:
         self._stop_event.set()
         process = self._runtime.process
         if process is not None:
-            try:
-                process.terminate()
-            except (OSError, ProcessLookupError):
-                pass
+            if self._signal_process_group(signal.SIGTERM) is False:
+                try:
+                    process.terminate()
+                except (OSError, ProcessLookupError):
+                    pass
             deadline = time.monotonic() + max(0.1, float(timeout or 0.1))
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     break
                 time.sleep(0.05)
             if process.poll() is None:
-                try:
-                    process.kill()
-                except (OSError, ProcessLookupError):
-                    pass
+                if self._signal_process_group(_SIGKILL) is False:
+                    try:
+                        process.kill()
+                    except (OSError, ProcessLookupError):
+                        pass
                 try:
                     process.wait(timeout=0.5)
                 except (subprocess.TimeoutExpired, OSError):
                     pass
+            # tshark's group can outlive tshark. The child it forks for dumpcap runs tshark's own
+            # SIGTERM/SIGINT handler until it reaches exec, with the child's PID still 0 in its copy
+            # of the capture session: a signal in that window makes it send SIGINT to its whole
+            # process group, itself included, without end (Wireshark 4.4, capture_cleanup and
+            # sync_pipe_stop). Nothing but SIGKILL ends it.
+            self._signal_process_group(_SIGKILL)
             for stream in (getattr(process, "stdout", None), getattr(process, "stderr", None)):
                 if stream is None:
                     continue
@@ -292,11 +341,33 @@ class LiveTsharkStream:
             except RuntimeError:
                 pass
 
+    def _signal_process_group(self, signal_number: int | None) -> bool:
+        """Signal tshark's own process group; False when there is none to signal."""
+        process_group = self._runtime.process_group
+        if process_group is None or signal_number is None or hasattr(os, "killpg") is False:
+            return False
+        try:
+            os.killpg(process_group, signal_number)
+        except ProcessLookupError:
+            return True
+        except OSError:
+            return False
+        return True
+
     def _default_popen(
         self,
         command: list[str],
         environment: dict[str, Any],
     ) -> subprocess.Popen:
+        # tshark runs in a session of its own: whatever its group receives or sends stays among
+        # tshark and its children, and stop() can end all of them together. On Linux it also dies
+        # with the thread that started it.
+        session_arguments: dict[str, Any] = {}
+        if os.name == "posix":
+            session_arguments["start_new_session"] = True
+            preexec = _parent_death_preexec()
+            if preexec is not None:
+                session_arguments["preexec_fn"] = preexec
         return subprocess.Popen(
             command,
             stdin=subprocess.DEVNULL,
@@ -304,6 +375,7 @@ class LiveTsharkStream:
             stderr=subprocess.PIPE,
             env=environment,
             bufsize=0,
+            **session_arguments,
         )
 
     def _drain_stdout_loop(self) -> None:

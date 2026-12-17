@@ -23,6 +23,7 @@ from SIMCARD.etsi_fs import EtsiFileSystem, build_default_state, rebuild_runtime
 from SIMCARD.gp import GpLogic
 from SIMCARD.identity import IdentityLogic
 from SIMCARD.isdr_config import load_isdr_config_into_state
+from SIMCARD.lse_base import MANAGE_LSI_INS, SimLseBase, SimMepCard, atr_with_lsis
 from SIMCARD.naa import NaaLogic
 from SIMCARD.profile_store import (
     load_profiles_from_store,
@@ -174,6 +175,9 @@ class SimulatedSimCardEngine:
         following the process-wide live profile, which it neither reads nor changes.
         """
         self.state = build_default_state()
+        # The process's card reads YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS at
+        # each MANAGE CHANNEL; a private engine keeps to its own state.
+        self._follow_environment = not private
         self._apdu_observers: list[Callable[[bytes, ApduResult], None]] = []
         self._seed_euicc_store_after_init = False
         selected_isdr_config_path = (
@@ -231,9 +235,16 @@ class SimulatedSimCardEngine:
         self.sgp = SgpLogic(self.state, sim_eim_identity_path=selected_sim_eim_identity_path)
         # Commands an OTA envelope carries run inside the card, so they bypass the APDU
         # observers that record the card interface.
-        self.scp80 = Scp80Logic(self.state, self._transmit_command)
+        self.scp80 = Scp80Logic(self.state, self._transmit_command, follow_environment=not private)
         self.toolkit = ToolkitLogic(self.state, extend_with_plugins=not private)
         self._fault_ring: "collections.deque[dict[str, str]]" = collections.deque(maxlen=32)
+        # The LSE base (SIMCARD/lse_base.py); inert while the MEP capability is off.
+        self.lse = SimLseBase(self)
+        # The eUICC's Multiple Enabled Profiles rules, active once an MEP mode is agreed.
+        self.mep_card = SimMepCard(self)
+        self.lse.prepare_new_lse = self.mep_card.prepare_new_lse
+        # The LSE an RSP session runs on (SGP.22 v3.1 §3.0.3), None without one.
+        self.rsp_session_port: int | None = None
         self._sync_all_stores()
 
     def _load_or_seed_euicc_store(self) -> None:
@@ -377,21 +388,69 @@ class SimulatedSimCardEngine:
         self._last_profile_iccids = current
 
     def reset(self) -> None:
-        """Soft-reset the card: clears all sub-module state, queues, and SCP03 session."""
+        """Soft-reset the card: clears all sub-module state, queues, and SCP03 session.
+
+        This is the reset of the physical interface: with LSEs it resets every one of
+        them, forgets the LSI configuration and selects LSI 0 (TS 102 221 v18.4 §7.5,
+        §8.10).
+        """
         self.state.reset_counter += 1
+        lse = getattr(self, "lse", None)
+        if lse is None:
+            # An engine assembled without __init__ (tests do): the single-interface reset.
+            self.reset_lse_session_state()
+        else:
+            lse.physical_reset()
+        self.sgp.reset()
+        self.rsp_session_port = None
+        mep_card = getattr(self, "mep_card", None)
+        if mep_card is not None:
+            mep_card.after_physical_reset()
+        for hook in self.quirks.on_reset_hooks:
+            hook(self.state)
+
+    def reset_lse_session_state(self) -> None:
+        """The warm reset of the LSE whose fields are loaded: selection, PINs, secure channel, CAT session."""
         self.fs.reset()
         self.naa.reset()
         self.auth.reset()
         self.scp03.reset()
-        self.sgp.reset()
         self.toolkit.reset()
         self.state.pending_fetch_queue.clear()
         self.state.store_data_buffer = b""
         self.state.store_data_expected_block = 0
-        for hook in self.quirks.on_reset_hooks:
-            hook(self.state)
+        # Only the basic logical channel is open after a card reset (Java Card RE
+        # Specification v3.1 §4.1); channels 1 to 19 have to be opened again.
+        self.state.open_logical_channels = {0}
+
+    def reset_lse(self, lsi: int) -> None:
+        """MANAGE LSI (reset LSE) on *lsi*: that LSE only, "equivalent to a warm reset" (TS 102 221 v18.4 §11.1.25).
+
+        The reset generation is the physical interface's and does not move. The RSP
+        session is the eUICC's (SGP.22 v3.1 §3.0.3) and is discarded only when it ran
+        on this LSE.
+        """
+        self.lse.reset_lse(lsi)
+        if self.rsp_session_port is not None and self.rsp_session_port == int(lsi):
+            self.sgp.reset()
+            self.rsp_session_port = None
+        self.mep_card.after_lse_reset(int(lsi))
+        # SGP.22 v3.1 §5.7.16: a reset of the Target Port makes a pending Profile change.
+        self.mep_card.after_reset_lse(int(lsi))
+
+    def rebuild_lse_filesystem(self) -> None:
+        """The file system of the LSE whose fields are loaded, from the Profile it holds."""
+        rebuild_runtime_filesystem(self.state)
+
+    def lse_configured(self) -> None:
+        """Called once configure LSIs agreed the card session's configuration."""
+        self.mep_card.after_configure()
 
     def get_atr(self) -> bytes:
+        # With the MEP capability on, the ATR offers LSIs (TS 102 221 v18.4 Table 6.7, b8
+        # and b1 of the first tBi after T = 15); the configured ATR is kept as it is.
+        if self.state.mep.enabled():
+            return atr_with_lsis(bytes(self.state.atr))
         return bytes(self.state.atr)
 
     def add_apdu_observer(self, observer: Callable[[bytes, ApduResult], None]) -> None:
@@ -437,6 +496,26 @@ class SimulatedSimCardEngine:
             overridden = hook(command, self.state)
             if overridden is not None:
                 return overridden
+
+        # MANAGE LSI is the LSE base's (TS 102 221 v18.4 §11.0), so it is taken before
+        # the selected LSE's secure messaging and dispatch see it. Without the MEP
+        # capability the card has no LSE base and '80 7C' reaches the dispatch as any
+        # other unknown instruction.
+        if self.state.mep.enabled() and len(command) >= 4 and (command[0] & 0xF0) == 0x80 and command[1] == MANAGE_LSI_INS:
+            try:
+                parsed_lsi = parse_apdu(command)
+                le_lsi = parsed_lsi["le"]
+                result = self.lse.handle_manage_lsi(
+                    int(parsed_lsi["p1"]),
+                    int(parsed_lsi["p2"]),
+                    bytes(parsed_lsi["data"] or b""),
+                    None if le_lsi is None else int(le_lsi),
+                )
+            except ApduLengthError as length_error:
+                self._record_fault(command, length_error)
+                result = (b"", 0x67, 0x00)
+            self._note_abnormal_result(command, result)
+            return result
 
         try:
             wrapped = self.scp03.is_wrapped_command(command)
@@ -517,7 +596,9 @@ class SimulatedSimCardEngine:
         le = parsed["le"]
         le_value = None if le is None else int(le)
 
-        if self._is_supported_cla(cla) is False:
+        if self._is_supported_cla(cla) is False and not (
+            self._extended_logical_channels_enabled() and 0xC0 <= cla <= 0xEF
+        ):
             return b"", 0x6E, 0x00
 
         # ETSI TS 102 221 §11.1.18 TERMINATE CARD USAGE post-condition.
@@ -528,7 +609,12 @@ class SimulatedSimCardEngine:
             return b"", 0x6F, 0x00
 
         if ins == 0xA4:
-            return self.fs.select(data, p1=p1, p2=p2)
+            refused = self.mep_card.select_guard(cla, p1, data)
+            if refused is not None:
+                return refused
+            selected = self.fs.select(data, p1=p1, p2=p2)
+            self.mep_card.after_select(cla, p1, data, selected)
+            return selected
         if ins == 0xB0:
             return self.fs.read_binary(p1=p1, p2=p2, le=le_value)
         if ins == 0xB2:
@@ -691,9 +777,19 @@ class SimulatedSimCardEngine:
         if ins == 0x12 and (cla & 0x80):
             return self.toolkit.handle_fetch()
         if ins == 0x14 and (cla & 0x80):
-            return self.toolkit.handle_terminal_response(data)
+            active = bytes(self.state.toolkit.active_proactive_command or b"")
+            answered = self.toolkit.handle_terminal_response(data)
+            if self.mep_card.active():
+                pending_before = self.mep_card.pending
+                self.mep_card.after_terminal_response(active, data)
+                if pending_before is not None and self.mep_card.pending is None:
+                    return self.toolkit._pending_status()
+            return answered
         if ins == 0x70:
-            return self._handle_manage_channel(p1, p2, le_value)
+            channel_result = self._handle_manage_channel(p1, p2, le_value)
+            if p1 == 0x80 and (channel_result[1], channel_result[2]) == (0x90, 0x00):
+                self.mep_card.after_channel_close(p2)
+            return channel_result
         return b"", 0x6D, 0x00
 
     def _handle_suspend_uicc(
@@ -950,37 +1046,67 @@ class SimulatedSimCardEngine:
         registry[0xFF21] = bytes.fromhex("810107C2025000C30201F4")
 
     def _handle_manage_channel(self, p1: int, p2: int, le: int | None) -> ApduResult:
-        """ISO 7816-4 §7.1.2 MANAGE CHANNEL.
+        """ETSI TS 102 221 v18.4 clause 11.1.17 MANAGE CHANNEL.
 
-        P1=0x00 opens a channel (P2=0x00 asks the card to allocate one,
-        P2=0x01..0x03 opens a specific channel). P1=0x80 closes the
-        channel indicated by P2. When the open-channel allocation form
-        is used without an Le byte, ISO 7816-4 expects the card to
-        reply ``6C 01`` so the terminal knows to reissue with Le=1.
+        P1 '00' opens a channel whose number the card assigns (P2 '00');
+        P1 '80' closes the channel P2 names (Tables 11.19 and 11.20). Table
+        11.20 NOTE 2 gives P2 '01' to '13' with P1 '80' only, so an open by
+        number is refused with '6A86'. An open without an Le byte is
+        answered ``6C 01`` so the terminal reissues it with Le=1.
+
+        Clause 11.1.17 names no status word for a full channel table or
+        for the close of a channel that is not open; both are in MANAGE
+        CHANNEL's column of Table 10.16 as '6A81' (function not supported)
+        and '6A86' (incorrect parameters P1 to P2). '6882' is "secure
+        messaging not supported" (Table 10.12) and is not used here.
         """
         open_channels = self.state.open_logical_channels
+        # TS 102 221 v18.4 clause 11.1.17.1: channels 1 to 3 first, then the
+        # extended channels 4 to 19 when the card offers them and the terminal
+        # declared tag '81' in this card session.
+        last_channel = 3
+        if self._extended_logical_channels_enabled() and self._terminal_declared_extended_channels():
+            last_channel = 19
         if p1 == 0x00:
             if p2 == 0x00:
                 if le is None:
                     return b"", 0x6C, 0x01
-                for candidate in (1, 2, 3):
+                for candidate in range(1, last_channel + 1):
                     if candidate in open_channels:
                         continue
                     open_channels.add(candidate)
                     return bytes([candidate]), 0x90, 0x00
-                return b"", 0x68, 0x82
-            if p2 in (0x01, 0x02, 0x03):
-                open_channels.add(p2)
-                return b"", 0x90, 0x00
+                # Every channel this terminal may have is open.
+                return b"", 0x6A, 0x81
             return b"", 0x6A, 0x86
         if p1 == 0x80:
             if p2 == 0x00:
                 return b"", 0x6A, 0x86
             if p2 not in open_channels:
-                return b"", 0x68, 0x82
+                return b"", 0x6A, 0x86
             open_channels.discard(p2)
             return b"", 0x90, 0x00
         return b"", 0x6A, 0x86
+
+    def _extended_logical_channels_enabled(self) -> bool:
+        """Whether the card offers channels 4 to 19 (``state.extended_logical_channels`` or the env flag)."""
+        if self.state.extended_logical_channels:
+            return True
+        if not getattr(self, "_follow_environment", False):
+            return False
+        value = str(os.environ.get("YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS", "") or "").strip().lower()
+        return value in ("1", "true", "yes", "on")
+
+    def _terminal_declared_extended_channels(self) -> bool:
+        """Whether a TERMINAL CAPABILITY of this card session carried tag '81'.
+
+        TS 102 221 v18.4 clause 11.1.19.2: the objects sit in the constructed
+        tag 'A9'; clause 11.1.19.2.2 gives '81' zero length and has the UICC
+        read any length as zero. A bare '81' at the top level is taken too.
+        The toolkit's TERMINAL CAPABILITY parser latches it, and the card
+        reset clears it.
+        """
+        return bool(self.state.toolkit.terminal_extended_logical_channels_declared)
 
     def _handle_store_data(self, p1: int, p2: int, data: bytes) -> ApduResult:
         normalized = bytes(data or b"")
@@ -1001,6 +1127,8 @@ class SimulatedSimCardEngine:
             normalized = self.state.store_data_buffer + normalized
             self.state.store_data_buffer = b""
             self.state.store_data_expected_block = 0
+        if self.mep_card.active():
+            return self._handle_store_data_on_port(normalized)
         before_snapshot = self._card_reread_snapshot()
         result = self.sgp.handle_store_data(normalized)
         self._maybe_queue_refresh_after_store_data(
@@ -1009,6 +1137,29 @@ class SimulatedSimCardEngine:
             before_snapshot=before_snapshot,
         )
         return result
+
+    def _handle_store_data_on_port(self, normalized: bytes) -> ApduResult:
+        """An ES10 command once an MEP mode is agreed: the port rules of SIMCARD/lse_base.py.
+
+        Enable and Disable follow the mode (SGP.22 v3.1 §5.7.16, §5.7.17), which also
+        decides the REFRESH or LSI COMMAND; the generic REFRESH after a change of the
+        card's view is the single-interface card's and is not sent.
+        """
+        refused = self.mep_card.store_data_guard(normalized)
+        if refused is not None:
+            return refused
+        enabled_before = {
+            str(profile.aid).upper()
+            for profile in self.state.profiles
+            if str(profile.state).strip().lower() == "enabled"
+        }
+        if normalized.startswith(b"\xBF\x31"):
+            result = self.mep_card.enable(normalized)
+        elif normalized.startswith(b"\xBF\x32"):
+            result = self.mep_card.disable(normalized)
+        else:
+            result = self.sgp.handle_store_data(normalized)
+        return self.mep_card.after_store_data(normalized, result, enabled_before)
 
     def _maybe_queue_refresh_after_store_data(
         self,
@@ -1028,6 +1179,10 @@ class SimulatedSimCardEngine:
         if self._store_data_can_change_card_view(head) is False:
             return
         if before_snapshot is not None and before_snapshot == self._card_reread_snapshot():
+            return
+        if head[:2] == b"\xBF\x5A" and self.sgp._profile_rollback_refresh_flag(head) is False:
+            # SGP.32 v1.2 §5.9.15: without refreshFlag the eUICC enables the Profile at once and
+            # implicitly selects the MF on the basic logical channel; it sends no REFRESH.
             return
         queue_refresh = getattr(self.toolkit, "queue_refresh", None)
         if callable(queue_refresh) is False:

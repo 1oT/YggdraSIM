@@ -48,7 +48,7 @@ from yggdrasim_common.gui_server.auth import (
     websocket_bearer,
 )
 from yggdrasim_common import reader_claims
-from yggdrasim_common.gui_server import live_trace
+from yggdrasim_common.gui_server import esim_binding, live_trace
 from yggdrasim_common.gui_server.sessions import get_manager
 
 
@@ -139,9 +139,13 @@ async def run_action(action_id: str, body: RunRequest) -> RunResponse:
 
     try:
         coerced = coerce_inputs(spec, body.inputs or {})
+        esim_port = esim_binding.resolve_action_port(spec, coerced, body.inputs or {})
     except ValueError as validation_error:
         raise HTTPException(status_code=422, detail=str(validation_error))
 
+    # The port tab the page ran this from: the claim key and every card
+    # connection the run opens (yggdrasim_common.esim_ports) take it.
+    port_token = esim_binding.ACTION_ESIM_PORT.set(esim_port)
     cancel_event = threading.Event()
     register_active_event(cancel_event)
     ctx = ActionContext(extras={"cancel_event": cancel_event})
@@ -178,6 +182,9 @@ async def run_action(action_id: str, body: RunRequest) -> RunResponse:
         )
     finally:
         live_trace.end_run(trace_token)
+        esim_binding.ACTION_ESIM_PORT.reset(port_token)
+        if esim_port is not None:
+            esim_binding.adopt_open_card_sessions()
 
     if isinstance(result, dict):
         payload = dict(result)
@@ -225,14 +232,20 @@ def _action_reader(spec: ActionSpec, coerced: dict[str, Any], session: Any) -> s
     its spec says this call does not use it (``ActionSpec.uses_reader``).
     """
     if session is not None:
-        name = str((getattr(session, "metadata", None) or {}).get("reader_name") or "").strip()
-        return reader_claims.reader_key(name) if len(name) > 0 else None
+        metadata = getattr(session, "metadata", None) or {}
+        name = str(metadata.get("reader_name") or "").strip()
+        return reader_claims.reader_key(name, metadata.get("esim_port")) if len(name) > 0 else None
+    # The port the run is bound to (esim_binding.ACTION_ESIM_PORT): a port of
+    # a card session is its own key, so two ports of one card run side by side.
+    port = esim_binding.action_esim_port()
     for field in spec.inputs:
         if getattr(field, "kind", "") == "reader":
             uses_reader = getattr(spec, "uses_reader", None)
             if uses_reader is not None and not uses_reader(coerced):
                 return None
-            return reader_claims.reader_key(coerced.get(field.name))
+            return reader_claims.reader_key(coerced.get(field.name), port)
+    if port is not None:
+        return reader_claims.reader_key("", port)
     return None
 
 
@@ -349,6 +362,7 @@ async def stream_action(websocket: WebSocket, action_id: str) -> None:
     inputs = start_msg.get("inputs") or {}
     try:
         coerced = coerce_inputs(spec, inputs)
+        esim_port = esim_binding.resolve_action_port(spec, coerced, inputs)
     except ValueError as validation_error:
         await websocket.send_text(
             json.dumps({"level": "error", "message": f"validation: {validation_error}"})
@@ -356,6 +370,8 @@ async def stream_action(websocket: WebSocket, action_id: str) -> None:
         await websocket.close()
         return
 
+    # The stream runs in this task: the port stays bound until it ends.
+    esim_binding.ACTION_ESIM_PORT.set(esim_port)
     # A stream holds its reader until it ends; one already held by another
     # stream is refused at once, one held by a short action is waited for.
     try:
@@ -370,6 +386,8 @@ async def stream_action(websocket: WebSocket, action_id: str) -> None:
         await _run_stream(websocket, spec, action_id, coerced)
     finally:
         _release_reader(claimed)
+        if esim_port is not None:
+            esim_binding.adopt_open_card_sessions()
 
 
 async def _run_stream(websocket: WebSocket, spec: ActionSpec, action_id: str, coerced: dict[str, Any]) -> None:

@@ -104,5 +104,99 @@ class FileListAndReorderTests(unittest.TestCase):
         self.assertEqual([row["file_id_hex"] for row in rows], ["6F05", "6F40"])
 
 
+
+def _df(fid: bytes) -> dict:
+    return {"fileID": fid, "fileDescriptor": b"\x78\x21"}
+
+
+def _ef(fid: bytes) -> dict:
+    return {"fileID": fid, "fileDescriptor": b"\x41\x21", "efFileSize": b"\x0a"}
+
+
+def _is_df(fcp: object) -> bool:
+    return isinstance(fcp, dict) and fcp.get("fileDescriptor") == b"\x78\x21"
+
+
+class RemoveFileBlockTests(unittest.TestCase):
+    """TCA SAIP v3.4.1 §8.3.5: a file goes with the fill commands that write it."""
+
+    def test_the_fill_commands_go_with_the_file(self) -> None:
+        pe = _pe_with([[
+            ("filePath", b"\x7f\x10"),
+            ("createFCP", _ef(b"\x6f\x05")),
+            ("fillFileOffset", 2),
+            ("fillFileContent", b"\x01"),
+            ("createFCP", _ef(b"\x6f\x3a")),
+            ("fillFileContent", b"\x02"),
+        ]])
+        summary = G.remove_file_at(pe, transaction_index=0, command_index=1)
+        self.assertEqual((summary["removed_commands"], summary["removed_content_commands"]), (3, 2))
+        self.assertEqual(
+            pe["fileManagementCMD"][0],
+            [("filePath", b"\x7f\x10"), ("createFCP", _ef(b"\x6f\x3a")), ("fillFileContent", b"\x02")],
+        )
+
+    def test_positions_count_across_transactions_like_list_files(self) -> None:
+        pe = _pe_with([
+            [("filePath", b""), ("createFCP", _ef(b"\x6f\x05"))],
+            [("filePath", b"\x7f\x10"), ("createFCP", _ef(b"\x6f\x3a")), ("fillFileContent", b"\x01")],
+        ])
+        self.assertEqual(G.file_locations(pe), [(0, 1), (1, 1)])
+        G.remove_file(pe, position=1)
+        self.assertEqual([row["file_id_hex"] for row in G.list_files(pe)], ["6F05"])
+        self.assertEqual(pe["fileManagementCMD"][1], [("filePath", b"\x7f\x10")])
+
+    def test_an_emptied_transaction_is_dropped(self) -> None:
+        pe = _pe_with([
+            [("createFCP", _ef(b"\x6f\x05")), ("fillFileContent", b"\x01")],
+            [("filePath", b"\x7f\x10"), ("createFCP", _ef(b"\x6f\x3a"))],
+        ])
+        summary = G.remove_file_at(pe, transaction_index=0, command_index=0)
+        self.assertTrue(summary["dropped_transaction"])
+        self.assertEqual(len(pe["fileManagementCMD"]), 1)
+
+    def test_the_last_command_of_the_pe_is_refused(self) -> None:
+        pe = _pe_with([[("createFCP", _ef(b"\x6f\x05")), ("fillFileContent", b"\x01")]])
+        with self.assertRaises(ValueError):
+            G.remove_file_at(pe, transaction_index=0, command_index=0)
+        self.assertEqual(len(pe["fileManagementCMD"][0]), 2)
+
+    def test_a_df_with_files_created_in_it_is_refused(self) -> None:
+        pe = _pe_with([
+            [("createFCP", _df(b"\x5f\x3a"))],
+            [("createFCP", _ef(b"\x4f\x30"))],
+        ])
+        with self.assertRaises(ValueError):
+            G.remove_file_at(pe, transaction_index=0, command_index=0, is_container=_is_df)
+
+    def test_a_df_a_later_file_path_selects_through_is_refused(self) -> None:
+        pe = _pe_with([[
+            ("filePath", b"\x7f\x10"),
+            ("createFCP", _df(b"\x5f\x3a")),
+            ("filePath", b"\x7f\x10\x5f\x3a"),
+            ("createFCP", _ef(b"\x4f\x30")),
+        ]])
+        with self.assertRaises(ValueError) as caught:
+            G.remove_file_at(pe, transaction_index=0, command_index=1, is_container=_is_df)
+        self.assertIn("7F105F3A", str(caught.exception))
+
+    def test_a_df_nothing_is_created_in_goes(self) -> None:
+        pe = _pe_with([[
+            ("filePath", b"\x7f\x10"),
+            ("createFCP", _df(b"\x5f\x3a")),
+            ("filePath", b"\x7f\x10"),
+            ("createFCP", _ef(b"\x6f\x40")),
+        ]])
+        G.remove_file_at(pe, transaction_index=0, command_index=1, is_container=_is_df)
+        self.assertEqual([row["file_id_hex"] for row in G.list_files(pe)], ["6F40"])
+
+    def test_a_command_that_is_no_file_is_refused(self) -> None:
+        pe = _pe_with([[("filePath", b"\x7f\x10"), ("createFCP", _ef(b"\x6f\x05"))]])
+        with self.assertRaises(ValueError):
+            G.remove_file_at(pe, transaction_index=0, command_index=0)
+        with self.assertRaises(IndexError):
+            G.remove_file_at(pe, transaction_index=0, command_index=5)
+
+
 if __name__ == "__main__":
     unittest.main()

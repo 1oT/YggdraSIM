@@ -368,6 +368,11 @@ Package Results `A2`; `tags=all` asks for all eleven of SGP.32 v1.3 §2.11.1.2.
 The eIM acknowledges both lists and the eUICC then deletes what was listed,
 the Notifications going on to their SM-DP+ (section 6.5.1).
 
+`DEFAULT-SMDP` sets the eUICC's default SM-DP+ address (`address=<fqdn>`);
+`remove=on` sends the empty defaultDpAddress that removes it
+(GSMA SGP.32 v1.3 §5.9.25, SetDefaultDpAddress). The two do not go together,
+and one of them is needed.
+
 A queued operation stays editable until it is served:
 
 ```text
@@ -425,7 +430,14 @@ serverAddress and the optional SM-DP+ OID, and forwards the
 ProfileInstallationResult. That result, which the IPA hands over through
 ESipa.HandleNotification, closes the operation once its eUICC signature
 verifies (§3.2.3.2 step 23); a ProfileDownloadTriggerResult reports a direct
-download only (§2.11.2.3), and one that arrives as well is noted.
+download only (§2.11.2.3), and one that arrives as well is noted. A function
+execution status the SM-DP+ (or an SM-DS) answers a relayed call with reaches
+the IPA as the ESipa error value its row has in the SGP.22 v2.7 status code
+tables (8.2.6 / 3.8 at AuthenticateClient is matchingIdRefused); a status
+without one, a lost connection and a refusal of the service's own are
+undefinedError. The cause is in the service log and on the operation's
+timeline either way, and `TRAFFIC <eid>` lists each relayed exchange under its
+eUICC and operation.
 
 An IPA declaring `minimizeEsipaBytes` sends the compact forms of §5.14 and
 leaves out what the eIM holds. The service restores the full forms from the
@@ -606,11 +618,13 @@ connection to the eIM's own address while naming the Activation Code's
 SM-DP+ in smdpAddress. The eIM's card listener passes such a session through
 to that SM-DP+ as it came, over HTTPS in the ASN.1 binding (the server
 certificate checked as for any ES9+ call), when a download trigger it served
-and still has open names that address; the later steps follow their
-transactionId, each step is noted on the trigger's timeline, and a
-ProfileInstallationResult the SM-DP+ does not take goes to the eIM's
-Notifications (section 6.5.1). An address that no served trigger names is
-refused the same way.
+and still has open names that address: by its Activation Code, or, for
+contactDefaultSmdp, by the default SM-DP+ address the eUICC's record holds
+(GSMA SGP.32 v1.2 §2.11.1.3; an IPA data read puts it there); the later
+steps follow their transactionId, each step is noted on the trigger's
+timeline, and a ProfileInstallationResult the SM-DP+ does not take goes to
+the eIM's Notifications (section 6.5.1). An address that no served trigger
+names is refused the same way.
 
 ### 6.4.3 Finding the certificate a card accepts
 
@@ -966,9 +980,48 @@ Limits of this version:
 - No profile download. `INJECT` leaves a download trigger queued (run it with
   `SERVE` and `DOWNLOAD`), and `EIM-LISTEN` answers an injected
   ProfileDownloadTriggerRequest with undefinedError: §5.14.4 has the IPA
-  acknowledge the trigger and report the download in a call of its own,
-  which the listener does not start.
-- Device-side functions (section 11.4) stay with `DELIVER`.
+  acknowledge the trigger and report the download in a call of its own
+  (ESipa.HandleNotification, §3.2.3.1 step 13), which the listener does not
+  start.
+- Device-side functions (section 11.4) stay with `DELIVER`: the IPA calls
+  ES10b.ProfileRollback, ExecuteFallbackMechanism and ReturnFromFallback on
+  the eUICC itself (§5.9.16, §5.9.20, §5.9.21), and Table 18 of §5.14.4 has
+  no eIM Package that carries one. Run `DELIVER` with the card in a reader
+  that no listener holds, the reader named with
+  `python -m SCP11.eim_local --reader <name>`.
+- `INJECT` passes over an operation it cannot carry, a download trigger or a
+  device-side function, and goes on with the operations behind it. The
+  operation stays queued in its place, and the run says once, per operation,
+  which route carries it:
+
+  ```text
+  [*] operation 23 (Profile rollback (device), refreshFlag on) is a device-side function the IPA calls on
+      the eUICC (SGP.32 v1.3 §5.9.16, §5.9.20, §5.9.21); no eIM Package carries it. It stays queued for
+      DELIVER on the reader (python -m SCP11.eim_local --reader <name>); the operations after it go on.
+  [+] operation 26: listProfileInfo ...
+  ```
+
+  The polling route does not pass over: an IPA that fetches with
+  GetEimPackage gets noEimPackageAvailable while a device-side function is
+  first in the queue.
+- An IPA listener and a reader take turns on one card: `INJECT` while
+  `EIM-LISTEN` holds the card, then, with the listener stopped, `DELIVER`
+  for what injection passed over. The fallback pair needs a Profile whose
+  metadata carries fallbackAllowed TRUE (`profile.fallback_allowed` in the
+  Local SM-DP+ metadata file, SGP.32 v1.3 §4.4); without it
+  ExecuteFallbackMechanism is answered fallbackNotAvailable.
+
+  ```text
+  QUEUE FALLBACK <eid> iccid=<ICCID>; QUEUE EXECUTE-FALLBACK <eid>; QUEUE RETURN-FALLBACK <eid>
+  QUEUE LIST-PROFILES <eid>; INJECT <eid> target=http://127.0.0.1:8746
+    [+] operation 20: setFallbackAttributeResult: ok (0)
+    [*] operation 21 (Execute fallback mechanism (device), refreshFlag on) is a device-side function ...
+    [*] operation 22 (Return from fallback (device), refreshFlag on) is a device-side function ...
+    [+] operation 23: listProfileInfoResult: ok
+  python -m SCP11.eim_local --reader "<reader name>" --cmd "DELIVER"
+    [+] ExecuteFallbackMechanism: ok (0)
+    [+] ReturnFromFallback: ok (0)
+  ```
 - When the answer cannot be written back, `EIM-LISTEN` leaves the result on
   the eUICC for the eIM's next read; the ES10b.ProfileRollback that §5.14.4
   recommends for that case is not called.
@@ -1382,6 +1435,43 @@ The three functions an IPAd calls on its own are operations of the queue
 the rollback flag, `ES10b.ExecuteFallbackMechanism` and `ReturnFromFallback`
 around a Profile that carries the Fallback Attribute. `DELIVER` executes them
 on the reader, and an IPA polling over ESipa is never served one.
+
+### 11.5 A card's private PSMOs and eCOs
+
+SGP.32 v1.3's ASN.1 module is EXTENSIBILITY IMPLIED, so a card may define
+alternatives of Psmo, Eco and EuiccResultData of its own under PRIVATE-class
+tags. They travel in SGP.32's own eUICC Package, signed, counted and verified
+as every other (§5.9.1), and their results in the EuiccPackageResult the
+eUICC signs. The Local eIM holds such alternatives as tables in
+`SCP11/eim_local/private_alternatives.py`, one module per card, and makes a
+queue operation of each row. The first module is "Card OS extensions v1"
+(`CardOsSgp32ExtensionsV1`, the SGP.32 extensions of an external card OS):
+
+| Verb | List | Command | Result |
+|---|---|---|---|
+| `IPAE-READ-SETTINGS` | ecoList | `F0` (empty) | `F0`: every setting |
+| `IPAE-SET-SETTINGS [first_seconds= poll_seconds= retry_seconds= wait_seconds= lost_poll_seconds= rollback_after= loss_attempts= flags=]` | ecoList | `F1` with the members given | `F1`: ok, outOfRange, notConsistent (with the member refused), nothingToSet |
+| `IPAE-FALLBACK` | psmoList | `F2` (empty) | `D2`: ExecuteFallbackMechanism's codes (§5.9.20) |
+| `IPAE-ROLLBACK` | psmoList | `F3` (empty) | `D3`: ProfileRollback's codes (§5.9.16) |
+
+`flags` takes the named bits `lossRollback`, `lossFallback` and `mccPoll`,
+comma separated, or `none`. A value outside the card's range is built as
+given and warned ("expect a refusal"), so a negative test can send it. When
+the record holds the card's EUICCInfo2 (`IPA-DATA` with `BF22`), a queue
+operation the card does not declare in its capability element (`F4`) is
+warned too. `IPAE-FALLBACK` and `IPAE-ROLLBACK` are signed eUICC Package
+operations; `EXECUTE-FALLBACK` and `ROLLBACK` stay the unsigned device-side
+functions of section 11.4. In a package document the rows are typed as the
+SGP.32 ones are: `{"operation": "ipae_set_settings", "poll_seconds": 7200}`
+among the `ecos`, `{"operation": "ipae_profile_rollback"}` among the `psmos`.
+
+Another card's alternatives are added the same way: a `PrivateModule` with an
+`Alternative` row per operation (list kind, PRIVATE command tag, fields by
+context tag number, result tag and shape, code names, its capability bit) is
+passed to `register()`. The queue, the shell's verbs, the package lint and
+import, the result decoder and the traffic view take it from there; the
+registry refuses a tag that is not PRIVATE class and a tag, verb or name
+another module holds.
 
 ## 12. Logs, traffic, counters, and audit state
 

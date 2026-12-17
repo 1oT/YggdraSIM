@@ -3747,6 +3747,7 @@
     var msg = document.createElement("span");
     msg.className = "log-dock-row-msg";
     msg.textContent = _truncateDockMessage(row.message);
+    apduDockMarkPort(el, msg, row);
     // Per-row "copy" affordance -- hidden until hover/focus via CSS.
     // No per-row event listeners; the host-level delegation above
     // routes the click via ``.log-dock-row-copy``.
@@ -4057,6 +4058,7 @@
     var msg = document.createElement("span");
     msg.className = "log-dock-row-msg";
     msg.textContent = _truncateDockMessage(row.message);
+    apduDockMarkPort(el, msg, row);
     var copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "log-dock-row-copy";
@@ -4119,6 +4121,13 @@
     if (copyBtn) {
       copyBtn.addEventListener("click", function () {
         copyActiveBucketToClipboard();
+      });
+    }
+    var portFilter = $("log-dock-port-filter");
+    if (portFilter) {
+      portFilter.addEventListener("change", function () {
+        apduDockState.portFilter = portFilter.value === "tab" ? "tab" : "all";
+        apduDockApplyPortFilter();
       });
     }
     var clearBtn = $("log-dock-clear");
@@ -4184,6 +4193,66 @@
   //   * Network drop      → exponential back-off reconnect (cap 30 s).
   //   * Browser idle tab  → ping frame keeps the proxy from killing
   //                          the socket; we ignore them on receive.
+
+  // -- eSIM Ports in the APDU dock ------------------------------------------
+  //
+  // A row of a card with eSIM Ports carries a badge, and the dock's filter
+  // shows every port or only the active port tab (command-center.js,
+  // esimActivePortFor). The filter appears once a row with a port arrives.
+  var apduDockState = { portFilter: "all" };
+
+  function apduDockPortBadge(frame) {
+    if (!frame) return "";
+    if (String(frame.lsi_op || "").length > 0) return "LSI";
+    if (frame.port === null || frame.port === undefined || frame.port === "") return "";
+    return "P" + String(frame.port);
+  }
+
+  function apduDockTabBadge() {
+    var reader = ccActiveReaderName();
+    var port = esimActivePortFor(reader);
+    if (!port) return "";
+    return "P" + esimStripWirePort(reader, port);
+  }
+
+  function apduDockRowVisible(badge) {
+    if (apduDockState.portFilter !== "tab") return true;
+    if (badge === "LSI") return true;
+    var wanted = apduDockTabBadge();
+    return !wanted || badge === wanted;
+  }
+
+  function apduDockMarkPort(el, msg, row) {
+    var badge = row && row.data && row.data.esimPort ? String(row.data.esimPort) : "";
+    if (!badge) {
+      if (apduDockState.portFilter === "tab" && el.dataset.logBucket === "apdu") {
+        el.hidden = !apduDockRowVisible("");
+      }
+      return;
+    }
+    el.dataset.esimPort = badge;
+    var chip = document.createElement("span");
+    chip.className = "log-dock-row-port";
+    chip.setAttribute("data-port", badge);
+    chip.textContent = badge;
+    msg.insertBefore(chip, msg.firstChild);
+    el.hidden = !apduDockRowVisible(badge);
+    var filter = $("log-dock-port-filter");
+    if (filter && filter.hidden) filter.hidden = false;
+  }
+
+  function apduDockApplyPortFilter() {
+    var host = $("log-panel-apdu");
+    if (!host) return;
+    Array.prototype.forEach.call(host.children, function (el) {
+      el.hidden = !apduDockRowVisible(String(el.dataset.esimPort || ""));
+    });
+  }
+
+  // Called by the port strip when the operator picks another tab.
+  function apduDockPortTabChanged() {
+    if (apduDockState.portFilter === "tab") apduDockApplyPortFilter();
+  }
 
   var apduStreamState = {
     socket: null,
@@ -4262,11 +4331,17 @@
       // (≈ 5 MB of redundant objects after a long session). The
       // ``data`` slot stays available for buckets that genuinely use
       // it (e.g. error rows that want the full diagnostic payload).
-      logBus.emit({
+      // The eSIM Port the exchange went to ("P2"), or "LSI" for the card
+      // session's own MANAGE LSI (TS 102 221 v18.4 clause 11.1.25); a
+      // single-interface card's rows carry neither and stay as they were.
+      var portBadge = apduDockPortBadge(frame);
+      var entry = {
         level: "apdu",
         source: String(frame.source || "card"),
         message: line,
-      });
+      };
+      if (portBadge) entry.data = { esimPort: portBadge };
+      logBus.emit(entry);
     };
     sock.onerror = function () {
       // Don't spam the bus on every transient failure -- onclose fires

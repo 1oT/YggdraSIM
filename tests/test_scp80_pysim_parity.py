@@ -13,12 +13,15 @@ suite uses ``pySim.ota`` as an independent oracle and pins:
 
 The SMS-PP command packet is pinned against pySIM's ``OtaDialectSms`` as
 well (TS 31.115 §4.2 table 1: 2-octet CPL, null CHI, 1-octet CHL). For a
-cryptographic-checksum SPI the two blocks are byte-identical; the one
-deliberate divergence is asserted so it cannot drift silently:
+ciphered packet with a cryptographic checksum, a CRC 32 redundancy check
+or no checksum the two blocks are byte-identical.
 
-1. **CC regardless of SPI.** The builder always emits an 8-octet CC and
-   CHL '15'; pySIM honours an SPI that asks for a redundancy check and
-   emits a CRC-32 with CHL '11'.
+1. Retired: the builder used to emit an 8-octet CC and CHL '15' whatever
+   SPI1 asked for. It now builds the packet SPI1 b3 and b2-b1 describe
+   (TS 102 225 v19 clause 5.1.1), so the RC shape is a parity case, not a
+   divergence. pySIM is no oracle for an unciphered packet (its encoder
+   leaves the CPL out there) nor for CRC 16 (it has CRC 32 only); those
+   are held to Annex B's CRC examples instead.
 2. **§5.2 Response Packet** -- only the inner cryptographic fields are
    cross-checked here; the outer SMS/UDH framing is YggdraSIM-specific
    and not represented in pySIM's ``decode_resp``.
@@ -139,11 +142,11 @@ class Scp80SinglePrimitiveParityTests(unittest.TestCase):
 class _BuilderConfig:
     """The keys ``OtaPacketBuilder`` reads, without touching the on-disk inventory."""
 
-    def __init__(self, spi_hex: str) -> None:
+    def __init__(self, spi_hex: str, kid_indicator: str = "12") -> None:
         self.values = {
             "spi": spi_hex,
             "kic_indicator": "12",
-            "kid_indicator": "12",
+            "kid_indicator": kid_indicator,
             "tar": "B00010",
             "cntr": "0000000001",
             "kic": KEY_AES.hex().upper(),
@@ -170,22 +173,22 @@ class Scp80WireFormatParityTests(unittest.TestCase):
 
     TS 31.115 §4.2 table 1 frames the packet as a 2-octet CPL, a null
     CHI, a 1-octet CHL, then SPI, KIc, KID, TAR and the ciphered part
-    (CNTR, PCNTR, CC, secured data, padding). For a cryptographic-checksum
-    SPI our block and pySIM's ``OtaDialectSms.encode_cmd`` are identical
-    byte for byte. The builder always emits an 8-octet CC, so an SPI that
-    asks for a redundancy check is the one shape where the two diverge.
+    (CNTR, PCNTR, RC/CC, secured data, padding). For a ciphered packet our
+    block and pySIM's ``OtaDialectSms.encode_cmd`` are identical byte for
+    byte, whichever checksum SPI1 b2-b1 asks for.
     """
 
     @staticmethod
-    def _our_block(spi_hex: str) -> bytes:
+    def _our_block(spi_hex: str, kid_indicator: str = "12") -> bytes:
         from SCP80.builder import OtaPacketBuilder
 
-        return OtaPacketBuilder(_BuilderConfig(spi_hex)).build_plan().block_0348
+        return OtaPacketBuilder(_BuilderConfig(spi_hex, kid_indicator)).build_plan().block_0348
 
-    def _pysim_block(self, spi_hex: str) -> bytes:
+    def _pysim_block(self, spi_hex: str, otak: "OtaKeyset" = None) -> bytes:
         from pySim.ota import OtaDialectSms, SPI
 
-        otak = _otak("aes_cbc", KEY_AES, "aes_cmac", KEY_AES)
+        if otak is None:
+            otak = _otak("aes_cbc", KEY_AES, "aes_cmac", KEY_AES)
         # Round-trip the SPI through pySIM's own construct so the dict
         # shape matches the vocabulary of the installed version.
         spi = dict(SPI.parse(bytes.fromhex(spi_hex)))
@@ -215,14 +218,25 @@ class Scp80WireFormatParityTests(unittest.TestCase):
         self.assertEqual(block[5:7], bytes.fromhex("1212"), "KIc and KID indicators")
         self.assertEqual(block[7:10], bytes.fromhex("B00010"), "TAR mirrored")
 
-    def test_rc_spi_still_carries_an_eight_octet_cc(self) -> None:
-        # SPI 1521 asks for a redundancy check: pySIM emits a CRC-32
-        # (CHL 0x11) where the builder keeps its CC (CHL 0x15).
-        ours = self._our_block("1521")
-        theirs = self._pysim_block("1521")
-        self.assertEqual(ours[2], 0x15, "ours: CHL fixed at 0x15, 8-octet CMAC")
-        self.assertEqual(theirs[2], 0x11, "pySIM: CHL 0x11 for the CRC-32 variant")
-        self.assertNotEqual(ours, theirs, "the RC shape is the pinned divergence")
+    def test_rc_crc32_spi_block_is_byte_identical_to_pysim(self) -> None:
+        # SPI 1521: redundancy check, ciphering. KID '15' is key 1, CRC 32
+        # (TS 102 225 v19 clause 5.1.3.2); pySIM writes its KID from the
+        # keyset, and triple DES (nibble 5) gives the same octet.
+        otak = OtaKeyset(algo_crypt="aes_cbc", kic_idx=1, kic=KEY_AES,
+                         algo_auth="triple_des_cbc2", kid_idx=1, kid=KEY_3DES_2K, cntr=1)
+        ours = self._our_block("1521", kid_indicator="15")
+        self.assertEqual(ours[2], 0x11, "CHL 0x11: a 4-octet CRC 32")
+        self.assertEqual(ours, self._pysim_block("1521", otak))
+
+    def test_no_checksum_spi_block_is_byte_identical_to_pysim(self) -> None:
+        # SPI 1421: no RC/CC/DS, ciphering. The KID is unused and so zero
+        # (TS 102 225 v19 clause 5.1); pySIM's keyset gives it as 'implicit', key 0.
+        otak = OtaKeyset(algo_crypt="aes_cbc", kic_idx=1, kic=KEY_AES,
+                         algo_auth="implicit", kid_idx=0, kid=KEY_AES, cntr=1)
+        ours = self._our_block("1421")
+        self.assertEqual(ours[2], 0x0D, "CHL 0x0D: no checksum")
+        self.assertEqual(ours[6], 0x00, "KID unused, set to zero")
+        self.assertEqual(ours, self._pysim_block("1421", otak))
 
 
 if __name__ == "__main__":

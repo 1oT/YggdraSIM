@@ -4,12 +4,14 @@
 """Card backend selector: persists and resolves the active transport (physical reader vs simulated card) and associated config paths."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import uuid
 from typing import Any, Callable
@@ -27,6 +29,8 @@ _LOGGER = logging.getLogger(__name__)
 CARD_BACKEND_ENV = "YGGDRASIM_CARD_BACKEND"
 CARD_RELAY_URL_ENV = "YGGDRASIM_CARD_RELAY_URL"
 CARD_RELAY_TOKEN_ENV = "YGGDRASIM_CARD_RELAY_TOKEN"
+# The reader a shell started from the GUI terminal works on (the top-bar pill).
+PINNED_READER_ENV = "YGGDRASIM_READER"
 CARD_RELAY_TOKEN_FILE_ENV = "YGGDRASIM_CARD_RELAY_TOKEN_FILE"
 SIM_QUIRKS_ENV = "YGGDRASIM_SIM_QUIRKS"
 SIM_BEHAVIOUR_PROFILE_ENV = "YGGDRASIM_SIM_BEHAVIOUR_PROFILE"
@@ -66,15 +70,205 @@ MAX_CARD_RELAY_RESPONSE_BYTES = 1024 * 1024
 MAX_CARD_RELAY_ERROR_DETAIL_CHARS = 512
 
 
+_READER_ALIASES = ("reader", "pcsc", "real", "physical", "card")
+_SIM_ALIASES = ("sim", "simulated", "simulator", "virtual", "mock")
+#: Names a plugin backend may never take: the two built-in backends and every
+#: spelling the selector already folds onto them.
+RESERVED_CARD_BACKEND_NAMES = frozenset(_READER_ALIASES + _SIM_ALIASES)
+_PLUGIN_BACKEND_NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+MAX_PLUGIN_CARD_BACKENDS = 8
+
+
+@dataclasses.dataclass(frozen=True)
+class PluginCardBackend:
+    """A card backend a plugin adds beside ``reader`` and ``sim``.
+
+    ``connect(protocol=..., reader_name=...)`` returns a connected object with
+    the pyscard connection methods the transports call (``transmit`` returning
+    ``(data, sw1, sw2)``, ``getATR``, ``disconnect``; ``getProtocol``
+    optional). Like the simulator, the backend is one card behind one reader
+    name and needs no PC/SC: every connection reaches it, whatever reader the
+    caller names. Handles share that card: a second handle opened while one
+    is live (a reader-list poll beside a shell session) must not reset it.
+    ``atr`` returns the card's ATR without opening a handle, for the reader
+    list; without it the list opens and closes one. ``status`` is one line
+    for the banners and state polls: it is called on every redraw, so it is
+    cheap and sends no APDU. ``on_select`` and ``on_deselect`` run when the
+    selector switches to or away from the backend; a selection that is
+    already saved or exported at start-up runs no ``on_select``, so the
+    backend starts its card lazily in ``connect``.
+    """
+
+    name: str
+    label: str
+    connect: Callable[..., Any]
+    reader_name: str
+    status: Callable[[], str] | None = None
+    on_select: Callable[[], None] | None = None
+    on_deselect: Callable[[], None] | None = None
+    aliases: tuple[str, ...] = ()
+    provider: str = ""
+    atr: Callable[[], Any] | None = None
+
+
+class CardBackendRegistry:
+    """The plugin target that collects card backends (``extend_target`` receives it).
+
+    A provider calls ``add_backend(name=..., label=..., connect=...,
+    reader_name=..., status=..., on_select=..., on_deselect=...,
+    aliases=..., atr=...)``. A name or alias that is a built-in spelling, already
+    taken, or not ``[a-z][a-z0-9_-]{0,31}`` is refused with ``ValueError``,
+    which the plugin runtime records as that capability's extend error.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._backends: dict[str, PluginCardBackend] = {}
+        self._aliases: dict[str, str] = {}
+
+    def add_backend(
+        self,
+        *,
+        name: str,
+        label: str,
+        connect: Callable[..., Any],
+        reader_name: str = "",
+        status: Callable[[], str] | None = None,
+        on_select: Callable[[], None] | None = None,
+        on_deselect: Callable[[], None] | None = None,
+        aliases: tuple[str, ...] | list[str] = (),
+        provider: str = "",
+        atr: Callable[[], Any] | None = None,
+    ) -> PluginCardBackend:
+        key = str(name or "").strip().lower()
+        if _PLUGIN_BACKEND_NAME.fullmatch(key) is None:
+            raise ValueError(f"card backend name {name!r} must match {_PLUGIN_BACKEND_NAME.pattern}")
+        spellings = [key] + [str(alias or "").strip().lower() for alias in aliases]
+        for spelling in spellings:
+            if _PLUGIN_BACKEND_NAME.fullmatch(spelling) is None:
+                raise ValueError(f"card backend alias {spelling!r} must match {_PLUGIN_BACKEND_NAME.pattern}")
+            if spelling in RESERVED_CARD_BACKEND_NAMES:
+                raise ValueError(f"card backend name {spelling!r} is a built-in backend's")
+        if not callable(connect):
+            raise ValueError(f"card backend {key!r} needs a callable connect")
+        for hook_name, hook in (("status", status), ("on_select", on_select), ("on_deselect", on_deselect), ("atr", atr)):
+            if hook is not None and not callable(hook):
+                raise ValueError(f"card backend {key!r}: {hook_name} must be callable")
+        shown_label = str(label or "").strip() or key
+        shown_reader = str(reader_name or "").strip() or shown_label
+        backend = PluginCardBackend(
+            name=key,
+            label=shown_label[:60],
+            connect=connect,
+            reader_name=shown_reader[:128],
+            status=status,
+            on_select=on_select,
+            on_deselect=on_deselect,
+            aliases=tuple(spellings[1:]),
+            provider=str(provider or ""),
+            atr=atr,
+        )
+        with self._lock:
+            for spelling in spellings:
+                if spelling in self._backends or spelling in self._aliases:
+                    raise ValueError(f"card backend name {spelling!r} is already registered")
+            if len(self._backends) >= MAX_PLUGIN_CARD_BACKENDS:
+                raise ValueError(f"at most {MAX_PLUGIN_CARD_BACKENDS} plugin card backends")
+            self._backends[key] = backend
+            for alias in backend.aliases:
+                self._aliases[alias] = key
+        return backend
+
+    def get(self, name: str) -> PluginCardBackend | None:
+        text = str(name or "").strip().lower()
+        with self._lock:
+            backend = self._backends.get(text)
+            if backend is None and text in self._aliases:
+                backend = self._backends.get(self._aliases[text])
+            return backend
+
+    def backends(self) -> list[PluginCardBackend]:
+        with self._lock:
+            return [self._backends[key] for key in sorted(self._backends)]
+
+
+_BACKEND_REGISTRY: tuple[int, CardBackendRegistry] | None = None
+_BACKEND_REGISTRY_LOCK = threading.Lock()
+# The registry being filled on this thread: a provider whose ``extend_target``
+# (or ``health``) asks for the backend setting gets it as it stands so far
+# instead of re-entering the build.
+_BACKEND_REGISTRY_BUILDING = threading.local()
+
+
+def plugin_card_backends() -> CardBackendRegistry:
+    """The card backends the loaded plugins add, collected once per plugin manager.
+
+    Built on first use, after the plugin gate has latched; a manager reset
+    (``reset_plugin_manager_for_tests``) builds it again. Without the plugin
+    runtime (the standalone MCP package vendors this module alone) the
+    registry is empty.
+    """
+    global _BACKEND_REGISTRY
+    try:
+        from yggdrasim_common.plugin_runtime import ensure_plugins_loaded, extend_target_with_plugins
+    except ImportError:
+        return CardBackendRegistry()
+    building = getattr(_BACKEND_REGISTRY_BUILDING, "registry", None)
+    if building is not None:
+        return building
+    # Loaded (and the manager's own lock released) before this module's lock
+    # is taken, so the two locks are never held in the opposite order.
+    manager_identity = id(ensure_plugins_loaded())
+    cached = _BACKEND_REGISTRY
+    if cached is not None and cached[0] == manager_identity:
+        return cached[1]
+    with _BACKEND_REGISTRY_LOCK:
+        cached = _BACKEND_REGISTRY
+        if cached is not None and cached[0] == manager_identity:
+            return cached[1]
+        registry = CardBackendRegistry()
+        _BACKEND_REGISTRY_BUILDING.registry = registry
+        try:
+            extend_target_with_plugins(registry)
+        finally:
+            _BACKEND_REGISTRY_BUILDING.registry = None
+        _BACKEND_REGISTRY = (manager_identity, registry)
+        return registry
+
+
+def reset_card_backend_registry_for_tests() -> None:
+    """Drop the cached registry so the next lookup asks the plugins again."""
+    global _BACKEND_REGISTRY
+    with _BACKEND_REGISTRY_LOCK:
+        _BACKEND_REGISTRY = None
+
+
+def _builtin_card_backend(text: str) -> str:
+    if text in _READER_ALIASES:
+        return CARD_BACKEND_READER
+    if text in _SIM_ALIASES:
+        return CARD_BACKEND_SIM
+    return ""
+
+
+def _plugin_card_backend_name(text: str) -> str:
+    if len(text) == 0:
+        return ""
+    backend = plugin_card_backends().get(text)
+    return backend.name if backend is not None else ""
+
+
 def normalize_card_backend(value: Any, default: str = CARD_BACKEND_READER) -> str:
     """Canonicalise a backend specifier string to one of the known backend types."""
     text = str(value or "").strip().lower()
     if len(text) == 0:
         return str(default or CARD_BACKEND_READER).strip().lower() or CARD_BACKEND_READER
-    if text in ("reader", "pcsc", "real", "physical", "card"):
-        return CARD_BACKEND_READER
-    if text in ("sim", "simulated", "simulator", "virtual", "mock"):
-        return CARD_BACKEND_SIM
+    builtin = _builtin_card_backend(text)
+    if len(builtin) > 0:
+        return builtin
+    plugin_name = _plugin_card_backend_name(text)
+    if len(plugin_name) > 0:
+        return plugin_name
     return str(default or CARD_BACKEND_READER).strip().lower() or CARD_BACKEND_READER
 
 
@@ -82,11 +276,34 @@ def _normalize_card_backend_value(value: Any) -> str:
     text = str(value or "").strip().lower()
     if len(text) == 0:
         return ""
-    if text in ("reader", "pcsc", "real", "physical", "card"):
-        return CARD_BACKEND_READER
-    if text in ("sim", "simulated", "simulator", "virtual", "mock"):
-        return CARD_BACKEND_SIM
-    return ""
+    builtin = _builtin_card_backend(text)
+    if len(builtin) > 0:
+        return builtin
+    return _plugin_card_backend_name(text)
+
+
+def is_known_card_backend(value: Any) -> bool:
+    """True when *value* names ``reader``, ``sim`` or a loaded plugin's backend."""
+    return len(_normalize_card_backend_value(value)) > 0
+
+
+def available_card_backends() -> list[dict[str, Any]]:
+    """Every backend the selector offers: the two built-in ones, then the plugins' in name order."""
+    rows: list[dict[str, Any]] = [
+        {"name": CARD_BACKEND_READER, "label": "Reader", "plugin": False, "virtual": False, "reader_name": ""},
+        {"name": CARD_BACKEND_SIM, "label": "SIM", "plugin": False, "virtual": True, "reader_name": SIMULATED_READER_NAME},
+    ]
+    for backend in plugin_card_backends().backends():
+        rows.append(
+            {
+                "name": backend.name,
+                "label": backend.label,
+                "plugin": True,
+                "virtual": True,
+                "reader_name": backend.reader_name,
+            }
+        )
+    return rows
 
 
 def _card_backend_settings_path() -> str:
@@ -198,10 +415,36 @@ def get_card_backend(default: str = CARD_BACKEND_READER) -> str:
     return _get_persisted_card_backend(default=default)
 
 
+def _run_backend_hook(backend: PluginCardBackend | None, hook_name: str) -> None:
+    if backend is None:
+        return
+    hook = getattr(backend, hook_name, None)
+    if hook is None:
+        return
+    # Plugin contract: a hook that fails is logged; the selection stands.
+    try:
+        hook()
+    except Exception as hook_error:  # noqa: BLE001
+        _LOGGER.warning(
+            "card_backend: %s hook of backend %r failed (%s: %s).",
+            hook_name, backend.name, hook_error.__class__.__name__, hook_error,
+        )
+
+
 def set_card_backend(backend: str, *, persist: bool = True) -> str:
-    """Write the active card-backend choice to the runtime config."""
+    """Write the active card-backend choice to the runtime config.
+
+    Switching away from a plugin backend runs its ``on_deselect`` hook and
+    switching to one runs its ``on_select`` hook; re-selecting the active
+    backend runs neither.
+    """
     normalized = normalize_card_backend(backend)
+    previous = get_card_backend()
+    if previous != normalized:
+        _run_backend_hook(active_plugin_card_backend(), "on_deselect")
     os.environ[CARD_BACKEND_ENV] = normalized
+    if previous != normalized:
+        _run_backend_hook(active_plugin_card_backend(), "on_select")
     if persist:
         try:
             _persist_card_backend(normalized)
@@ -231,7 +474,25 @@ def get_card_backend_source() -> str:
 
 
 def is_simulated_card_backend() -> bool:
+    """True for the Python simulator alone (``sim``); a plugin backend is not it."""
     return get_card_backend() == CARD_BACKEND_SIM
+
+
+def active_plugin_card_backend() -> PluginCardBackend | None:
+    """The plugin backend the selector names now, or None for ``reader`` and ``sim``."""
+    backend = get_card_backend()
+    if backend in (CARD_BACKEND_READER, CARD_BACKEND_SIM):
+        return None
+    return plugin_card_backends().get(backend)
+
+
+def is_virtual_card_backend() -> bool:
+    """True when no PC/SC reader is in use: the simulator or a plugin backend.
+
+    Then there is one card behind one reader name (:func:`virtual_reader_name`)
+    and every connection reaches it, whatever reader it names.
+    """
+    return is_simulated_card_backend() or active_plugin_card_backend() is not None
 
 
 #: The reader the GUI lists while the SIM backend is selected. Every
@@ -240,9 +501,23 @@ def is_simulated_card_backend() -> bool:
 SIMULATED_READER_NAME = "YggdraSIM Simulator"
 
 
+def virtual_reader_name() -> str:
+    """The one reader name of the active virtual backend; "" with the reader backend."""
+    if is_simulated_card_backend():
+        return SIMULATED_READER_NAME
+    backend = active_plugin_card_backend()
+    return backend.reader_name if backend is not None else ""
+
+
 def is_simulated_reader_name(reader_name: str) -> bool:
     """True for the simulator's reader name while the SIM backend is selected."""
     return is_simulated_card_backend() and str(reader_name or "").strip() == SIMULATED_READER_NAME
+
+
+def is_virtual_reader_name(reader_name: str) -> bool:
+    """True for the active virtual backend's reader name (the simulator's or a plugin's)."""
+    name = virtual_reader_name()
+    return len(name) > 0 and str(reader_name or "").strip() == name
 
 
 def get_default_sim_quirks_path() -> str:
@@ -758,6 +1033,17 @@ def _resolve_card_relay_url() -> tuple[str, str]:
     return marker_url, "marker"
 
 
+def card_relay_configured() -> bool:
+    """True when YGGDRASIM_CARD_RELAY_URL names a card relay.
+
+    Every connection then goes to that relay, whatever reader it names, and a
+    relay that cannot be reached is an error: no local reader is taken in its
+    place (:func:`create_card_connection`). A relay found only through the
+    runtime marker does fall back to a local reader, so it does not count here.
+    """
+    return len(_normalize_card_relay_url(os.environ.get(CARD_RELAY_URL_ENV, ""))) > 0
+
+
 def _resolve_card_relay_token(*, allow_marker: bool) -> str:
     """Resolve the bearer token for the card relay client.
 
@@ -920,6 +1206,7 @@ class RelayCardConnection:
         auth_token: str = "",
         session_id: str = "",
         lease_token: str = "",
+        esim_port: int | str | None = None,
     ):
         normalized_endpoint = _normalize_card_relay_url(endpoint)
         if len(normalized_endpoint) == 0:
@@ -942,6 +1229,14 @@ class RelayCardConnection:
         # a shell session and whatever touches the card next.
         self._session_id = str(session_id or "").strip() or _mint_card_relay_session_id()
         self._session_announced = False
+        # The eSIM port this connection reaches on the far side's card session
+        # (yggdrasim_common/esim_ports.py); None sends no port, as before ports.
+        self._esim_port: int | str | None = None
+        if esim_port is not None:
+            from .esim_ports import parse_esim_port
+
+            self._esim_port = parse_esim_port(esim_port)
+        self._esim_generation: int | None = None
 
     @property
     def session_id(self) -> str:
@@ -958,11 +1253,35 @@ class RelayCardConnection:
         """Return the card lease this connection presents (or empty)."""
         return self._lease_token
 
+    @property
+    def esim_port(self) -> int | str | None:
+        """The eSIM port sent with every request, or None."""
+        return self._esim_port
+
+    @property
+    def esim_generation(self) -> int | None:
+        """The far side's card session generation as its /status last reported it, or None."""
+        return self._esim_generation
+
+    def _port_fields(self) -> dict[str, Any]:
+        if self._esim_port is None:
+            return {}
+        return {"port": self._esim_port}
+
     def connect(self, protocol: Any = None) -> None:
         """Connect to the physical card via the configured PCSC or serial backend."""
         del protocol
         payload = self._request_json(self._status_url, method="GET")
         atr_hex = str(payload.get("atr", "") or "").strip()
+        esim_status = payload.get("esim")
+        if self._esim_port is not None and isinstance(esim_status, dict):
+            # A port's ATR is its LSE's, from reset LSE (TS 102 221 v18.4 clause 11.1.25),
+            # once the far side has opened the port; before that the card's.
+            generation = esim_status.get("generation")
+            self._esim_generation = int(generation) if isinstance(generation, int) else None
+            port_atrs = esim_status.get("atrs")
+            if isinstance(port_atrs, dict):
+                atr_hex = str(port_atrs.get(str(self._esim_port), "") or atr_hex).strip()
         try:
             self._atr = list(bytes.fromhex(atr_hex)) if len(atr_hex) > 0 else []
         except ValueError as exc:
@@ -990,7 +1309,7 @@ class RelayCardConnection:
             self._request_json(
                 self._card_reset_url,
                 method="POST",
-                request_json={"sessionId": self._session_id, "boundary": "end"},
+                request_json={"sessionId": self._session_id, "boundary": "end", **self._port_fields()},
             )
         except Exception as relay_error:  # noqa: BLE001 - teardown must not raise
             _LOGGER.debug(
@@ -1016,6 +1335,7 @@ class RelayCardConnection:
             request_json={
                 "apdu": apdu_bytes.hex().upper(),
                 "sessionId": self._session_id,
+                **self._port_fields(),
             },
         )
         # Marked only after the first APDU is accepted, so a session
@@ -1034,6 +1354,32 @@ class RelayCardConnection:
         except ValueError as exc:
             raise RuntimeError(f"Card relay response contained invalid hex fields: {payload}") from exc
         return data, sw1, sw2
+
+    def esim_port_reset(self) -> bytes:
+        """Reset LSE on this connection's port on the far side (TS 102 221 v18.4 clause 11.1.25).
+
+        The far side's card session sends it; the other ports are untouched.
+        Returns the LSE's ATR. Only for a connection with a port: a reset of the
+        whole card is the relay's physical reset, which this never asks for.
+        """
+        if self._esim_port is None:
+            raise RuntimeError("This relay connection has no eSIM port to reset.")
+        payload = self._request_json(
+            self._card_reset_url,
+            method="POST",
+            request_json={"sessionId": self._session_id, **self._port_fields()},
+        )
+        atr_hex = str(payload.get("atr", "") or "").strip()
+        try:
+            atr = bytes.fromhex(atr_hex) if len(atr_hex) > 0 else b""
+        except ValueError as exc:
+            raise RuntimeError(f"Card relay returned invalid ATR hex: {atr_hex}") from exc
+        generation = payload.get("generation")
+        if isinstance(generation, int):
+            self._esim_generation = generation
+        self._atr = list(atr)
+        self._connected = True
+        return atr
 
     def _request_json(self, url: str, *, method: str, request_json: dict[str, Any] | None = None) -> dict[str, Any]:
         # Only pass the header argument when a lease is actually held, so
@@ -1054,6 +1400,9 @@ class RelayCardConnection:
 def describe_card_backend() -> str:
     """Return a multi-line human-readable description of the current backend configuration."""
     backend = get_card_backend()
+    plugin_backend = active_plugin_card_backend()
+    if plugin_backend is not None:
+        return _describe_plugin_card_backend(plugin_backend)
     if backend != CARD_BACKEND_SIM:
         return CARD_BACKEND_READER
     quirks_path = get_sim_quirks_path()
@@ -1068,7 +1417,204 @@ def describe_card_backend() -> str:
     return f"{CARD_BACKEND_SIM} [{', '.join(extras)}]"
 
 
+def _describe_plugin_card_backend(backend: PluginCardBackend) -> str:
+    if backend.status is None:
+        return backend.name
+    # A status line is informative only; a plugin that cannot answer leaves the bare name.
+    try:
+        status_text = " ".join(str(backend.status() or "").split())
+    except Exception as status_error:  # noqa: BLE001
+        status_text = f"status unavailable: {status_error.__class__.__name__}"
+    if len(status_text) == 0:
+        return backend.name
+    return f"{backend.name} [{status_text[:120]}]"
+
+
+def esim_session_key(
+    *,
+    reader_index: int = 0,
+    reader_name: str = "",
+    readers_func: Callable[[], Any] | None = None,
+) -> str:
+    """The reader name a card session is registered under (yggdrasim_common/esim_ports.py).
+
+    The virtual backend's one reader, a named reader, the relay, or the PC/SC reader at
+    *reader_index*; "" when none can be named.
+    """
+    virtual_name = virtual_reader_name()
+    if len(virtual_name) > 0:
+        return virtual_name
+    name = str(reader_name or "").strip()
+    if len(name) == 0 and reader_index == 0:
+        name = str(os.environ.get(PINNED_READER_ENV) or "").strip()
+    if len(name) > 0:
+        return name
+    relay_url, _relay_source = _resolve_card_relay_url()
+    if len(relay_url) > 0:
+        return f"relay:{relay_url}"
+    try:
+        if readers_func is None:
+            from smartcard.System import readers as readers_func
+        found = list(readers_func() or [])
+    except Exception:  # noqa: BLE001 -- without an enumeration there is no name
+        return ""
+    if 0 <= reader_index < len(found):
+        return str(found[reader_index])
+    return ""
+
+
+def esim_session_for(
+    *,
+    reader_index: int = 0,
+    reader_name: str = "",
+    readers_func: Callable[[], Any] | None = None,
+):
+    """The card session open in this process for that reader, or None (never begins one)."""
+    from .esim_ports import esim_card_sessions
+
+    sessions = esim_card_sessions()
+    if len(sessions) == 0:
+        return None
+    key = esim_session_key(reader_index=reader_index, reader_name=reader_name, readers_func=readers_func)
+    session = sessions.get(key)
+    if session is None or session.closed:
+        return None
+    return session
+
+
 def create_card_connection(
+    *,
+    reader_index: int = 0,
+    protocol: Any = None,
+    readers_func: Callable[[], Any] | None = None,
+    reader_name: str = "",
+    esim_port: int | str | None = None,
+    esim_preagreed: str = "",
+):
+    """Create and return a live card connection using the configured backend.
+
+    *reader_name*, when it names a registered remote reader, selects that
+    reader's relay ahead of any ambient relay configuration: it is a
+    per-request choice, while the env var and the runtime marker are
+    process-wide defaults.
+
+    *esim_port* (a port number or ``"isdr"``) asks for a port of the reader's card
+    session (yggdrasim_common/esim_ports.py), begun here when there is none; a card
+    whose ATR offers no LSIs gets port 0 as today and a refusal for any other port.
+    Without a port, a card session open for the reader gives its port 0, the port the
+    card selects at the start of a card session (TS 102 221 v18.4 §11.1.25.1); without
+    one the connection is today's. *esim_preagreed* (``A1:3``) takes a pre-agreed LSI
+    configuration in place of configure LSIs (TS 102 221 v18.4 §7.5).
+    """
+    if esim_port is None:
+        # A GUI action's port (esim_ports.ACTION_ESIM_PORT), else a shell's --esim-port
+        # (yggdrasim_common/esim_port_args.py), reaches every connection it opens.
+        from .esim_port_args import env_esim_port, env_preagreed
+        from .esim_ports import ACTION_ESIM_PORT
+
+        esim_port = ACTION_ESIM_PORT.get()
+        if esim_port is None:
+            esim_port = env_esim_port()
+        esim_preagreed = esim_preagreed or env_preagreed()
+    if esim_port is None:
+        session = esim_session_for(reader_index=reader_index, reader_name=reader_name, readers_func=readers_func)
+        if session is not None:
+            view = session.view(0)
+            view.connect()
+            return view
+        return _create_raw_card_connection(
+            reader_index=reader_index, protocol=protocol, readers_func=readers_func, reader_name=reader_name
+        )
+    from . import esim_ports
+
+    relay_connection = _relay_port_connection(
+        reader_index=reader_index, protocol=protocol, reader_name=reader_name, esim_port=esim_port
+    )
+    if relay_connection is not None:
+        return relay_connection
+    key = esim_session_key(reader_index=reader_index, reader_name=reader_name, readers_func=readers_func)
+    if len(key) == 0:
+        raise RuntimeError("No smart card readers found.")
+    from .esim_port_args import env_modes, env_preagreed
+
+    esim_preagreed = esim_preagreed or env_preagreed()
+    preagreed = esim_ports.parse_preagreed(esim_preagreed) if len(str(esim_preagreed or "").strip()) > 0 else None
+    modes = env_modes() or esim_ports.DEFAULT_PROPOSED_MODES
+    hold_lock = False
+    if len(virtual_reader_name()) == 0:
+        from .reader_claims import is_local_reader
+
+        hold_lock = not key.startswith("relay:") and is_local_reader(key)
+    return esim_ports.connection_for_port(
+        lambda: _create_raw_card_connection(
+            reader_index=reader_index, protocol=protocol, readers_func=readers_func, reader_name=reader_name
+        ),
+        key,
+        esim_port,
+        hold_reader_lock=hold_lock,
+        preagreed=preagreed,
+        modes=modes,
+    )
+
+
+def _relay_port_connection(
+    *,
+    reader_index: int = 0,
+    protocol: Any = None,
+    reader_name: str = "",
+    esim_port: int | str,
+):
+    """A relay connection that sends *esim_port* to the far side, when the card is behind a relay; else None.
+
+    The card session of a card behind a relay is the far side's (the HIL bridge or
+    the card bridge with ``--esim``): this process sends the port with every request
+    and runs no session of its own over the relay (design yggdrasim-mep.md 7.5).
+    The relay is chosen as :func:`_create_raw_card_connection` chooses it: a named
+    remote reader, then the relay URL; the simulator, a plugin backend and the
+    virtual reader are never behind a relay. A relay from the runtime marker that
+    does not answer gives None, so the local reader is used as without a port.
+    """
+    from .apdu_recorder import wrap_connection
+    from . import esim_ports
+    from .remote_readers import lookup_remote_reader
+
+    port = esim_ports.parse_esim_port(esim_port)
+    if is_simulated_card_backend() or active_plugin_card_backend() is not None or len(virtual_reader_name()) > 0:
+        return None
+    name = str(reader_name or "").strip()
+    if len(name) == 0 and reader_index == 0:
+        name = str(os.environ.get(PINNED_READER_ENV) or "").strip()
+    remote_binding = lookup_remote_reader(name)
+    if remote_binding is not None:
+        remote_connection = RelayCardConnection(
+            remote_binding.relay_url, auth_token=remote_binding.auth_token, esim_port=port
+        )
+        remote_connection.connect(protocol)
+        return wrap_connection(remote_connection, source=f"remote-reader:{remote_binding.name}")
+    if len(name) > 0:
+        # A named local reader is reached locally, as without a port.
+        return None
+    relay_url, relay_source = _resolve_card_relay_url()
+    if len(relay_url) == 0:
+        return None
+    relay_token = _resolve_card_relay_token(allow_marker=relay_source == "marker")
+    relay_connection = RelayCardConnection(relay_url, auth_token=relay_token, esim_port=port)
+    try:
+        relay_connection.connect(protocol)
+    except Exception as relay_error:
+        if relay_source == "env":
+            raise
+        _LOGGER.info(
+            "card_backend: relay %s unreachable (%s: %s); falling back to local reader.",
+            relay_url,
+            relay_error.__class__.__name__,
+            relay_error,
+        )
+        return None
+    return wrap_connection(relay_connection, source=f"relay#{reader_index}")
+
+
+def _create_raw_card_connection(
     *,
     reader_index: int = 0,
     protocol: Any = None,
@@ -1078,15 +1624,17 @@ def create_card_connection(
     # Defer the import so the recorder module isn't dragged in until a
     # connection is actually being created -- keeps cold-start cheap for
     # CLI tools that never touch a card.
-    """Create and return a live card connection using the configured backend.
-
-    *reader_name*, when it names a registered remote reader, selects that
-    reader's relay ahead of any ambient relay configuration: it is a
-    per-request choice, while the env var and the runtime marker are
-    process-wide defaults.
-    """
     from .apdu_recorder import wrap_connection
     from .remote_readers import lookup_remote_reader
+
+    # A shell the GUI terminal starts carries the top-bar reader in
+    # YGGDRASIM_READER. It stands in only where the caller chose nothing (no
+    # name, the default index), and a reader of that name has to be there:
+    # another card is never taken in its place.
+    pinned_reader = ""
+    if len(str(reader_name or "").strip()) == 0 and reader_index == 0:
+        pinned_reader = str(os.environ.get(PINNED_READER_ENV) or "").strip()
+        reader_name = pinned_reader
 
     if is_simulated_card_backend():
         from SIMCARD.connection import SimulatedCardConnection
@@ -1094,6 +1642,15 @@ def create_card_connection(
         connection = SimulatedCardConnection()
         connection.connect(protocol)
         return wrap_connection(connection, source="simulator")
+
+    plugin_backend = active_plugin_card_backend()
+    if plugin_backend is not None:
+        # The plugin's card answers whatever reader is named, as the
+        # simulator does; a remote or PC/SC reader is not reached.
+        plugin_connection = plugin_backend.connect(protocol=protocol, reader_name=reader_name)
+        if plugin_connection is None:
+            raise RuntimeError(f"card backend {plugin_backend.name!r} returned no connection.")
+        return wrap_connection(plugin_connection, source=f"backend:{plugin_backend.name}")
 
     remote_binding = lookup_remote_reader(reader_name)
     if remote_binding is not None:
@@ -1142,6 +1699,14 @@ def create_card_connection(
     reader_list = readers_func()
     if len(reader_list) == 0:
         raise RuntimeError("No smart card readers found.")
+    if len(pinned_reader) > 0:
+        names = [str(reader) for reader in reader_list]
+        if pinned_reader not in names:
+            raise RuntimeError(
+                f"Reader {pinned_reader!r} ({PINNED_READER_ENV}) is not attached. "
+                f"Detected readers: {', '.join(names)}."
+            )
+        reader_index = names.index(pinned_reader)
     if reader_index < 0 or reader_index >= len(reader_list):
         raise RuntimeError(
             f"Reader index {reader_index} is out of range. Detected readers: {len(reader_list)}."

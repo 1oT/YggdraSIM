@@ -21,9 +21,18 @@ from typing import Tuple, Optional, Dict, Any, List
 from yggdrasim_common import secured_packet
 from yggdrasim_common.stk_terminal import terminal_profile_apdu
 from yggdrasim_common.card_backend import (
+    PINNED_READER_ENV,
+    card_relay_configured,
     create_card_connection,
-    is_simulated_card_backend,
+    is_virtual_card_backend,
 )
+
+
+def _pinned_reader() -> str:
+    """The reader the GUI terminal pinned for this shell (YGGDRASIM_READER), or ''."""
+    import os
+
+    return str(os.environ.get(PINNED_READER_ENV) or "").strip()
 
 if __package__:
     from .config import ConfigManager
@@ -51,6 +60,20 @@ except ImportError:
 # kept raising them could not hold the shell.
 _EVENT_LIST_ANSWER_LIMIT = 8
 
+# TS 101 220 v19 Table 7.18: the Command Scripting templates ('AA' definite,
+# 'AE' indefinite length coding) and the Response Scripting templates ('AB',
+# 'AF') of the expanded remote format.
+_COMMAND_SCRIPTING_TAGS = (0xAA, 0xAE)
+_RESPONSE_SCRIPTING_DEFINITE = 0xAB
+_RESPONSE_SCRIPTING_INDEFINITE = 0xAF
+# TS 101 220 v19 Table 7.20: the objects of a Response Scripting template.
+# The R-APDU is a COMPREHENSION-TLV whose CR flag is 0 here.
+_RESPONSE_OBJECT_COUNT = 0x80
+_RESPONSE_OBJECT_R_APDU = 0x23
+_RESPONSE_OBJECT_IMMEDIATE_ACTION = 0x81
+_RESPONSE_OBJECT_SCRIPT_CHAINING = 0x83
+_RESPONSE_OBJECT_BAD_FORMAT = 0x90
+
 
 class Transport:
     def __init__(self, config: ConfigManager):
@@ -60,29 +83,32 @@ class Transport:
         self._stk_bootstrap_trace: List[Dict[str, Any]] = []
         self._stk_bootstrap_trace_printed = False
 
+    NO_READER_NAMED = (
+        "No reader named: start the OTA shell with --reader <name>, or 'set reader_name <name>' "
+        "(a PC/SC or Remote Lab reader name). A PC/SC index is taken only when given for this "
+        "run, with --reader-index <n> or 'set reader_idx <n>'."
+    )
+
     def connect(self, protocol=None, verbose: bool = False) -> bool:
         """Connect to the reader or simulated card backend; return True on success."""
-        if not PYSCRARD_AVAIL and not is_simulated_card_backend():
+        if not PYSCRARD_AVAIL and not is_virtual_card_backend():
             print(f"{Colors.FAIL}[!] pyscard library missing.{Colors.ENDC}")
             return False
         try:
             idx = self.cfg.get_int("reader_idx")
-            # ``reader_name`` is set beside ``reader_idx`` when the operator
-            # picked a registered remote reader; it has no PC/SC ordinal, so
-            # the name is what selects its relay.
             data = getattr(self.cfg, "data", None)
             reader_name = str(data.get("reader_name", "") if isinstance(data, dict) else "")
-            if reader_name and idx < 0:
-                from yggdrasim_common.remote_readers import is_remote_reader
-
-                # The name outlived its link (a persisted config, or a rig
-                # released elsewhere). Say so, rather than letting a -1 index
-                # fall through to PC/SC and read as "reader out of range".
-                if not is_remote_reader(reader_name):
-                    raise RuntimeError(
-                        f"remote reader {reader_name!r} is not connected; "
-                        "connect it from Remote Lab first"
-                    )
+            given_index = str(data.get("reader_idx", "") if isinstance(data, dict) else "0").strip()
+            if is_virtual_card_backend():
+                reader_name = ""
+            elif reader_name:
+                idx, reader_name = self._resolve_reader(reader_name, idx)
+            elif len(given_index) == 0 and not _pinned_reader() and not card_relay_configured():
+                # The GUI terminal's top-bar reader (YGGDRASIM_READER) names one
+                # for a shell it starts; create_card_connection takes it. A card
+                # relay named in YGGDRASIM_CARD_RELAY_URL takes every connection.
+                print(f"{Colors.FAIL}[!] {self.NO_READER_NAMED}{Colors.ENDC}")
+                return False
             self.conn = create_card_connection(
                 reader_index=idx, protocol=protocol, reader_name=reader_name
             )
@@ -96,7 +122,116 @@ class Transport:
             print(f"{Colors.FAIL}[!] Connection error: {e}{Colors.ENDC}")
             return False
 
+    @staticmethod
+    def _resolve_reader(reader_name: str, idx: int) -> Tuple[int, str]:
+        """Return ``(index, remote name)`` for a reader named in ``reader_name``.
+
+        A name is a registered remote reader or a PC/SC reader matched
+        exactly (``resolve_reader_name``, the rule every shell shares); PC/SC
+        indices move when a reader driver is loaded, so the name is resolved
+        at each connect. A name that matches nothing raises before any APDU.
+        """
+        from yggdrasim_common.remote_readers import (
+            REMOTE_READER_INDEX,
+            is_remote_reader,
+            resolve_reader_name,
+        )
+
+        if idx < 0 and not is_remote_reader(reader_name):
+            # The name of a remote reader outlived its link (a persisted
+            # config, or a rig released elsewhere).
+            raise RuntimeError(
+                f"remote reader {reader_name!r} is not connected; "
+                "connect it from Remote Lab first"
+            )
+        index, resolved = resolve_reader_name(reader_name)
+        if index == REMOTE_READER_INDEX:
+            return index, resolved
+        return index, ""
+
+    # SGP.02 v4.3 clause 2.2.3 (the ISD-R's AID) and SGP.22 v3.1 clause 5.7.20 (ES10c
+    # GetEID: GetEuiccDataRequest with the tag list '5A').
+    ISD_R_AID = "A0000005591010FFFFFFFF8900000100"
+    GET_EID_REQUEST = "BF3E035C015A"
+
+    def card_identities(self, port: Optional[int] = None) -> Dict[str, str]:
+        """The ICCID of the enabled profile and the EID, read once per connection.
+
+        The ICCID is EF.ICCID of the profile enabled on this connection's
+        port; the EID comes from the ISD-R on a logical channel of its own,
+        so the basic channel's selection is left as it was. A card that is
+        no eUICC has no EID (''). When *port* names an eSIM Port (Multiple
+        Enabled Profiles, SGP.22 v3.1 clause 2.12), the ICCID is that of the
+        profile GetProfilesInfo shows enabled on it (SCP80/counters.py).
+        """
+        cached = getattr(self, "_card_identities", None)
+        if cached is not None and getattr(self, "_card_identities_port", None) == port:
+            return dict(cached)
+        identities = {"iccid": "", "eid": ""}
+        if self.conn is None and not self.connect():
+            return identities
+        if port is None:
+            identities["iccid"] = self.read_iccid()
+            identities["eid"] = self._read_eid()
+        else:
+            from SCP80.counters import read_card_identities
+
+            identities = read_card_identities(self._identity_send, port)
+        self._card_identities = dict(identities)
+        self._card_identities_port = port
+        return identities
+
+    def _identity_send(self, apdu_hex: str) -> Tuple[bytes, int]:
+        data, sw = self.transmit(apdu_hex, silent=True, log_tx=False, log_rx=False)
+        return self._read_response_chain(data, sw)
+
+    def _read_eid(self) -> str:
+        data, sw = self.transmit("0070000001", silent=True, log_tx=False, log_rx=False)
+        if sw != 0x9000 or len(data) != 1 or not 1 <= data[0] <= 3:
+            return ""
+        channel = data[0]
+        try:
+            aid = self.ISD_R_AID
+            _, sw = self.transmit(
+                f"{channel:02X}A40400{len(aid) // 2:02X}{aid}00",
+                silent=True,
+                log_tx=False,
+                log_rx=False,
+            )
+            if (sw >> 8) not in (0x90, 0x61):
+                return ""
+            request = self.GET_EID_REQUEST
+            data, sw = self.transmit(
+                f"{0x80 | channel:02X}E29100{len(request) // 2:02X}{request}00",
+                silent=True,
+                log_tx=False,
+                log_rx=False,
+            )
+            data, sw = self._read_response_chain(data, sw)
+            if sw != 0x9000:
+                return ""
+            return self._eid_from_euicc_data(data)
+        finally:
+            self.transmit(f"007080{channel:02X}", silent=True, log_tx=False, log_rx=False)
+
+    @classmethod
+    def _eid_from_euicc_data(cls, data: bytes) -> str:
+        root = cls._read_ber_tlv(bytes(data or b""), 0)
+        if root is None or root[0] != bytes.fromhex("BF3E"):
+            return ""
+        offset = 0
+        body = root[1]
+        while offset < len(body):
+            parsed = cls._read_ber_tlv(body, offset)
+            if parsed is None:
+                return ""
+            tag, value, _raw, offset = parsed
+            if tag == b"\x5a" and len(value) == 16:
+                return value.hex().upper()
+        return ""
+
     def disconnect(self):
+        self._card_identities = None
         if self.conn:
             try:
                 self.conn.disconnect()
@@ -302,7 +437,11 @@ class Transport:
         self._stk_bootstrap_trace_printed = True
 
     def _send_single_ota_apdu(
-        self, apdu_hex: str, verbose: bool = False, require_por: bool = True
+        self,
+        apdu_hex: str,
+        verbose: bool = False,
+        require_por: bool = True,
+        command_format: Optional[str] = None,
     ) -> Dict[str, Any]:
         result = {
             "sw": None,
@@ -324,7 +463,7 @@ class Transport:
             self._settle_pending_proactive(result, pending, verbose)
             if por_data:
                 result["por"] = por_data.hex().upper()
-                result["por_decoded"] = self.decode_por(por_data, sw)
+                result["por_decoded"] = self.decode_por(por_data, sw, command_format=command_format, security=self._por_security())
                 result["delivered"] = True
                 return result
             if require_por:
@@ -346,7 +485,7 @@ class Transport:
             result["delivered"] = True
             if por_data:
                 result["por"] = por_data.hex().upper()
-                result["por_decoded"] = self.decode_por(por_data, sw)
+                result["por_decoded"] = self.decode_por(por_data, sw, command_format=command_format, security=self._por_security())
             elif require_por:
                 result["error"] = (
                     f"No POR returned by card (ENVELOPE answered {sw:04X}, "
@@ -357,7 +496,7 @@ class Transport:
         if sw == 0x9000:
             if data:
                 result["por"] = data.hex().upper()
-                result["por_decoded"] = self.decode_por(data, sw)
+                result["por_decoded"] = self.decode_por(data, sw, command_format=command_format, security=self._por_security())
                 result["delivered"] = True
                 return result
             if require_por:
@@ -371,9 +510,15 @@ class Transport:
         return result
 
     def send_ota_sequence(
-        self, apdu_hex_list: List[str], verbose: bool = False
+        self, apdu_hex_list: List[str], verbose: bool = False, payload_hex: str = ""
     ) -> Dict[str, Any]:
-        """Send a list of SCP80 OTA APDUs in sequence and return a result dict with SW and POR."""
+        """Send a list of SCP80 OTA APDUs in sequence and return a result dict with SW and POR.
+
+        *payload_hex* is the secured data the packet carries; its format
+        (``remote_command_format``) decides how the PoR's additional data is
+        read.
+        """
+        command_format = self.remote_command_format(payload_hex)
         result = {
             "sw": None,
             "por": None,
@@ -425,6 +570,7 @@ class Transport:
                 apdu_hex,
                 verbose=verbose,
                 require_por=require_por,
+                command_format=command_format,
             )
             result["segment_results"].append(segment_result)
             result["sw"] = segment_result.get("sw")
@@ -445,8 +591,29 @@ class Transport:
         result["delivered"] = True
         return result
 
-    def send_ota(self, apdu_hex: str, verbose: bool = False) -> Dict[str, Any]:
-        return self.send_ota_sequence([apdu_hex], verbose=verbose)
+    def send_ota(self, apdu_hex: str, verbose: bool = False, payload_hex: str = "") -> Dict[str, Any]:
+        return self.send_ota_sequence([apdu_hex], verbose=verbose, payload_hex=payload_hex)
+
+    @staticmethod
+    def remote_command_format(payload_hex) -> Optional[str]:
+        """'compact', 'expanded' or None for the secured data of a remote management command.
+
+        TS 102 226 v19 clause 5.3: b2b1 '00' in the first octet is the compact
+        format (it is a CLA); otherwise the first octet is a tag, and the
+        Command Scripting templates 'AA' (definite) and 'AE' (indefinite) of
+        TS 101 220 v19 Table 7.18 are the expanded format.
+        """
+        try:
+            raw = Utils.to_bytes(str(payload_hex or ""))
+        except ValueError:
+            return None
+        if len(raw) == 0:
+            return None
+        if raw[0] & 0x03 == 0x00:
+            return "compact"
+        if raw[0] in _COMMAND_SCRIPTING_TAGS:
+            return "expanded"
+        return None
 
     def _collect_por(
         self, initial_sw: int, verbose: bool = False, initial_data: bytes = b""
@@ -578,7 +745,32 @@ class Transport:
         return sw
 
     @classmethod
-    def decode_por(cls, fetch_body: bytes, fetch_sw=None) -> Dict[str, Any]:
+    def decode_por(
+        cls,
+        fetch_body: bytes,
+        fetch_sw=None,
+        command_format: Optional[str] = None,
+        *,
+        security: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Decode a PoR; *command_format* is the format of the command it answers.
+
+        TS 102 226 v19 clause 5.2.2 ties the response's format to the
+        command's, so a compact command's additional data is read by Table
+        5.1 and an expanded one's as a Response Scripting template. Without
+        *command_format* the data is read as a template when it opens with
+        'AB' or 'AF', else as compact.
+
+        *security* holds the command's ``spi``, ``kic_indicator``,
+        ``kid_indicator``, ``kic`` and ``kid``. With it the Response Packet is
+        deciphered and its checksum verified before anything is read (TS 102
+        225 v19 clause 5.2 Table 4, TS 31.115 v19 clause 4.4), by
+        ``SCP80.ota_local.por.open_response_packet``: under SPI2 b5 CNTR,
+        PCNTR, the status and the data are ciphertext, and with a checksum it
+        sits between the status and the data. ``security`` says what came of
+        it and ``counter_admitted`` whether the counter store may take the
+        PoR. Without it the packet is read as plain and is ``not checked``.
+        """
         decoded = {
             "valid": False,
             "fetch_sw": cls._format_sw(fetch_sw),
@@ -591,6 +783,8 @@ class Transport:
             "command_response": None,
             "command_sw": None,
             "por_carrier": None,
+            "response_format": None,
+            "response_data_error": None,
             "error": None,
         }
         raw = bytes(fetch_body or b"")
@@ -616,6 +810,8 @@ class Transport:
                 decoded["error"] = problem
                 return decoded
         decoded["response_packet"] = Utils.to_hex(response_packet)
+        decoded["security"] = "not checked"
+        decoded["counter_admitted"] = False
         if len(response_packet) < 13:
             decoded["error"] = (
                 "03.48 response packet shorter than RPL/RHL/TAR/CNTR/PCNTR/status."
@@ -623,32 +819,67 @@ class Transport:
             return decoded
 
         rpl = int.from_bytes(response_packet[0:2], "big")
-        rhl = response_packet[2] & 0xFF
+        rpl_matches = rpl == len(response_packet) - 2
+        pcntr = response_packet[11] & 0xFF
+        fields = response_packet
+        if security is not None:
+            from SCP80.ota_local import por as por_module
+
+            try:
+                opened = por_module.open_response_packet(response_packet, **security)
+            except (TypeError, ValueError) as error:
+                opened = {"security": "not checked", "plain": None, "error": f"the PoR does not open: {error}"}
+            decoded["security"] = opened.get("security")
+            if opened.get("error"):
+                decoded["security_error"] = opened["error"]
+            if opened.get("plain") is None:
+                decoded["error"] = opened.get("error") or "the Response Packet does not open."
+                return decoded
+            # CNTR to the data in clear and the padding taken off; RPL is the
+            # one the card sent, checked above against what it carries.
+            fields = bytes(opened["plain"])
+            pcntr = int(opened.get("pcntr") or 0)
+        rhl = fields[2] & 0xFF
         header_end = 3 + rhl
-        if rhl < 10 or len(response_packet) < header_end:
+        if rhl < 10 or len(fields) < header_end:
             decoded["error"] = (
                 "03.48 response packet has an unsupported response header length."
             )
             return decoded
 
-        status_code = response_packet[12] & 0xFF
-        response_data = response_packet[header_end:]
+        status_code = fields[12] & 0xFF
+        response_data = fields[header_end:]
+        if security is not None:
+            from SCP80.ota_local import por as por_module
+
+            decoded["counter_admitted"] = por_module.counter_admitted(
+                decoded["security"], security.get("spi", ""), f"{status_code:02X}"
+            )
         decoded.update(
             {
                 "valid": True,
                 "rpl": f"{rpl:04X}",
                 "rpl_expected": f"{max(len(response_packet) - 2, 0):04X}",
-                "rpl_matches": rpl == len(response_packet) - 2,
+                "rpl_matches": rpl_matches,
                 "rhl": f"{rhl:02X}",
-                "tar": Utils.to_hex(response_packet[3:6]),
-                "cntr": Utils.to_hex(response_packet[6:11]),
-                "pcntr": f"{response_packet[11] & 0xFF:02X}",
+                "tar": Utils.to_hex(fields[3:6]),
+                "cntr": Utils.to_hex(fields[6:11]),
+                "pcntr": f"{pcntr:02X}",
                 "status_code": f"{status_code:02X}",
                 "status_meaning": cls._por_status_meaning(status_code),
                 "response_data": Utils.to_hex(response_data),
             }
         )
-        if status_code == 0x00 and len(response_data) > 0:
+        expanded = command_format == "expanded"
+        if command_format is None:
+            expanded = response_data[:1] in (
+                bytes([_RESPONSE_SCRIPTING_DEFINITE]),
+                bytes([_RESPONSE_SCRIPTING_INDEFINITE]),
+            )
+        decoded["response_format"] = "expanded" if expanded else "compact"
+        if status_code == 0x00 and len(response_data) > 0 and expanded:
+            cls._decode_expanded_response(response_data, decoded)
+        elif status_code == 0x00 and len(response_data) > 0:
             # TS 102 226 table 5.1: one octet counting the commands the
             # script executed, then the two status octets of the last one,
             # then its response data. The status comes before the data, so
@@ -664,6 +895,115 @@ class Transport:
             else:
                 decoded["command_response"] = Utils.to_hex(body)
         return decoded
+
+    @classmethod
+    def _decode_expanded_response(cls, data: bytes, decoded: Dict[str, Any]) -> None:
+        """Read a Response Scripting template into *decoded* (TS 102 226 v19 clause 5.2.2).
+
+        Tables 5.10 and 5.10a: 'AB' with a definite length, or 'AF' '80'
+        closed by '00 00'; what follows the template is padding. The R-APDU
+        (TS 102 223 v18.3 clause 8.36) holds the data, then SW1 SW2; its
+        length may take more than one octet. A template that does not read
+        leaves ``response_data_error`` set and no command fields.
+        """
+        decoded.update(
+            {
+                "response_coding": None,
+                "r_apdus": [],
+                "immediate_action_response": None,
+                "script_chaining_response": None,
+                "bad_format": None,
+            }
+        )
+        objects, problem = cls._response_template_objects(bytes(data))
+        if objects is None:
+            decoded["response_data_error"] = problem
+            return
+        coding, entries = objects
+        decoded["response_coding"] = coding
+        r_apdus: List[Dict[str, str]] = []
+        command_count = None
+        for tag, value in entries:
+            if tag == _RESPONSE_OBJECT_COUNT:
+                if len(value) == 0:
+                    decoded["response_data_error"] = "the number of executed command TLV objects is empty."
+                    return
+                command_count = int.from_bytes(value, "big")
+            elif tag == _RESPONSE_OBJECT_R_APDU:
+                if len(value) < 2:
+                    decoded["response_data_error"] = "an R-APDU object is shorter than its status word."
+                    return
+                r_apdus.append({"data": Utils.to_hex(value[:-2]), "sw": Utils.to_hex(value[-2:])})
+            elif tag == _RESPONSE_OBJECT_IMMEDIATE_ACTION:
+                decoded["immediate_action_response"] = Utils.to_hex(value)
+            elif tag == _RESPONSE_OBJECT_SCRIPT_CHAINING:
+                decoded["script_chaining_response"] = Utils.to_hex(value)
+            elif tag == _RESPONSE_OBJECT_BAD_FORMAT:
+                decoded["bad_format"] = Utils.to_hex(value)
+            else:
+                decoded["response_data_error"] = (
+                    f"object '{tag:02X}' is not one of TS 101 220 v19 Table 7.20."
+                )
+                return
+        decoded["command_count"] = command_count
+        decoded["r_apdus"] = r_apdus
+        if len(r_apdus) > 0:
+            decoded["command_sw"] = r_apdus[-1]["sw"]
+            decoded["command_response"] = r_apdus[-1]["data"]
+
+    @classmethod
+    def _response_template_objects(cls, data: bytes):
+        """Return ``((coding, [(tag, value), ...]), "")`` for a template, or ``(None, why)``."""
+        if len(data) < 2:
+            return None, "the Response Scripting template is truncated."
+        tag = data[0]
+        if tag == _RESPONSE_SCRIPTING_INDEFINITE:
+            if data[1] != 0x80:
+                return None, "an 'AF' template has no indefinite length indicator '80'."
+            body = data[2:]
+            coding = "indefinite"
+        elif tag == _RESPONSE_SCRIPTING_DEFINITE:
+            length = cls._definite_length(data, 1)
+            if length is None:
+                return None, "the Response Scripting template's length does not read."
+            value_start, value_length = length
+            if value_start + value_length > len(data):
+                return None, "the Response Scripting template claims more octets than the PoR holds."
+            body = data[value_start : value_start + value_length]
+            coding = "definite"
+        else:
+            return None, f"the additional data opens with '{tag:02X}', not 'AB' or 'AF'."
+        entries = []
+        offset = 0
+        while offset < len(body):
+            if coding == "indefinite" and body[offset : offset + 2] == b"\x00\x00":
+                return (coding, entries), ""
+            if offset + 2 > len(body):
+                return None, "an object of the template is truncated."
+            length = cls._definite_length(body, offset + 1)
+            if length is None:
+                return None, "an object length of the template does not read."
+            value_start, value_length = length
+            if value_start + value_length > len(body):
+                return None, f"object '{body[offset]:02X}' claims more octets than the template holds."
+            entries.append((body[offset], body[value_start : value_start + value_length]))
+            offset = value_start + value_length
+        if coding == "indefinite":
+            return None, "an 'AF' template has no end of content '00 00'."
+        return (coding, entries), ""
+
+    @staticmethod
+    def _definite_length(data: bytes, offset: int):
+        """Return ``(value_start, length)`` for a BER length at *offset*, or None."""
+        if offset >= len(data):
+            return None
+        first = data[offset]
+        if first < 0x80:
+            return offset + 1, first
+        count = first & 0x7F
+        if count == 0 or count > 3 or offset + 1 + count > len(data):
+            return None
+        return offset + 1 + count, int.from_bytes(data[offset + 1 : offset + 1 + count], "big")
 
     @staticmethod
     def _format_sw(sw) -> str:
@@ -1012,6 +1352,20 @@ class Transport:
         if end > len(raw):
             return None
         return raw[start:tag_end], raw[cursor:end], raw[start:end], end
+
+    def _por_security(self) -> Optional[Dict[str, str]]:
+        """The settings a PoR is opened with (``decode_por``), or None when the SPI or a key does not read."""
+        values = {}
+        for key in ("spi", "kic_indicator", "kid_indicator", "kic", "kid"):
+            try:
+                text = str(self.cfg.get(key) or "").replace(" ", "")
+                bytes.fromhex(text)
+            except (KeyError, ValueError):
+                return None
+            values[key] = text
+        if len(values["spi"]) != 4 or len(values["kic_indicator"]) != 2 or len(values["kid_indicator"]) != 2:
+            return None
+        return values
 
     def _spi_expects_por(self) -> bool:
         """Return True when the active SPI requests a PoR from the card.

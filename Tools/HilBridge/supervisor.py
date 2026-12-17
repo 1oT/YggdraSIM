@@ -41,6 +41,7 @@ from .device_reset import (
     normalize_reset_mode,
     reset_simtrace_device,
 )
+from .atr_speed import DEFAULT_MODEM_MAX_TA1, format_modem_max_ta1, offered_atr
 from .main import add_bridge_runtime_arguments, build_bridge_config_from_args
 from .remote_card import (
     build_card_relay_lease_url,
@@ -1875,6 +1876,16 @@ class HilBridgeSupervisor:
             command.append("--card-trace")
         if getattr(bridge, "relay_session_reset_enabled", True) is False:
             command.append("--no-relay-session-reset")
+        # Only the operator's own --allow-envelope-injection on the supervisor
+        # sets it (no environment variable); the child is told the same.
+        if getattr(bridge, "envelope_injection_enabled", False) is True:
+            command.append("--allow-envelope-injection")
+        command.extend(
+            ["--modem-max-ta1", format_modem_max_ta1(getattr(bridge, "modem_max_ta1", DEFAULT_MODEM_MAX_TA1))]
+        )
+        esim_port = getattr(bridge, "esim_port", None)
+        if esim_port is not None:
+            command.extend(["--esim-port", str(int(esim_port))])
         # Card-source overrides -- when the operator has pinned a remote
         # ``yggdrasim-card-bridge`` URL on the supervisor, propagate it
         # to the spawned bridge subprocess so the card-stream feature
@@ -1917,13 +1928,31 @@ class HilBridgeSupervisor:
             "-n",
             str(self._remsim_client_slot()),
         ]
-        atr_hex = str(self._client_seed_atr_hex or "")
+        atr_hex = self._seed_atr_for_board(str(self._client_seed_atr_hex or ""))
         if len(atr_hex) > 0 and self._remsim_extra_args_include_atr(remsim.extra_args) is False:
             command.extend(["-a", atr_hex])
         if self._remsim_extra_args_include_usb_selector(remsim.extra_args) is False:
             command.extend(list(self._auto_remsim_usb_args(snapshot)))
         command.extend(list(remsim.extra_args))
         return command
+
+    def _seed_atr_for_board(self, card_atr_hex: str) -> str:
+        """The client's seed ATR with TA1 capped as the bridge caps its setAtrReq (atr_speed)."""
+        if len(card_atr_hex) == 0:
+            return ""
+        try:
+            card_atr = bytes.fromhex(card_atr_hex)
+        except ValueError:
+            return card_atr_hex
+        modem_atr = offered_atr(card_atr, getattr(self.config.bridge, "modem_max_ta1", DEFAULT_MODEM_MAX_TA1))
+        if modem_atr == card_atr:
+            return card_atr_hex
+        LOGGER.info(
+            "REMSIM client seed: card ATR %s offered as %s (TA1 capped for the modem link)",
+            card_atr_hex,
+            modem_atr.hex().upper(),
+        )
+        return modem_atr.hex().upper()
 
     def _remsim_extra_args_include_atr(self, values: tuple[str, ...]) -> bool:
         """True when the operator already decided the client's ATR handling."""
@@ -2041,6 +2070,7 @@ class HilBridgeSupervisor:
             "cardLeaseHolder": self._card_lease_holder,
             "apduTimeoutMs": int(getattr(self.config.bridge, "apdu_timeout_ms", 0) or 0),
             "cardTraceEnabled": bool(getattr(self.config.bridge, "card_trace_enabled", False)),
+            "envelopeInjectionEnabled": bool(getattr(self.config.bridge, "envelope_injection_enabled", False)),
             "pollIntervalSeconds": float(self.config.poll_interval_seconds),
             "restartBackoffSeconds": float(self.config.restart_backoff_seconds),
             "remoteCardRestartBackoffSeconds": float(self.config.remote_card_restart_backoff_seconds),

@@ -57,18 +57,28 @@ def read_eid(exchange: Exchange) -> str:
 
 
 def _configured_addresses(exchange: Exchange) -> tuple[str | None, str | None]:
-    """EuiccConfiguredData 'BF3C': defaultDpAddress '80', rootDsAddress '81'."""
+    """EuiccConfiguredData 'BF3C': defaultDpAddress '80', rootDsAddress '81'; None for an answer that does not read.
+
+    defaultDpAddress is OPTIONAL (SGP.22 v2.7 §5.7.3): an answer without it is
+    a card with no default SM-DP+ address, read as "", so a record that held
+    one is brought in line.
+    """
     try:
-        _tag, value, _raw = read_single_ber_tlv(exchange(CONFIGURED_ADDRESSES_REQUEST, "EIM-LOCAL: EuiccConfiguredData"))
+        tag, value, _raw = read_single_ber_tlv(exchange(CONFIGURED_ADDRESSES_REQUEST, "EIM-LOCAL: EuiccConfiguredData"))
     except ValueError:
         return None, None
-    default_dp = None
+    if tag != b"\xBF\x3C":
+        return None, None
+    default_dp: str | None = ""
     root_ds = None
     offset = 0
     while offset < len(value):
         try:
             tag, item_value, _raw_item, offset = read_ber_tlv(value, offset)
         except ValueError:
+            # A cut answer says nothing about a default address it did not reach.
+            if default_dp == "":
+                default_dp = None
             break
         if tag == b"\x80":
             default_dp = item_value.decode("utf-8", errors="replace")
@@ -216,7 +226,7 @@ def answer_ipa_euicc_data_request(exchange: Exchange, package: bytes, eim_id: st
     default_dp, root_ds = (None, None)
     if "81" in tags or "83" in tags:
         default_dp, root_ds = _configured_addresses(exchange)
-    if "81" in tags and default_dp is not None:
+    if "81" in tags and default_dp:
         body += codec.tlv(b"\x81", default_dp.encode("utf-8"))
     if "A2" in tags:
         results = codec.decode_package_result_list(
@@ -230,7 +240,7 @@ def answer_ipa_euicc_data_request(exchange: Exchange, package: bytes, eim_id: st
         body += exchange(EUICC_INFO1_REQUEST, "EIM-LOCAL: GetEUICCInfo1")
     if "BF22" in tags:
         body += exchange(EUICC_INFO2_REQUEST, "EIM-LOCAL: GetEUICCInfo2")
-    if "83" in tags and root_ds is not None:
+    if "83" in tags and root_ds:
         body += codec.tlv(b"\x83", root_ds.encode("utf-8"))
     if "84" in tags:
         for entry in read_eim_configuration(exchange):

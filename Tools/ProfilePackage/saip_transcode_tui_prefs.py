@@ -2,7 +2,7 @@
 # Copyright (c) 2026 1oT OÜ. Authored by Hampus Hellsberg.
 
 """
-Persistent preferences for TRANSCODE-TUI (theme and split layout state).
+Persistent preferences for TRANSCODE-TUI (theme, split layout and auto-lint).
 
 Stored next to other ProfilePackage config under ``Tools/ProfilePackage/``.
 """
@@ -217,6 +217,31 @@ def next_theme_in_cycle(current: str) -> str:
         nxt = (idx + 1) % len(THEME_CYCLE)
         return THEME_CYCLE[nxt]
     return THEME_CYCLE[0]
+
+
+def load_auto_lint_pref(workspace_root: Path) -> bool:
+    """Whether the profile is linted when it is opened and on every save (default on)."""
+    cur = load_transcode_tui_prefs(workspace_root)
+    raw = cur.get("lint")
+    if isinstance(raw, dict) is False:
+        return True
+    normalized = _normalize_bool(raw.get("auto"))
+    if normalized is None:
+        return True
+    return normalized
+
+
+def persist_auto_lint_pref(workspace_root: Path, enabled: bool) -> None:
+    """Write the ``lint`` prefs sub-object, preserving other keys."""
+    cur = load_transcode_tui_prefs(workspace_root)
+    raw = cur.get("lint")
+    if isinstance(raw, dict):
+        lint = dict(raw)
+    else:
+        lint = {}
+    lint["auto"] = bool(enabled)
+    cur["lint"] = lint
+    save_transcode_tui_prefs(workspace_root, cur)
 
 
 def load_outline_prefs(workspace_root: Path) -> dict[str, bool]:

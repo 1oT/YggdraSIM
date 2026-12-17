@@ -220,6 +220,8 @@ class LocalAccessCommandSurfaceDispatchTests(unittest.TestCase):
         "RECORD": ("_cmd_record", ["sample-arg"], [["sample-arg"]]),
         "EXPORT-KEYBAG": ("_cmd_export_keybag", ["sample-arg"], [["sample-arg"]]),
         "STATUS": ("_print_status", [], [None]),
+        "PORTS": ("_cmd_ports", ["sample-arg"], [["sample-arg"]]),
+        "PORT": ("_cmd_port", ["sample-arg"], [["sample-arg"]]),
         "HELP": ("_cmd_help", ["sample-arg"], [["sample-arg"]]),
     }
 

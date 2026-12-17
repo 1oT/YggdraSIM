@@ -233,6 +233,8 @@
       </aside>
 
       <main class="main" id="main" tabindex="-1">
+        <!-- eSIM Ports of the active reader's card (command-center.js, esimStripRender). -->
+        <nav class="esim-port-strip" id="esim-port-strip" aria-label="eSIM Ports" hidden></nav>
         <section data-view="overview" class="view view-active">
           <h1>YggdraSIM Universal GUI</h1>
           <p class="lead">
@@ -1110,6 +1112,12 @@
           <!-- The latest row, shown while the dock is collapsed (trailing.js). -->
           <div class="log-dock-last" id="log-dock-last" aria-hidden="true"></div>
           <div class="log-dock-spacer"></div>
+          <!-- APDU rows of every eSIM Port, or of the active port tab only (trailing.js). -->
+          <select class="log-dock-port-filter" id="log-dock-port-filter"
+                  aria-label="APDU rows by eSIM Port" hidden>
+            <option value="all">all ports</option>
+            <option value="tab">this tab</option>
+          </select>
           <button
             type="button"
             class="log-dock-action"

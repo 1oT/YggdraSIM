@@ -117,6 +117,14 @@ class CardSession:
             return True
         if isinstance(self.handle, dict):
             return bool(self.handle.get(AUTO_CLOSE_PROTECTION_HANDLE_KEY))
+        # A handle whose protection changes with what else is open (the
+        # ``esim-card`` session while a port view is open) answers itself.
+        protected = getattr(self.handle, "auto_close_protected", None)
+        if callable(protected):
+            try:
+                return bool(protected())
+            except Exception:  # noqa: BLE001 -- an unanswerable handle is not protected
+                return False
         return False
 
 

@@ -18,8 +18,15 @@ import shlex
 from pathlib import Path
 from typing import Any, Callable
 
+from SCP11.eim_local import private_alternatives
 from SCP11.eim_local.engine import cert_spec, codec, tls_results, traffic
-from SCP11.eim_local.engine.catalogue import FAULTS, OPERATION_TYPES, OperationError, operation_type
+from SCP11.eim_local.engine.catalogue import (
+    FAULTS,
+    OPERATION_TYPES,
+    OperationError,
+    fault_answers_text,
+    operation_type,
+)
 from SCP11.eim_local.engine.delivery import DeliveryError, deliver, read_card, read_signing_ci_pkids
 from SCP11.eim_local.engine.identity import IdentityError, local_eim_name
 from SCP11.eim_local.engine.inject import (
@@ -57,6 +64,23 @@ from yggdrasim_common.reader_locks import ReaderBusyError
 
 # A certificate text is a few dozen lines; a larger file named as one is something else.
 _CERTIFICATE_TEXT_MAX = 65536
+# The flags TLS-SETUP NEW reads; --associate is --apply, as on USE.
+_TLS_SETUP_NEW_FLAGS = frozenset({"--replace", "--force", "--use", "--apply", "--associate", "--yes"})
+
+def _pinned_reader() -> str:
+    """The reader the GUI terminal pinned for this console (YGGDRASIM_READER), or ''."""
+    import os
+
+    from yggdrasim_common.card_backend import PINNED_READER_ENV
+
+    return str(os.environ.get(PINNED_READER_ENV) or "").strip()
+
+
+# A PC/SC index names whichever reader a driver lists there, so none is taken by default.
+NO_READER_NAMED = (
+    "No reader named: start the console with --reader <name> (a PC/SC or Remote Lab reader name). "
+    "A PC/SC index is taken only when given, with --reader-index <n>."
+)
 
 QUEUE_VERBS: dict[str, str] = {
     "DOWNLOAD": "PROFILE_DOWNLOAD_TRIGGER",
@@ -79,6 +103,8 @@ QUEUE_VERBS: dict[str, str] = {
     "ROLLBACK": "PROFILE_ROLLBACK",
     "EXECUTE-FALLBACK": "EXECUTE_FALLBACK",
     "RETURN-FALLBACK": "RETURN_FROM_FALLBACK",
+    # A card's own PSMOs and eCOs under PRIVATE-class tags, one verb per row of their tables.
+    **private_alternatives.verbs(),
 }
 # The parameter a bare positional value fills, per operation type.
 POSITIONAL: dict[str, str] = {
@@ -104,13 +130,17 @@ DOCS: dict[str, dict[str, Any]] = {
         "usage": "QUEUE <operation> [eid] [value] [key=value ...] [--plan] [--first] [--at <UTC>] "
                  "[--retries <n>] [--fault <kind>] [--eid-file <file>]",
         "summary": "Queue an operation for an eUICC; it is signed when an IPA takes it. "
-                   "Operations: " + ", ".join(sorted([*QUEUE_VERBS, "REFRESH"])) + ".",
+                   "Operations: " + ", ".join(sorted([*QUEUE_VERBS, "REFRESH"])) + ". "
+                   "--fault makes a signed package wrong on purpose, for negative tests; what SGP.32 v1.3 lets the "
+                   "eUICC answer: " + "; ".join(f"{fault} ({fault_answers_text(fault)})" for fault in FAULTS) + ". "
+                   "The operation's own lines name only the fault; the card's answer is its result.",
         "examples": [
             "QUEUE ENABLE 89049032123451234512345678901235 8988211111111111112 rollback=on",
             "QUEUE DOWNLOAD 1$smdpp.example.test$MID-1",
             "QUEUE LIST-PROFILES --plan",
             "QUEUE REFRESH",
             "QUEUE GET-RAT --fault stale-counter",
+            "QUEUE LIST-PROFILES --fault damaged-list",
         ],
     },
     "OPS": {
@@ -184,7 +214,7 @@ DOCS: dict[str, dict[str, Any]] = {
                  "not_yet_valid] [ski=on|off] [ca_basic_constraints=on|off] [server_auth=on|off] "
                  "[send=leaf|chain|full] [versions=1.2+|1.2|1.3] [ciphers=<openssl list>] "
                  "[client_auth=none|optional|required] [client_ca=<stored cert|file>[,...]] [sni=any|required] "
-                 "[--replace] [--force] [--use|--apply] [--yes] | SHOW <name> | USE <name|identity> [--associate] [--yes] "
+                 "[--replace] [--force] [--use|--apply|--associate] [--yes] | SHOW <name> | USE <name|identity> [--associate] [--yes] "
                  "| CLIENT-CERT <name> [cn=<text>] | REMOVE <name> [--force] | LEAF <name> [LIST] | LEAF <name> NEW <leaf> "
                  "[cn=auto|host|keep|eim_id] [san=<name>|none] [registered_id=auto|on|off] [layout=<stored cert|file>|none] "
                  "[validity=valid|expired|not_yet_valid] [ski=on|off] [server_auth=on|off] "
@@ -465,8 +495,38 @@ class EngineVerbs:
             else:
                 from SCP11.transport import PcscApduChannel
 
-                session.apdu_channel = PcscApduChannel(reader_index=int(getattr(session.cfg, "READER_INDEX", 0)))
+                session.apdu_channel = PcscApduChannel(reader_index=self._pcsc_reader_index())
         self._declare_ipad()
+
+    def _pcsc_reader_index(self) -> int:
+        """The PC/SC index to open: the reader --reader named, looked up again now, or --reader-index.
+
+        The name is resolved when the channel opens rather than trusted from
+        start-up, so a reader added or removed in between cannot move the card
+        verbs to another card; a reader that is gone is refused. Without a
+        name or an index given, no PC/SC reader is opened: the first reader
+        is whichever a driver lists first. The simulated card, a card backend
+        plugin and a card relay named in YGGDRASIM_CARD_RELAY_URL need neither.
+        """
+        cfg = self.shell.session.cfg
+        name = str(getattr(cfg, "PCSC_READER_NAME", "") or "").strip()
+        if len(name) == 0:
+            from yggdrasim_common.card_backend import card_relay_configured, is_virtual_card_backend
+
+            # The GUI terminal's top-bar reader (YGGDRASIM_READER) names one for a
+            # console it starts: create_card_connection takes it for index 0. A card
+            # relay named in YGGDRASIM_CARD_RELAY_URL takes every connection.
+            given = getattr(cfg, "PCSC_READER_INDEX_GIVEN", False) or len(_pinned_reader()) > 0
+            if not given and not is_virtual_card_backend() and not card_relay_configured():
+                raise LocalEimError(NO_READER_NAMED)
+            return int(getattr(cfg, "READER_INDEX", 0))
+        from yggdrasim_common.remote_readers import resolve_reader_name
+
+        try:
+            index, _resolved = resolve_reader_name(name)
+        except RuntimeError as error:
+            raise LocalEimError(f"Reader {name!r}: {error}") from None
+        return index
 
     def _declare_ipad(self) -> None:
         """TERMINAL CAPABILITY with tag '84' b1 set, once per card session and again after a reset.
@@ -479,7 +539,7 @@ class EngineVerbs:
         session's own SELECT declares through the same helper, so the card
         session gets one declaration whichever comes first.
         """
-        note = declare_ipad(self.shell.session.apdu_channel, "EIM-LOCAL: TERMINAL CAPABILITY (IPAd)")
+        note = declare_ipad(self.shell.session.apdu_channel, "EIM-LOCAL: TERMINAL CAPABILITY (LPAd and IPAd)")
         if len(note) > 0:
             self.emit(f"[*] {note}")
 
@@ -554,13 +614,20 @@ class EngineVerbs:
         return with_target[0]
 
     def _reader_name(self) -> str:
-        from yggdrasim_common.card_backend import is_simulated_card_backend
+        from yggdrasim_common.card_backend import is_virtual_card_backend
 
-        if is_simulated_card_backend():
+        if is_virtual_card_backend():
             return ""
         cfg = self.shell.session.cfg
         if len(str(getattr(cfg, "READER_NAME", "") or "").strip()) > 0:
             return ""
+        named = str(getattr(cfg, "PCSC_READER_NAME", "") or "").strip()
+        if len(named) > 0:
+            # The lock is taken on the reader the channel opens (``_pcsc_reader_index``).
+            return named
+        if not getattr(cfg, "PCSC_READER_INDEX_GIVEN", False):
+            # The pinned reader is the one opened; without it none is (``_pcsc_reader_index``).
+            return _pinned_reader()
         try:
             from smartcard.System import readers as list_pcsc_readers
 
@@ -856,7 +923,7 @@ class EngineVerbs:
         self.emit(f"    associationToken {record.association_token}  counter {record.counter_value}  "
                   f"seqNumber {record.seq_number}  certificate {'yes' if record.euicc_certificate else 'no'}")
         self.emit(f"    associated {record.data.get('associated', '?')}  default SM-DP+ "
-                  f"{record.data.get('default_smdp_address', '-')}  immediate enable "
+                  f"{record.data.get('default_smdp_address') or '-'}  immediate enable "
                   f"{record.data.get('immediate_enable', '-')}"
                   + (f"  rPLMN {record.data['rplmn_hex']}" if record.data.get("rplmn_hex") else ""))
         for entry in record.profiles:
@@ -955,7 +1022,7 @@ class EngineVerbs:
         """The EID-digit confirmation every eIM reset of a card takes; ``--yes`` skips it."""
         if "--yes" in flags:
             return True
-        self.emit(f"[!] This resets the eIM configuration of {eid} (eUICCMemoryReset resetEimConfigData + "
+        self.emit(f"[!] Warning: This resets the eIM configuration of {eid} (eUICCMemoryReset resetEimConfigData + "
                   f"resetImmediateEnableConfig) and {what}. Every other eIM is removed from the card.")
         try:
             answer = input(f"    Type the last 8 digits of the EID ({eid[-8:]}) to continue: ").strip()
@@ -1150,6 +1217,13 @@ class EngineVerbs:
             raise LocalEimError("Usage: " + DOCS["TLS-SETUP"]["usage"])
         name = positional[1]
         if action == "new":
+            unknown = sorted(set(flags) - _TLS_SETUP_NEW_FLAGS)
+            if unknown:
+                # A flag NEW does not read was dropped without a word: --associate built and served the
+                # setup and left the card trusting the old certificate.
+                raise LocalEimError(f"TLS-SETUP NEW does not take {', '.join(unknown)}; it takes "
+                                    + ", ".join(sorted(_TLS_SETUP_NEW_FLAGS)) + ".")
+            associate = "--apply" in flags or "--associate" in flags
             if "--replace" in flags:
                 self._check_setup_is_free(name, flags, "rebuilds it")
             built = tls_setup.build_setup(directory, self.engine.identity(), tls_setup.parse_options(name, pairs),
@@ -1157,8 +1231,8 @@ class EngineVerbs:
             self.emit(f"[+] TLS setup {built.name} built.")
             for line in tls_setup.describe_setup(directory, built):
                 self.emit(f"    {line}")
-            if "--use" in flags or "--apply" in flags:
-                self._use_tls_setup(name, associate="--apply" in flags, confirmed="--yes" in flags)
+            if "--use" in flags or associate:
+                self._use_tls_setup(name, associate=associate, confirmed="--yes" in flags)
             else:
                 self._ensure_setup_served(name)
             return

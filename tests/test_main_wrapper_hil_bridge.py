@@ -606,6 +606,7 @@ class MainWrapperHilBridgeRouteTests(unittest.TestCase):
                                             mocked_ensure.assert_called_once_with(
                                                 gsmtap_enabled=True,
                                                 gsmtap_capture_path=main_wrapper._hil_bridge_termshark_capture_path(),
+                                                envelope_injection_enabled=False,
                                             )
                                             mocked_start.assert_not_called()
                                             mocked_termshark.assert_called_once()

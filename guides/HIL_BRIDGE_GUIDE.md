@@ -456,7 +456,7 @@ osmo-remsim-client-st2 -i 127.0.0.1 -p 9997 -c 0 -n 0
 ### 5.1 ATR seeding
 
 The supervisor starts the client with `-a <ATR>`, so the emulated card
-answers with the card's real ATR from its first activation and again after
+answers with the card's real ATR (TA1 capped, below) from its first activation and again after
 every bankd reconnect. With a remote card the ATR comes from the relay's
 `statusUrl`; with a local reader it comes from the relay marker the bridge
 child publishes once the reader is open, and the client start waits up to
@@ -477,6 +477,23 @@ already carries an ATR, when the remote relay is unreachable or a local
 bridge publishes no marker in time (for example under `--no-apdu-relay`), or
 when the reported ATR's TS is not `'3B'` or `'3F'` (ETSI TS 102 221 V18.4.0
 Annex D). Those cases log a warning.
+
+The ATR the board presents also sets the modem's speed: the modem negotiates
+PPS with the card emulator, never with the card in the reader, so TA1 of the
+emulated ATR decides the speed of the modem-to-board link alone. The bridge
+caps it with `--modem-max-ta1` (default `96`, F=512 D=32; the supervisor
+takes the same option and passes it on). A card whose TA1 asks for more
+speed is presented with the cap instead, TCK recomputed, in the seed and in
+every `setAtrReq`; the card keeps its own speed with the reader, and the
+relay marker and the bridge log keep the card's own ATR (`Sent ATR <offered>
+(card ATR <card>, TA1 capped for the modem link)`). A card offering D=64 drew
+the modem to 8 clock cycles per bit, where ETSI TS 102 221 V18.4.0 Table 6.6
+asks the interface for rise and fall times of at most 400 ns. In some sessions
+at that speed the modem's command bytes arrived corrupted and the modem reset
+the SIM every few seconds, while other sessions held for hours; the cause is
+not located, and D=32 has not looped on the same rig so far. `--modem-max-ta1 off`
+presents the card's ATR unchanged; `95` or `94` choose (512,16) or (512,8),
+the speeds clause 6.3.2 makes mandatory for every terminal.
 
 The bridge waits up to 30 s for the card to answer one APDU
 (`--apdu-timeout-ms`, or `YGGDRASIM_HIL_APDU_TIMEOUT_MS` from Environment ->
@@ -532,7 +549,7 @@ yggdrasim-hil-supervisor \
 Practical notes:
 
 - the remsim client command defaults to the local bridge host / port and the configured client ID / slot
-- do not force a fixed ATR for normal bridge use; the bridge pushes the physical card ATR
+- do not force a fixed ATR for normal bridge use; the bridge pushes the physical card ATR, with TA1 capped by `--modem-max-ta1`
 - if you already know the exact selector that works on your host, keep using it
 - `-H`, `-V/-P`, and other SIMtrace2 selectors are host-setup dependent; an ngff-cardem takes `-P 0x616e`
 - any selector passed this way replaces the supervisor's own board choice (section 2), including its refusal to start a client for a board without card emulation
@@ -839,7 +856,7 @@ so `gsmtap.antenna` stays empty; filter on the source or the raw byte:
 - `udp.payload[13:1] == 00` -- bridge or SIMtrace2 side.
 
 What only the modem side shows: the ATR the modem got (the bridge mirrors the
-reader's ATR, while a modem that activated before the bridge's `setAtrReq`
+ATR it offers the board, the reader's ATR with TA1 capped, while a modem that activated before the bridge's `setAtrReq`
 can have received the remsim client's `3B 00` stub), the PPS, the NULL bytes
 SIMtrace2 drops, and whether the modem sent a command the card then held
 through a reset. Hold times come from the modem's clock and are exact; the
@@ -875,6 +892,52 @@ If you need to point a custom client straight at the relay:
 ```bash
 export YGGDRASIM_CARD_RELAY_URL=http://127.0.0.1:<relay-port>/apdu
 ```
+
+### 7.1 Put an SMS-PP download on the card
+
+A bridge started with `--allow-envelope-injection` (off by default; no
+environment variable turns it on) offers `POST /envelope` on its relay. It
+puts one ENVELOPE (SMS-PP DOWNLOAD) of the workstation's on the card between
+two of the modem's commands, as a modem does with a short message it
+received (3GPP TS 31.111 v19.4 clause 7.1.1.1), so a Command Packet of the
+Local OTA platform reaches a card in a modem without the radio. A card record
+with `route=bridge` takes it from the platform's `SEND` (or the GUI's Send),
+segment by segment, with the PoR read from the answer or, sent by SMS-SUBMIT,
+imported with `POR`; an `EXPORT`ed ENVELOPE goes by hand:
+
+```bash
+python -m Tools.HilBridge.envelope_inject 80C20000<Lc>D1...
+```
+
+The supervisor takes the same option (`python -m Tools.HilBridge.supervisor
+--allow-envelope-injection`) and passes it to the bridge it starts; its status
+file says `envelopeInjectionEnabled`. The user service the GUI and the CLI
+menu write carries it only when the operator turns it on for that start: the
+HIL workbench's **ENVELOPE injection** switch beside Start, or the CLI menu's
+question after the start mode ("Allow ENVELOPE injection for this session?",
+No by default). A running session started the other way is restarted, since
+its unit changes. There is still no environment variable for it.
+
+The client finds the bridge by its relay marker (or `--url`, `--token-file`)
+and prints the card's answer. The bridge refuses the request, with the
+reason, when:
+
+- it was not started with `--allow-envelope-injection` (403);
+- the command is not an ENVELOPE in class `80` with P1 P2 `0000` (ETSI TS
+  102 221 v18.4 clause 11.2.2.2) whose data is one SMS-PP download BER-TLV,
+  tag `D1` (TS 31.111 v19.4 clause 7.1.1.2 and clause 9.1) (400);
+- no board is connected on the bankd link, or the modem has not sent its
+  first command since the ATR (409);
+- the modem's last command was answered `61xx`, `6Cxx` or `9Fxx`, so its
+  next command depends on that answer (409).
+
+The bearer token and the card lease hold as for `POST /apdu`. The ENVELOPE
+and the GET RESPONSEs that collect its answer reach the card as one unit;
+none of it is forwarded to the modem. A `91xx` answer leaves the proactive
+command (the PoR by SEND SHORT MESSAGE, an OPEN CHANNEL) with the card; the
+card can answer the modem's next command that ends normally with `91xx`
+(ETSI TS 102 221 v18.4 clause 7.4.2.1), and the modem fetches it. The relay
+status says `envelopeInjection` and names `envelopeUrl`.
 
 ## 8. Live APDU view
 

@@ -62,6 +62,7 @@ card directly; its output is what the card-facing shells consume.
 | `STATUS` | show active selection and paths |
 | `PROFILE-DIR` | show or set the default profile directory |
 | `TRANSCODE-DIR` | show or set the transcode output directory |
+| `AUTOLINT [ON\|OFF]` | show or set (saved) whether `USE` prints a one-line lint summary; off by default |
 | `TOOL` | override the external `saip-tool` command path |
 | `PWD` | print working directory |
 
@@ -125,7 +126,8 @@ The TUI supports:
 
 - live JSON editing with immediate DER re-encoding
 - live decode view
-- live lint overlay
+- lint overlay, run when the profile opens and on every save (the F10 pane
+  menu switches it, saved with the layout; Ctrl+L lints the buffer at any time)
 - persistent pane-layout selection saved in workspace config
 - OS clipboard copy and paste
 - uncapped inspector and decode retention

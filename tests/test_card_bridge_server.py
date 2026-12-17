@@ -286,5 +286,159 @@ class StartupBannerTests(unittest.TestCase):
         self.assertNotIn("confidential-token-value", banner)
 
 
+# -- eSIM ports: --esim runs the channel under a card session (yggdrasim-mep design 7.5) --
+
+from Tools.HilBridge.apdu_relay import HilBridgeApduRelayService, RelayPortRefused  # noqa: E402
+from tests.esim_fake_channel import (  # noqa: E402
+    READ_BINARY,
+    SINGLE_ATR,
+    FakeLsiChannel,
+    lse_atr,
+    reset_lse_apdu,
+    select_apdu,
+)
+from yggdrasim_common.esim_ports import RAW_MANAGE_LSI_REFUSAL  # noqa: E402
+
+
+class _UnboundRelay(HilBridgeApduRelayService):
+    """The relay service with no socket: start and stop do nothing; the test calls it directly."""
+
+    instances: list["_UnboundRelay"] = []
+
+    def start(self) -> None:
+        _UnboundRelay.instances.append(self)
+
+    def stop(self) -> None:
+        return
+
+
+def _run_bridge(channel: Any, *, esim: bool) -> HilBridgeApduRelayService:
+    """run_card_bridge with *channel*, returning its relay service after the bridge stopped (no socket)."""
+    config = CardBridgeConfig(
+        host="127.0.0.1",
+        port=8642,
+        auth_token="esim-token",
+        card_channel_factory=lambda reader_index, reader_name: channel,
+        esim=esim,
+    )
+    stop_event = threading.Event()
+    stop_event.set()
+    _UnboundRelay.instances.clear()
+    with patch("Tools.CardBridge.server.HilBridgeApduRelayService", _UnboundRelay):
+        run_card_bridge(config, output=StringIO(), stop_event=stop_event)
+    return _UnboundRelay.instances[-1]
+
+
+class EsimFlagTests(unittest.TestCase):
+    def test_flag_is_parsed(self) -> None:
+        parser = _build_argument_parser()
+        self.assertTrue(build_config_from_args(parser.parse_args(["--no-token", "--esim"])).esim)
+        self.assertFalse(build_config_from_args(parser.parse_args(["--no-token"])).esim)
+
+
+class EsimCardBridgeTests(unittest.TestCase):
+    def test_configure_lsis_is_sent_once_at_start(self) -> None:
+        channel = FakeLsiChannel()
+        _run_bridge(channel, esim=True)
+        self.assertEqual([command[:3] for command in channel.commands()], [bytes.fromhex("807C04")])
+
+    def test_a_port_is_reached_on_its_lsi_after_its_first_reset_lse(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        data, sw1, sw2 = relay.exchange_apdu(READ_BINARY, session_id="s", port=2)
+        self.assertEqual((data, sw1, sw2), (bytes([0xE2]), 0x90, 0x00))
+        self.assertEqual(channel.lsi_of(reset_lse_apdu(2)), [0])
+        data, _, _ = relay.exchange_apdu(READ_BINARY, port=1)
+        self.assertEqual(data, bytes([0xE1]))
+        data, _, _ = relay.exchange_apdu(READ_BINARY, port=2)
+        self.assertEqual(data, bytes([0xE2]))
+        # Port 2 was opened once: one reset LSE, then a select when it comes back.
+        self.assertEqual(len(channel.lsi_of(reset_lse_apdu(2))), 1)
+        self.assertEqual(channel.lsi_of(select_apdu(2)), [1])
+
+    def test_no_port_is_port_zero(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        relay.exchange_apdu(READ_BINARY, port=2)
+        data, _, _ = relay.exchange_apdu(READ_BINARY, session_id="s")
+        self.assertEqual(data, bytes([0xE0]))
+
+    def test_isdr_is_port_zero_under_mep_a1(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        relay.exchange_apdu(READ_BINARY, port=2)
+        data, _, _ = relay.exchange_apdu(READ_BINARY, port="isdr")
+        self.assertEqual(data, bytes([0xE0]))
+
+    def test_a_port_above_the_agreed_highest_lsi_is_refused(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        with self.assertRaises(RelayPortRefused) as caught:
+            relay.exchange_apdu(READ_BINARY, port=3)
+        self.assertIn("highest LSI", str(caught.exception))
+
+    def test_raw_manage_lsi_without_a_port_is_refused_by_the_card_session(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        with self.assertRaises(RelayPortRefused) as caught:
+            relay.exchange_apdu(select_apdu(1))
+        self.assertEqual(str(caught.exception), RAW_MANAGE_LSI_REFUSAL)
+        self.assertEqual(channel.lsi_of(select_apdu(1)), [])
+
+    def test_port_reset_is_reset_lse_on_that_port_only(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        relay.exchange_apdu(READ_BINARY, port=1)
+        payload = relay.request_card_reset(session_id="s", port=2)
+        self.assertEqual(payload["atr"], lse_atr(2).hex().upper())
+        self.assertEqual(payload["reset"], {"mode": "reset-lse"})
+        self.assertEqual(channel.physical_resets, 0)
+        # Port 1 keeps its LSE: no second reset LSE there.
+        self.assertEqual(len(channel.lsi_of(reset_lse_apdu(1))), 1)
+
+    def test_reset_without_a_port_is_the_physical_reset_and_a_new_card_session(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        before = relay.status_payload()["esim"]["generation"]
+        payload = relay.request_card_reset(session_id="s")
+        self.assertEqual(channel.physical_resets, 1)
+        self.assertEqual(payload["reset"], {"mode": "fake-power-cycle"})
+        self.assertGreater(payload["generation"], before)
+        # The new card session sent its own configure LSIs.
+        self.assertEqual(sum(1 for command in channel.commands() if command[:3] == bytes.fromhex("807C04")), 2)
+
+    def test_status_reports_configuration_ports_and_generation(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=True)
+        relay.exchange_apdu(READ_BINARY, port=2)
+        esim = relay.status_payload()["esim"]
+        self.assertEqual(esim["lsi"], "agreed")
+        self.assertEqual(esim["mode"], "MEP-A1")
+        self.assertEqual(esim["highest_lsi"], 2)
+        self.assertIn("generation", esim)
+        self.assertEqual([entry["port"] for entry in esim["ports"]], [2])
+        self.assertEqual(esim["atrs"]["2"], lse_atr(2).hex().upper())
+
+    def test_single_interface_card_serves_port_zero_and_refuses_others(self) -> None:
+        channel = FakeLsiChannel(atr=SINGLE_ATR)
+        relay = _run_bridge(channel, esim=True)
+        self.assertEqual(relay.exchange_apdu(READ_BINARY, port=0)[0], bytes([0xE0]))
+        with self.assertRaises(RelayPortRefused) as caught:
+            relay.exchange_apdu(READ_BINARY, port=1)
+        self.assertIn("no LSIs", str(caught.exception))
+
+    def test_without_esim_a_port_is_refused_and_no_port_is_today(self) -> None:
+        channel = FakeLsiChannel()
+        relay = _run_bridge(channel, esim=False)
+        with self.assertRaises(RelayPortRefused) as caught:
+            relay.exchange_apdu(READ_BINARY, port=1)
+        self.assertIn("--esim", str(caught.exception))
+        with self.assertRaises(RelayPortRefused):
+            relay.request_card_reset(port=1)
+        self.assertEqual(relay.exchange_apdu(READ_BINARY)[0], bytes([0xE0]))
+        self.assertEqual(channel.commands(), [READ_BINARY])
+        self.assertNotIn("esim", relay.status_payload())
+
+
 if __name__ == "__main__":
     unittest.main()

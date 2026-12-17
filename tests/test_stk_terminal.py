@@ -2,12 +2,21 @@
 """The shared TERMINAL PROFILE, generic TERMINAL RESPONSE and proactive drain."""
 from __future__ import annotations
 
+import contextlib
+import io
 import unittest
 
 from yggdrasim_common.stk_terminal import (
     MAXIMAL_TERMINAL_PROFILE,
+    REFRESH_ACTION_DATA_NOT_UNDERSTOOD,
+    REFRESH_ACTION_LSI_SESSION_REQUEST,
+    REFRESH_ACTION_PLATFORM_RESET,
+    REFRESH_ACTION_VALUES_MISSING,
     drain_proactive_commands,
     generic_terminal_response_apdu,
+    lsi_numbers,
+    proactive_terminal_response_apdu,
+    refresh_action,
     terminal_profile_apdu,
 )
 
@@ -171,6 +180,121 @@ class DrainProactiveCommandsTests(unittest.TestCase):
             drain_proactive_commands(exchange, 0x90, 0x00, "TEST"), (0x90, 0x00, 0)
         )
         self.assertEqual(sent, [])
+
+
+def _lsi_command(qualifier: int, numbers: bytes | None = None, *, tag: int = 0x92) -> bytes:
+    """A fetched LSI COMMAND (TS 102 223 V18.3 §6.6.45): command details, device identities, LSI numbers."""
+    body = bytes.fromhex("810301") + bytes([0x79, qualifier]) + bytes.fromhex("82028182")
+    if numbers is not None:
+        body += bytes([tag, len(numbers)]) + numbers
+    return bytes([0xD0, len(body)]) + body
+
+
+class LsiCommandTests(unittest.TestCase):
+    """TS 102 223 V18.3 §6.4.45 LSI COMMAND, as the terminal answers it."""
+
+    def _card(self, script):
+        sent: list[bytes] = []
+
+        def exchange(apdu: bytes, log_name: str):
+            sent.append(bytes(apdu))
+            return script.pop(0)
+
+        return exchange, sent
+
+    def test_lsi_numbers_are_read_from_the_lsi_command_only(self) -> None:
+        self.assertEqual(lsi_numbers(_lsi_command(0x00, bytes([0x02]))), [2])
+        self.assertEqual(lsi_numbers(_lsi_command(0x00, bytes([0x01, 0x03]), tag=0x12)), [1, 3])
+        self.assertEqual(lsi_numbers(_lsi_command(0x01)), [])
+        # Tag '12' is File List inside a REFRESH (TS 101 220 v19 §7.2): never LSI numbers there.
+        refresh_with_file_list = bytes.fromhex("D00E" "8103010100" "82028182" "9203013F00")
+        self.assertEqual(lsi_numbers(refresh_with_file_list), [])
+        for data in (b"", b"\xD0", b"\xD0\x05\x81\x03", _lsi_command(0x00, bytes([0x02]))[:-1]):
+            with self.subTest(data=data.hex()):
+                self.assertEqual(lsi_numbers(data), [])
+
+    def test_the_actions_by_qualifier(self) -> None:
+        self.assertEqual(refresh_action(_lsi_command(0x00, bytes([0x02]))), REFRESH_ACTION_LSI_SESSION_REQUEST)
+        self.assertEqual(refresh_action(_lsi_command(0x01)), REFRESH_ACTION_PLATFORM_RESET)
+        for qualifier in (0x02, 0x7F, 0xFF):
+            with self.subTest(qualifier=qualifier):
+                self.assertEqual(refresh_action(_lsi_command(qualifier)), REFRESH_ACTION_DATA_NOT_UNDERSTOOD)
+        self.assertEqual(refresh_action(_lsi_command(0x00)), REFRESH_ACTION_VALUES_MISSING)
+        self.assertEqual(refresh_action(_lsi_command(0x00, bytes([0x20]))), REFRESH_ACTION_DATA_NOT_UNDERSTOOD)
+        self.assertEqual(refresh_action(_lsi_command(0x00, b"")), REFRESH_ACTION_DATA_NOT_UNDERSTOOD)
+
+    def test_the_terminal_responses_without_a_card_session(self) -> None:
+        # Session request with no LSI reachable: '20' with cause '00' (§8.12.2), never OK.
+        self.assertEqual(
+            proactive_terminal_response_apdu(_lsi_command(0x00, bytes([0x02]))),
+            bytes.fromhex("801400000D" "8103017900" "82028281" "83022000"),
+        )
+        self.assertEqual(
+            proactive_terminal_response_apdu(_lsi_command(0x00, bytes([0x02])), lsi_reachable=True)[-3:],
+            bytes.fromhex("830100"),
+        )
+        self.assertIsNone(proactive_terminal_response_apdu(_lsi_command(0x01)))
+        self.assertEqual(proactive_terminal_response_apdu(_lsi_command(0x05))[-3:], bytes.fromhex("830132"))
+        self.assertEqual(proactive_terminal_response_apdu(_lsi_command(0x00))[-3:], bytes.fromhex("830136"))
+
+    def test_a_session_request_with_a_callback_is_answered_ok_then_checked(self) -> None:
+        exchange, sent = self._card(
+            [
+                (_lsi_command(0x00, bytes([0x02])), 0x90, 0x00),
+                (b"", 0x90, 0x00),
+            ]
+        )
+        checked: list[tuple[list[int], int]] = []
+        sw1, sw2, answered = drain_proactive_commands(
+            exchange, 0x91, 0x0F, "TEST",
+            on_lsi_session_request=lambda numbers: checked.append((numbers, len(sent))),
+        )
+        self.assertEqual((sw1, sw2, answered), (0x90, 0x00, 1))
+        self.assertEqual(sent[1], bytes.fromhex("801400000C" "8103017900" "82028281" "830100"))
+        # The TERMINAL RESPONSE went before the check (the clause allows either order).
+        self.assertEqual(checked, [([2], 2)])
+
+    def test_a_session_request_without_a_callback_is_refused_as_unable(self) -> None:
+        exchange, sent = self._card(
+            [
+                (_lsi_command(0x00, bytes([0x01, 0x02])), 0x90, 0x00),
+                (b"", 0x90, 0x00),
+            ]
+        )
+        self.assertEqual(drain_proactive_commands(exchange, 0x91, 0x10, "TEST"), (0x90, 0x00, 1))
+        self.assertEqual(sent[1][-4:], bytes.fromhex("83022000"))
+
+    def test_a_platform_reset_gets_no_terminal_response(self) -> None:
+        for callbacks, expected in (
+            ({"on_platform_reset": "platform"}, ["platform"]),
+            ({"on_uicc_reset": "uicc"}, ["uicc"]),
+            ({"on_platform_reset": "platform", "on_uicc_reset": "uicc"}, ["platform"]),
+        ):
+            with self.subTest(callbacks=sorted(callbacks)):
+                exchange, sent = self._card([(_lsi_command(0x01), 0x90, 0x00)])
+                called: list[str] = []
+                kwargs = {name: (lambda value=value: called.append(value)) for name, value in callbacks.items()}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    result = drain_proactive_commands(exchange, 0x91, 0x0B, "TEST", **kwargs)
+                self.assertEqual(result, (0x90, 0x00, 0))
+                self.assertEqual([apdu[1] for apdu in sent], [0x12])
+                self.assertEqual(called, expected)
+
+    def test_a_reserved_qualifier_is_command_data_not_understood(self) -> None:
+        exchange, sent = self._card([(_lsi_command(0x02), 0x90, 0x00), (b"", 0x90, 0x00)])
+        called: list[object] = []
+        drain_proactive_commands(
+            exchange, 0x91, 0x0B, "TEST",
+            on_lsi_session_request=called.append, on_platform_reset=lambda: called.append("reset"),
+        )
+        self.assertEqual(sent[1][-3:], bytes.fromhex("830132"))
+        self.assertEqual(called, [])
+
+    def test_a_long_length_object_is_read(self) -> None:
+        # TS 102 223 V18.3 Annex C: a length above 127 is coded '81' then the length.
+        body = bytes.fromhex("810301790082028182") + bytes([0x92, 0x81, 0x01, 0x03])
+        data = bytes([0xD0, len(body)]) + body
+        self.assertEqual(lsi_numbers(data), [3])
 
 
 if __name__ == "__main__":

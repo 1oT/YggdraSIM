@@ -215,5 +215,56 @@ class ResolveSgp32ProfileDownloadErrorReasonCodeTests(unittest.TestCase):
         self.assertEqual(result, 104)
 
 
+
+class Es10bErrorResponseTableTests(unittest.TestCase):
+    """The ES10b error enumerations an eIM reads in a profileDownloadError's errorResponse, row for row."""
+
+    def test_authenticate_error_code_is_the_fifteen_of_sgp22_v3_1(self) -> None:
+        # SGP.22 v3.1 §5.7.13 AuthenticateErrorCode: 15/15.
+        from SCP11.shared.gsma_error_codes import SGP22_AUTHENTICATE_ERROR_CODE
+
+        self.assertEqual(SGP22_AUTHENTICATE_ERROR_CODE, {
+            1: "invalidCertificate", 2: "invalidSignature", 3: "unsupportedCurve", 4: "noSession",
+            5: "invalidOid", 6: "euiccChallengeMismatch", 7: "ciPKUnknown", 8: "transactionIdError",
+            9: "missingCrl", 10: "invalidCrlSignature", 11: "revokedCert", 12: "invalidCertOrCrlTime",
+            13: "invalidCertOrCrlConfiguration", 14: "invalidIccid", 127: "undefinedError"})
+
+    def test_cancel_session_reason_is_the_twenty_one_of_sgp22_v3_1(self) -> None:
+        # SGP.22 v3.1 §5.7.14 CancelSessionReason: 21/21; the seven of SGP.22 v2.7 among them.
+        from SCP11.live.orchestrator import SGP22Orchestrator
+        from SCP11.shared.gsma_error_codes import SGP22_CANCEL_SESSION_REASON
+
+        self.assertEqual(SGP22_CANCEL_SESSION_REASON, {
+            0: "endUserRejection", 1: "postponed", 2: "timeout", 3: "pprNotAllowed", 4: "metadataMismatch",
+            5: "loadBppExecutionError", 16: "sessionAborted", 17: "enterpriseProfilesNotSupported",
+            18: "enterpriseRulesNotAllowed", 19: "enterpriseProfileNotAllowed", 20: "enterpriseOidMismatch",
+            21: "enterpriseRulesError", 22: "enterpriseProfilesOnly", 23: "lprNotSupported",
+            24: "lprNetworkDataNotAllowed", 25: "emptyProfileOrSpName", 27: "rpmDisabled",
+            28: "invalidRpmPackage", 29: "loadRpmPackageError", 30: "operationAbandoned", 127: "undefinedReason"})
+        ipad = {value for name, value in vars(SGP22Orchestrator).items() if name.startswith("CANCEL_SESSION_REASON_")}
+        self.assertLessEqual(ipad, set(SGP22_CANCEL_SESSION_REASON))
+
+    def test_cancel_session_response_error_and_download_error_code(self) -> None:
+        # SGP.22 v3.1 §5.7.14 cancelSessionResponseError: 2/2; §5.7.5 DownloadErrorCode: 6/6.
+        from SCP11.shared.gsma_error_codes import SGP22_CANCEL_SESSION_RESPONSE_ERROR, SGP22_DOWNLOAD_ERROR_CODE
+
+        self.assertEqual(SGP22_CANCEL_SESSION_RESPONSE_ERROR, {5: "invalidTransactionId", 127: "undefinedError"})
+        self.assertEqual(SGP22_DOWNLOAD_ERROR_CODE, {
+            1: "invalidCertificate", 2: "invalidSignature", 3: "unsupportedCurve", 4: "noSession",
+            5: "invalidTransactionId", 127: "undefinedError"})
+
+    def test_the_describers_name_the_code(self) -> None:
+        from SCP11.shared.gsma_error_codes import (
+            describe_sgp22_authenticate_error,
+            describe_sgp22_cancel_session_reason,
+            describe_sgp22_cancel_session_response_error,
+        )
+
+        self.assertEqual(describe_sgp22_authenticate_error(7), "ciPKUnknown(7)")
+        self.assertEqual(describe_sgp22_cancel_session_reason(2), "timeout(2)")
+        self.assertEqual(describe_sgp22_cancel_session_response_error(5), "invalidTransactionId(5)")
+        self.assertEqual(describe_sgp22_cancel_session_reason(26), "CancelSessionReason(26)")
+
+
 if __name__ == "__main__":
     unittest.main()

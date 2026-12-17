@@ -851,6 +851,12 @@ _ROUNDTRIP_EDITOR_NOTE = (
 # ARR). Their splice-encoders in ``saip_asn1_encode`` need the original
 # bytes to preserve the undecoded slices verbatim, so the editor model
 # carries them under a ``_ygg_original_hex`` hint.
+# Codecs that read and write one record of a fixed size (TS 31.102 v19.5
+# §4.2.59 EF.OPL: bytes 1-8 of a record).
+_SINGLE_RECORD_CODEC_SPAN: dict[str, int] = {
+    "ef-opl": 8,
+}
+
 _LOSSY_SPLICE_EF_KEYS: frozenset[str] = frozenset(
     {
         "ef-adn",
@@ -1207,6 +1213,17 @@ def build_decoded_value_roundtrip_model(
         # and could not save it back. Decline, and let the hex editor take it.
         if isinstance(decoded_ef, dict):
             if decoded_ef.get("parseErrorOffset") is not None:
+                return None
+        # The same holds for a codec that reads one fixed-size record: a
+        # fill that carries further records would be rebuilt from the first
+        # one and padded with 'FF' over the rest.
+        record_span = _SINGLE_RECORD_CODEC_SPAN.get(normalized_ef)
+        if record_span is not None:
+            try:
+                raw_bytes = bytes.fromhex(str(raw_hex))
+            except ValueError:
+                return None
+            if any(octet != 0xFF for octet in raw_bytes[record_span:]):
                 return None
         target_length = len(raw_hex) // 2
         editor_payload = _roundtrip_editor_payload(decoded_ef)
@@ -1691,6 +1708,10 @@ _GFM_LEGACY_EF_KEYS_BY_PARENT_FID: dict[tuple[str, str], str] = {
     ("7F20", "6F7B"): "ef-fplmn",
     ("7F20", "6F7E"): "ef-loci",
     ("7F20", "6FAD"): "ef-ad",
+    # TS 51.011 v4.15 §10.3.41 / §10.3.42: the same records as the USIM
+    # files of TS 31.102 v19.5 §4.2.58 / §4.2.59 (no '80' object in the GSM PNN).
+    ("7F20", "6FC5"): "ef-pnn",
+    ("7F20", "6FC6"): "ef-opl",
     # DF.GSM-ACCESS under USIM.
     ("5F3B", "4F20"): "ef-kc",
     ("5F3B", "4F52"): "ef-kcgprs",
@@ -2015,11 +2036,13 @@ def enumerate_pe_decodable_fields(
             walk(commands, rel_path, None, None)
             return
         select_chain: list[str] = ["3F00"]
+        # TCA SAIP v3.4.1 §8.3.5: a created DF or ADF stays the current DF
+        # until a filePath, across the FileManagement entries of the PE.
+        transaction_container_chain: list[str] | None = None
         for transaction_index, transaction in enumerate(commands):
             if isinstance(transaction, list) is False:
                 walk(transaction, rel_path + [transaction_index], None, None)
                 continue
-            transaction_container_chain: list[str] | None = None
             active_ef_key: str | None = None
             active_gfm_file_path: str | None = None
             for command_index, item in enumerate(transaction):
@@ -2045,6 +2068,9 @@ def enumerate_pe_decodable_fields(
                     continue
                 if tag_name == "createFCP":
                     parent_chain = transaction_container_chain or select_chain
+                    if isinstance(value, dict) and _hex_from_tagged_bytes(value.get("dfName")):
+                        # An ADF is not created within the current DF (§8.3.5).
+                        parent_chain = ["3F00"]
                     create_ef_key = _gfm_ef_key_from_create_fcp(value, parent_chain)
                     create_gfm_file_path = f"fileManagementCMD[{transaction_index}][{command_index}]"
                     register(

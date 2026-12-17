@@ -106,6 +106,10 @@ jobs:
           uv run python -m pytest -q --tb=short --disable-warnings \
             --no-header --maxfail=5 tests/
 
+      - name: Fetch the UrdOS documentation submodule
+        shell: bash
+        run: git submodule update --init external/urdos
+
       - name: Install locked documentation dependencies
         shell: bash
         run: uv pip install --system -r requirements-docs.txt

@@ -1391,43 +1391,157 @@ class AdnFdnLintTests(unittest.TestCase):
         self.assertNotIn("YRL-FDN-002", codes)
 
 
+def _pnn_gfm_profile(fid: str, descriptor: str, body: bytes, *, offset_split: bool = False) -> dict:
+    """A profile whose GFM element creates ``fid`` under DF GSM, in the decoded shape."""
+    fill: list[tuple[str, object]]
+    if offset_split:
+        # The tuples optimiser's form: content, an 'FF' run skipped as an offset, content.
+        fill = [("fillFileContent", body[:12]), ("fillFileOffset", 28), ("fillFileContent", body[40:52])]
+    else:
+        fill = [("fillFileContent", body)]
+    return {
+        "sections": {
+            "header": {"iccid": {"hex": "98880221436587092123"}, "identification": 0, "type": "header"},
+            "mf": {"identification": 1, "type": "mf"},
+            "genericFileManagement": {
+                "gfm-header": {"identification": 2},
+                "fileManagementCMD": [[
+                    ("filePath", bytes.fromhex("7F20")),
+                    ("createFCP", {
+                        "fileDescriptor": bytes.fromhex(descriptor),
+                        "fileID": bytes.fromhex(fid),
+                        "efFileSize": len(body).to_bytes(2, "big"),
+                    }),
+                    *fill,
+                ]],
+            },
+            "end": {"identification": 3, "type": "end"},
+        }
+    }
+
+
+def _pnn_usim_profile(body: bytes) -> dict:
+    """A profile whose PE-USIM carries EF.PNN as a template entry."""
+    return {
+        "sections": {
+            "header": {"iccid": {"hex": "98880221436587092123"}, "identification": 0, "type": "header"},
+            "mf": {"identification": 1, "type": "mf"},
+            "usim": {
+                "usim-header": {"identification": 2},
+                "ef-pnn": [
+                    ("fileDescriptor", {"fileDescriptor": bytes.fromhex("42210014")}),
+                    ("fillFileContent", body),
+                ],
+            },
+            "end": {"identification": 3, "type": "end"},
+        }
+    }
+
+
 class PnnOplLintTests(unittest.TestCase):
-    """YRL-PNN-001 / YRL-OPL-001: EF.PNN and EF.OPL shape checks."""
+    """YRL-PNN-001..003 / YRL-OPL-001 on the decoded shapes a real profile has.
 
-    def _lint(self, fid: str, fill: str) -> list:
-        return _lint(_gfm_fid_profile(fid, fill))
+    3GPP TS 31.102 v19.5 §4.2.58: '43' full name (mandatory), '45' short
+    name, '80' PLMN Additional Information, unused bytes 'FF'; names are
+    TS 24.008 v19.5 §10.5.3.5a Network Name contents.
+    """
 
-    # BER-TLV: 80 09 <9 bytes name> -- tag 80 present.
-    _PNN_VALID = "80" + "09" + "4E6574776F726B310000"
+    # "1oT" GSM 7-bit packed: header 83 (three spare bits), B1 37 15.
+    _GOOD = bytes.fromhex("430483B13715" + "450483B13715")
+    # The same name one ASCII byte per character behind header 80, as the
+    # SAIP Tool EF.PNN wizard wrote it until it was fixed.
+    _UNPACKED = bytes.fromhex("430480316F54" + "450480316F54")
 
-    def test_valid_pnn_no_pnn001(self) -> None:
-        # tag 80 present -- must pass.
-        codes = [f.code for f in self._lint("6FC5", self._PNN_VALID)]
-        self.assertNotIn("YRL-PNN-001", codes)
+    @staticmethod
+    def _records(record: bytes, size: int, count: int, used: int | None = None) -> bytes:
+        padded = record + b"\xff" * (size - len(record))
+        return b"".join(padded if (used is None or i < used) else b"\xff" * size for i in range(count))
 
-    def test_pnn_missing_tag80_fails(self) -> None:
-        # Only tag 43 (short name), no tag 80.
-        no_tag80 = "43" + "06" + "4E6574FF0000"
-        findings = self._lint("6FC5", no_tag80)
-        codes = [f.code for f in findings]
-        self.assertIn("YRL-PNN-001", codes)
+    def _codes(self, doc: dict) -> list:
+        return _lint(doc)
+
+    def test_good_records_pass_in_both_shapes(self) -> None:
+        body = self._records(self._GOOD, 40, 8)
+        for doc in (
+            _pnn_gfm_profile("6FC5", "42210028", body),
+            _pnn_gfm_profile("6FC5", "42210028", body, offset_split=True),
+            _pnn_usim_profile(self._records(self._GOOD, 20, 2)),
+        ):
+            codes = [f.code for f in self._codes(doc)]
+            self.assertFalse([c for c in codes if c.startswith("YRL-PNN")], codes)
+
+    def test_field_report_profile_warns_pnn003_once(self) -> None:
+        findings = self._codes(_pnn_gfm_profile("6FC5", "42210028", self._records(self._UNPACKED, 40, 8)))
+        hits = [f for f in findings if f.code == "YRL-PNN-003"]
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].severity, "WARN")
+        self.assertIn('"1\u00dcQ"', hits[0].message)
+        self.assertIn('"1oT"', hits[0].message)
+        self.assertIn("1, 2, 3, 4, 5, 6, 7, 8", hits[0].message)
+        self.assertEqual(hits[0].path, "genericFileManagement.7F20/6FC5.fillFileContent")
+        self.assertEqual(len(hits[0].evidence["names"]), 16)
+
+    def test_unpacked_name_in_usim_template_entry(self) -> None:
+        codes = [f.code for f in self._codes(_pnn_usim_profile(self._records(self._UNPACKED, 20, 1)))]
+        self.assertIn("YRL-PNN-003", codes)
+
+    def test_missing_full_name_fails_per_record(self) -> None:
+        short_only = bytes.fromhex("450483B13715" + "80020031")
+        body = self._records(self._GOOD, 20, 1) + self._records(short_only, 20, 1)
+        findings = self._codes(_pnn_gfm_profile("6FC5", "42210014", body))
         hit = next(f for f in findings if f.code == "YRL-PNN-001")
         self.assertEqual(hit.severity, "FAIL")
+        self.assertEqual(hit.evidence["records"], [2])
 
-    def test_valid_opl_multiple_of_8_passes(self) -> None:
-        # 2 records = 16 bytes.
-        two_recs = "000102" + "0000" + "FFFE" + "01" + "FFFFFF" + "0000" + "0000" + "00"
-        codes = [f.code for f in self._lint("6FC6", two_recs)]
-        self.assertNotIn("YRL-OPL-001", codes)
+    def test_unused_records_pass(self) -> None:
+        body = self._records(self._GOOD, 20, 4, used=1)
+        codes = [f.code for f in self._codes(_pnn_gfm_profile("6FC5", "42210014", body))]
+        self.assertNotIn("YRL-PNN-001", codes)
+        empty = [f.code for f in self._codes(_pnn_gfm_profile("6FC5", "42210014", b"\xff" * 40))]
+        self.assertFalse([c for c in empty if c.startswith("YRL-PNN")])
 
-    def test_opl_not_multiple_of_8_warns(self) -> None:
-        # 9 bytes -- not a multiple of 8.
-        bad = "FF" * 9
-        findings = self._lint("6FC6", bad)
-        codes = [f.code for f in findings]
-        self.assertIn("YRL-OPL-001", codes)
+    def test_unreadable_names_and_tlv_warn_pnn002(self) -> None:
+        cases = {
+            "b8 clear": "43020031",
+            "reserved coding scheme": "430280FF".replace("80", "A0"),
+            "UCS2 odd": "430490004142",
+            "TLV overrun": "43148031",
+            "FF between objects": "430483B13715" + "FF" + "450483B13715",
+        }
+        for label, record in cases.items():
+            with self.subTest(label):
+                findings = self._codes(
+                    _pnn_gfm_profile("6FC5", "42210014", self._records(bytes.fromhex(record), 20, 1))
+                )
+                self.assertIn("YRL-PNN-002", [f.code for f in findings])
+
+    def test_ff_in_front_of_the_full_name_fails(self) -> None:
+        # A device reads 'FF 43' as one tag, so the record has no full name.
+        record = bytes.fromhex("FF" + "430483B13715")
+        codes = [
+            f.code
+            for f in self._codes(_pnn_gfm_profile("6FC5", "42210014", self._records(record, 20, 1)))
+        ]
+        self.assertIn("YRL-PNN-001", codes)
+        self.assertIn("YRL-PNN-002", codes)
+
+    def test_boundaries_do_not_raise(self) -> None:
+        for body in (b"", b"\x43", b"\x43\x04", b"\x43\x81", bytes.fromhex("4381FF")):
+            with self.subTest(body.hex()):
+                self._codes(_pnn_gfm_profile("6FC5", "42210014", body))
+
+    def test_opl_record_length_8_or_more_passes(self) -> None:
+        for descriptor in ("42210008", "4221000A"):
+            with self.subTest(descriptor):
+                # A partial fill is the profile writing part of the file, not its size.
+                doc = _pnn_gfm_profile("6FC6", descriptor, b"\xff")
+                self.assertNotIn("YRL-OPL-001", [f.code for f in self._codes(doc)])
+
+    def test_opl_record_length_below_8_warns(self) -> None:
+        findings = self._codes(_pnn_gfm_profile("6FC6", "42210007", b"\xff" * 7))
         hit = next(f for f in findings if f.code == "YRL-OPL-001")
         self.assertEqual(hit.severity, "WARN")
+        self.assertEqual(hit.evidence["record_size"], 7)
 
 
 class MsisdnFplmnEccGidLintTests(unittest.TestCase):

@@ -49,7 +49,8 @@ class UnnamedEidTests(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.shell = EimLocalShell()
+        # The reader at index 0, named for this run (--reader-index 0).
+        self.shell = EimLocalShell(reader_index=0)
         self.verbs = self.shell._engine_verbs
         self.engine = self.verbs.engine
         self.engine.new_identity(eim_id=EIM_ID, eim_fqdn="eim.yggdrasim.local")

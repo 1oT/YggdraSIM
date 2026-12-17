@@ -558,7 +558,7 @@ The SAIP/profile-package tool currently supports:
   - explicit rule gates
   - JSON or YAML output redirection
 - structured dump/export in decoded or raw-oriented forms
-- split-pane `TUI` with live JSON editing, live decode, and live lint
+- split-pane `TUI` with live JSON editing, live decode, and a lint run when the profile opens and on every save
 - persistent pane-layout selection for the transcode UI
 - OS clipboard copy/paste integration inside the transcode UI
 - transcode sidecar persistence as `*.transcode.json`, `*.transcode.der`, and
@@ -580,6 +580,7 @@ Representative shell verbs include:
 - `STATUS`
 - `PROFILE-DIR`
 - `TRANSCODE-DIR`
+- `AUTOLINT`
 - `TOOL`
 - `INFO`
 - `TREE`

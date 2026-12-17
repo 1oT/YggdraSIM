@@ -218,6 +218,28 @@
   border-color: var(--accent);
 }
 
+/* PEHeader identification beside the position (TCA SAIP v3.4.1 8.1.3):
+   the number an eUICC reports in PEStatus, which need not follow the
+   package order. */
+.saip-pe-card-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saip-pe-card-ident {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-dim);
+  min-width: 6ch;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.saip-pe-card-ident.is-empty {
+  visibility: hidden;
+}
+
 /* Compact density: one line per element -- glyph, name, label, chips,
    index -- so a whole package fits the pane. Same DOM as the cards, so
    selection, keyboard and drag-and-drop work unchanged. */
@@ -247,13 +269,16 @@
   gap: 8px;
 }
 
+/* The one-line list leaves out the type label: the name and glyph say the
+   same, the card's tooltip still names the type, and the column it took
+   is the room the name needs. */
 .saip-pe-cards--compact .saip-pe-card-name {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .saip-pe-cards--compact .saip-pe-card-sub {
-  flex: 1 1 0;
-  min-width: 0;
+  display: none;
 }
 
 .saip-pe-cards--compact .saip-pe-card-chips {
@@ -263,4 +288,8 @@
 
 .saip-pe-cards--compact .saip-pe-card-id {
   padding: 0 6px;
+}
+
+.saip-pe-cards--compact .saip-pe-card-numbers {
+  gap: 4px;
 }

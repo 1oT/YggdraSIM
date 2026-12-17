@@ -23,6 +23,14 @@ from yggdrasim_common.process_debug import (
     is_global_debug_enabled,
     set_global_debug,
 )
+from yggdrasim_common.esim_port_args import (
+    FAMILY_ESIM,
+    PORT_VERB_HELP,
+    add_esim_port_arguments,
+    shell_port_verb as esim_shell_port_verb,
+    shell_startup as esim_shell_startup,
+    split_profile_state_options,
+)
 from yggdrasim_common.hil_bridge_runtime import hil_bridge_warning_text
 from yggdrasim_common.session_recording import ShellSessionRecorder
 from yggdrasim_common.structured_output import dump_structured_payload
@@ -151,6 +159,8 @@ _COMMANDS = (
     "RECORD",
     "EXPORT-KEYBAG",
     "STATUS",
+    "PORTS",
+    "PORT",
     "HELP",
     "EXIT",
     "QA",
@@ -205,6 +215,11 @@ def _prefix_matches(values: Iterable[str], prefix: str) -> List[str]:
 
 
 _COMMAND_DOCS = {
+    "PORTS": PORT_VERB_HELP["PORTS"],
+    "PORT": {
+        "usage": "PORT <n>|RESET",
+        "summary": "Under MEP-B move the ISD-R to eSIM port n between RSP sessions; PORT RESET resets the current port's LSE.",
+    },
     "CERTS": {
         "usage": "CERTS [--json|--yaml]",
         "summary": "Show local SM-DP+ certificate inventory and current selection.",
@@ -1400,11 +1415,11 @@ class LocalAccessShell:
         return ProfileActionAdapter(
             enable_profile=lambda target: self._invoke_profile_state_command(
                 "EnableProfile",
-                lambda: self.session.enable_profile(target),
+                lambda: self.session.enable_profile(target, **self._esim_profile_state_kwargs(True)),
             ),
             disable_profile=lambda target: self._invoke_profile_state_command(
                 "DisableProfile",
-                lambda: self.session.disable_profile(target),
+                lambda: self.session.disable_profile(target, **self._esim_profile_state_kwargs(False)),
             ),
             delete_profile=lambda target: self._invoke_profile_state_command(
                 "DeleteProfile",
@@ -1437,25 +1452,71 @@ class LocalAccessShell:
         return response if isinstance(response, (bytes, bytearray)) else b""
 
     def _cmd_enable_profile(self, arguments: list[str]) -> None:
-        identifier = " ".join(arguments).strip()
+        words, target_port, refresh = split_profile_state_options(arguments)
+        identifier = " ".join(words).strip()
         if len(identifier) == 0:
-            raise ValueError("Usage: ENABLE-PROFILE <iccid-or-aid-or-alias>")
+            raise ValueError("Usage: ENABLE-PROFILE <iccid-or-aid-or-alias> [port=N] [refresh=yes|no]")
         profiles = self._safe_collect_profile_metadata()
-        shared_run_enable_profile(
-            self._build_profile_action_adapter(),
-            list(profiles),
-            identifier,
-        )
+        self._esim_options = (target_port, refresh)
+        try:
+            shared_run_enable_profile(
+                self._build_profile_action_adapter(),
+                list(profiles),
+                identifier,
+                mep_mode=self._esim_mode(),
+                target_port=target_port,
+            )
+        finally:
+            self._esim_options = (None, None)
 
     def _cmd_disable_profile(self, arguments: list[str]) -> None:
-        identifier = " ".join(arguments).strip()
+        words, _target_port, refresh = split_profile_state_options(arguments)
+        identifier = " ".join(words).strip()
         if len(identifier) == 0:
-            raise ValueError("Usage: DISABLE-PROFILE <iccid-or-aid-or-alias>")
+            raise ValueError("Usage: DISABLE-PROFILE <iccid-or-aid-or-alias> [refresh=yes|no]")
         profiles = self._safe_collect_profile_metadata()
-        shared_run_disable_profile(
-            self._build_profile_action_adapter(),
-            list(profiles),
-            identifier,
+        self._esim_options = (None, refresh)
+        try:
+            shared_run_disable_profile(
+                self._build_profile_action_adapter(),
+                list(profiles),
+                identifier,
+            )
+        finally:
+            self._esim_options = (None, None)
+
+    # -- eSIM ports (yggdrasim_common/esim_port_args.py) ---------------------------------
+
+    _esim_options: tuple[Optional[int], Optional[bool]] = (None, None)
+
+    def _esim_connection(self) -> Any:
+        channel = getattr(self.session, "apdu_channel", None)
+        return getattr(channel, "_conn", None)
+
+    def _esim_mode(self) -> Optional[int]:
+        mode_of = getattr(self.session, "_esim_mode", None)
+        return mode_of() if callable(mode_of) else None
+
+    def _esim_profile_state_kwargs(self, enable: bool) -> dict[str, Any]:
+        if self._esim_mode() is None:
+            return {}
+        target_port, refresh = self._esim_options
+        return {"target_port": target_port, "refresh": refresh} if enable else {"refresh": refresh}
+
+    def _cmd_ports(self, arguments: list[str]) -> None:
+        self._run_port_verb("PORTS", arguments)
+
+    def _cmd_port(self, arguments: list[str]) -> None:
+        self._run_port_verb("PORT", arguments)
+
+    def _run_port_verb(self, command: str, arguments: list[str]) -> None:
+        esim_shell_port_verb(
+            command,
+            " ".join(arguments),
+            family=FAMILY_ESIM,
+            connection=self._esim_connection(),
+            reader_index=int(getattr(self.cfg, "READER_INDEX", 0) or 0),
+            reader_name=str(getattr(self.cfg, "READER_NAME", "") or ""),
         )
 
     def _cmd_delete_profile(self, arguments: list[str]) -> None:
@@ -1539,9 +1600,13 @@ class LocalAccessShell:
             print("[*] No profile metadata decoded on the card.")
             return
         print(f"\n[+] Profiles on Card ({len(profiles)})")
-        print("    | State     Class  ICCID                 Nickname                  AID")
+        # The port column comes from enabledOnEsimPort ('9F24', SGP.22 v3.1 §5.7.15), asked on a port only.
+        with_ports = any(getattr(entry, "esim_port", None) is not None for entry in profiles)
+        print("    | " + ("Port " if with_ports else "") + "State     Class  ICCID                 Nickname                  AID")
         print("    | " + "-" * 94)
         for entry in profiles:
+            port = getattr(entry, "esim_port", None)
+            port_cell = f"{port if port is not None else '-':<4} " if with_ports else ""
             nickname = str(getattr(entry, "nickname", "")).strip()
             if len(nickname) == 0:
                 nickname = str(getattr(entry, "profile_name", "")).strip()
@@ -1552,6 +1617,7 @@ class LocalAccessShell:
                 nickname = nickname[:21] + "..."
             print(
                 "    | "
+                f"{port_cell}"
                 f"{str(getattr(entry, 'state', '')).strip():<9} "
                 f"{str(getattr(entry, 'profile_class', '')).strip():<6} "
                 f"{str(getattr(entry, 'iccid', '')).strip():<20} "
@@ -2084,6 +2150,10 @@ class LocalAccessShell:
                 self._cmd_export_keybag(filtered_arguments)
             elif canonical_command == "STATUS":
                 self._print_status()
+            elif canonical_command == "PORTS":
+                self._cmd_ports(filtered_arguments)
+            elif canonical_command == "PORT":
+                self._cmd_port(filtered_arguments)
             elif canonical_command == "HELP":
                 self._cmd_help(filtered_arguments)
             elif canonical_command == "QA":
@@ -2220,9 +2290,11 @@ def run_standalone() -> None:
             "keybag JSON for offline HIL replay."
         ),
     )
+    add_esim_port_arguments(parser, family=FAMILY_ESIM)
     args = parser.parse_args()
     set_global_debug(bool(getattr(args, "debug", False)))
     reader_name = str(getattr(args, "reader", "") or "")
+    esim_shell_startup(args, parser, family=FAMILY_ESIM, reader_name=reader_name)
     keybag_path = str(getattr(args, "dump_keybag", "") or "").strip()
     if args.cmd:
         cmd_line = args.cmd

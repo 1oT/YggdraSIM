@@ -87,6 +87,13 @@ class EimLocalConfig(LocalAccessConfig):
     PROFILE_DIR: str = field(default_factory=_profile_dir)
     METADATA_DIR: str = field(default_factory=_metadata_dir)
     DEBUG_DIR: str = field(default_factory=_debug_dir)
+    # The PC/SC reader --reader named. The card verbs open it by this name, never
+    # by READER_INDEX alone: an index names another reader once one is added or
+    # removed (a virtual reader driver moves the physical ones up).
+    PCSC_READER_NAME: str = ""
+    # True when --reader-index gave READER_INDEX for this run. Without a name
+    # or this, the card verbs open no PC/SC reader: index 0 is no default.
+    PCSC_READER_INDEX_GIVEN: bool = False
 
     EIM_PACKAGES_DIR: str = field(default_factory=_eim_packages_dir)
     EIM_PACKAGE_TEMPLATES_DIR: str = field(default_factory=_eim_package_templates_dir)

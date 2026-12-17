@@ -121,6 +121,17 @@ class IsoStatusVariantsTests(_EngineHarness):
         self.assertEqual(len(self.engine.state.pending_fetch_queue), 0)
         self.assertEqual(self.engine.state.open_logical_channels, {0})
 
+    def test_a_card_reset_closes_every_logical_channel_but_the_basic_one(self) -> None:
+        # Java Card RE Specification v3.1 §4.1: only channel 0 is open after a card reset.
+        for _ in range(3):
+            data, sw1, sw2 = self.engine.transmit(bytes.fromhex("0070000001"))
+            self.assertEqual((sw1, sw2), (0x90, 0x00))
+        self.assertEqual(self.engine.state.open_logical_channels, {0, 1, 2, 3})
+        self.engine.reset()
+        self.assertEqual(self.engine.state.open_logical_channels, {0})
+        data, sw1, sw2 = self.engine.transmit(bytes.fromhex("0070000001"))
+        self.assertEqual((data, sw1, sw2), (b"\x01", 0x90, 0x00))
+
     def test_status_invalid_p1_returns_6a86(self) -> None:
         _data, sw1, sw2 = self.engine.transmit(bytes.fromhex("00F2030000"))
         self.assertEqual((sw1, sw2), (0x6A, 0x86))

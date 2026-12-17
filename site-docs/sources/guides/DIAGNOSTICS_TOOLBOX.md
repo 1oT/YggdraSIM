@@ -200,7 +200,12 @@ The runner refuses to start unless all of the following are true:
 - `--i-mean-it` is passed on the command line.
 - At least one `--allow-iccid` **or** `--allow-imsi` value is
   supplied.
-- The probed card identity matches the allow-list exactly.
+- The probed card identity matches the allow-list exactly. With
+  `--transport pcsc` the ICCID is read from the card's EF.ICCID (ETSI TS
+  102 221 v18.4 clause 13.2); `--probe-iccid` names a card that does not
+  give it, and `--probe-imsi` declares an IMSI for `--allow-imsi`.
+- With `--transport pcsc`, `--reader` gives the reader's exact name; a
+  part of a name, or no name, is refused with the list of readers.
 
 Crash dumps and the per-run manifest land under
 `--crash-dump-root` (default: `./.apdu_fuzz_runs/`) in a
@@ -212,6 +217,7 @@ timestamped subdirectory. The dump root itself is created `0o700`.
 yggdrasim-apdu-fuzzer \
     --corpus /path/to/session.json \
     --transport pcsc \
+    --reader "<reader name>" \
     --allow-iccid 89880012345678901234 \
     --seed 0xCAFEBABE \
     --max-apdus 500 \

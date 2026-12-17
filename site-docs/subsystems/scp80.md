@@ -189,6 +189,24 @@ SCP80 documentation is integrated with the SCP03 `GUIDE OTA` topic and the
 authored `guides/PROFILE_LIFECYCLE_CLI_CHEATSHEET.md` for lifecycle-flavored
 OTA examples.
 
+## Local OTA platform
+
+`SCP80/ota_local/` is an OTA platform on the operator's machine, built like
+the Local eIM: a store, an operation queue per card, the SCP80 Command
+Packets and PoRs, the counters the OTA shell keeps, and an SCP81 Remote
+Administration Server (GP Amendment B v1.2) as a background process.
+
+- Shell: `python -m SCP80.ota_local`, `yggdrasim-ota-local`, or launcher
+  `[2B]`; verbs in [Command Suite section 3.4](../reference/command-suite.md#34-local-ota-platform-python-m-scp80ota_local).
+- GUI: the Command Center leaf Local OTA under Card Administration.
+- MCP: the `shell_run` gate `ota_local`; `SEND` needs card access, `KEYSET`
+  takes key material and needs write access.
+- The module README is mirrored as
+  [`SCP80/ota_local/README.md`](../sources/SCP80/ota_local/README.md).
+
+A `SEND` holds the card's reader against the other YggdraSIM processes for
+its length, as the eSIM Management console does for a card command.
+
 ## Related pages
 
 - [SCP80 OTA](../concepts/ota-scp80.md)

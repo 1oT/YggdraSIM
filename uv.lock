@@ -1746,7 +1746,7 @@ wheels = [
 [[package]]
 name = "pysim"
 version = "1.0"
-source = { git = "https://github.com/hampushellsberg-dev/pysim.git?rev=3322531ecb506956dbbb13bb9122152fac7db47e#3322531ecb506956dbbb13bb9122152fac7db47e" }
+source = { git = "https://github.com/hampushellsberg-dev/pysim.git?rev=8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9#8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9" }
 dependencies = [
     { name = "asn1tools" },
     { name = "bidict" },
@@ -2790,7 +2790,7 @@ wheels = [
 
 [[package]]
 name = "yggdrasim"
-version = "2.3.0"
+version = "3.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "asn1crypto" },
@@ -2908,7 +2908,7 @@ requires-dist = [
     { name = "pyosmocom", specifier = ">=0.0.12" },
     { name = "pyscard" },
     { name = "pyserial" },
-    { name = "pysim", git = "https://github.com/hampushellsberg-dev/pysim.git?rev=3322531ecb506956dbbb13bb9122152fac7db47e#3322531ecb506956dbbb13bb9122152fac7db47e" },
+    { name = "pysim", git = "https://github.com/hampushellsberg-dev/pysim.git?rev=8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9#8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'test'" },
     { name = "pytlv" },

@@ -21,12 +21,13 @@ from cryptography.x509.oid import ExtensionOID, NameOID
 
 from SIMCARD.bsp import BspCryptoError, BspInstance
 from SIMCARD.euicc_store import sync_euicc_store
-from SIMCARD.etsi_fs import next_generated_profile_aid, rebuild_runtime_filesystem
+from SIMCARD.etsi_fs import esim_ports_in_use, next_generated_profile_aid, rebuild_runtime_filesystem
 from SIMCARD.profile_store import sync_profiles_to_store
 from SIMCARD.saip_profile import check_profile_package_framing, decode_profile_image
 from SIMCARD.sgp32_packages import (
     unwrap_eim_key_material,
     EuiccPackageDecodeError,
+    command_readable,
     as_euicc_package_result,
     encode_eim_key_choice,
     decode_euicc_package_request,
@@ -153,6 +154,16 @@ class BppProfileInterpretationError(ValueError):
 
 
 @dataclass(frozen=True)
+class _ImmediateEnableContext:
+    """What ES10b.ImmediateEnable may act on, left by the ES10b.LoadBoundProfilePackage that ended
+    an installation (SGP.32 v1.2 §5.9.15): the installed Profile (None after a failed one) and
+    whether AuthenticateServer granted its immediate enabling."""
+
+    profile: SimProfileEntry | None
+    granted: bool
+
+
+@dataclass(frozen=True)
 class _MemoryResetOutcome:
     """What one eUICCMemoryReset removed: the source of resetResult, resetEimResult and the ES10c answer."""
 
@@ -211,6 +222,7 @@ class SgpLogic:
     def __init__(self, state: SimCardState, sim_eim_identity_path: str = "") -> None:
         self.state = state
         self._store_data_extensions: list[Any] = []
+        self._immediate_enable_context: _ImmediateEnableContext | None = None
         self._sim_eim_identity_path_override = str(sim_eim_identity_path or "").strip()
         self._ci_certificate_der = b""
         self._ci_private_key = None
@@ -242,6 +254,7 @@ class SgpLogic:
 
     def reset(self) -> None:
         self.state.sgp_session = SimSgpSession()
+        self._immediate_enable_context = None
 
     @property
     def _euicc_private_key(self) -> ec.EllipticCurvePrivateKey:
@@ -336,9 +349,18 @@ class SgpLogic:
         if extension in self._store_data_extensions:
             self._store_data_extensions.remove(extension)
 
+    # ES10b.ListNotification 'BF28' and ES10b.RetrieveNotificationsList 'BF2B', the Notification
+    # retrieval commands, and ImmediateEnable 'BF5A' itself, which takes the context.
+    _KEEPS_IMMEDIATE_ENABLE_CONTEXT = frozenset({b"\xBF\x28", b"\xBF\x2B", b"\xBF\x5A"})
+
     def handle_store_data(self, payload: bytes) -> tuple[bytes, int, int]:
         """Handle STORE DATA (SGP.22 §3.1.1 / GP Card Spec v2.3 §11.11): accumulate and decode payloads."""
         normalized = bytes(payload or b"")
+        if normalized[:2] not in self._KEEPS_IMMEDIATE_ENABLE_CONTEXT:
+            # SGP.32 v1.2 §5.9.15: except for Notification retrieval commands, the ES10 function
+            # before ImmediateEnable has to be the LoadBoundProfilePackage that ended the
+            # installation; the final one sets the context again in _deliver_installation_result.
+            self._immediate_enable_context = None
         extensions = list(self._store_data_extensions)
         for extension in extensions:
             before = getattr(extension, "before_store_data", None)
@@ -460,6 +482,16 @@ class SgpLogic:
         profile = self._resolve_profile_reference(payload)
         if profile is None:
             return tlv(response_tag, tlv("80", b"\x01")), 0x90, 0x00
+        current_state = str(profile.state).strip().lower()
+        if new_state == "enabled" and current_state != "disabled":
+            # SGP.22 v3.1 §5.7.16: profileNotInDisabledState(2). Outside conformance_strict an
+            # already Enabled Profile answers ok(0) and changes nothing, as the PSMO form does.
+            if current_state != "enabled" or self.state.conformance_strict:
+                return tlv(response_tag, tlv("80", b"\x02")), 0x90, 0x00
+            return tlv(response_tag, tlv("80", b"\x00")), 0x90, 0x00
+        if new_state != "enabled" and current_state != "enabled":
+            # SGP.22 v3.1 §5.7.17: profileNotInEnabledState(2).
+            return tlv(response_tag, tlv("80", b"\x02")), 0x90, 0x00
         implicitly_disabled: list[SimProfileEntry] = []
         if new_state == "enabled":
             for current in self.state.profiles:
@@ -486,6 +518,9 @@ class SgpLogic:
         profile = self._resolve_profile_reference(payload)
         if profile is None:
             return tlv("BF33", tlv("80", b"\x01")), 0x90, 0x00
+        if str(profile.state).strip().lower() == "enabled":
+            # SGP.22 v3.1 §5.7.18: an Enabled target answers profileNotInDisabledState(2).
+            return tlv("BF33", tlv("80", b"\x02")), 0x90, 0x00
         self._enqueue_notification(operation=self.NOTIF_DELETE, profile=profile)
         if self.state.active_profile_aid.upper() == profile.aid.upper():
             self.state.active_profile_aid = ""
@@ -658,7 +693,14 @@ class SgpLogic:
             if tag_bytes == b"\x80":
                 flag_present = True
             elif tag_bytes == b"\x81":
-                new_oid = self._format_oid(value)
+                try:
+                    new_oid = self._format_oid(value)
+                except ValueError:
+                    return (
+                        tlv("BF59", tlv(b"\x80", encode_der_integer(127))),
+                        0x90,
+                        0x00,
+                    )
             elif tag_bytes == b"\x82":
                 try:
                     new_address = bytes(value).decode("utf-8", "strict").strip()
@@ -674,6 +716,9 @@ class SgpLogic:
             self.state.immediate_enable_smdp_oid = new_oid
         if new_address is not None:
             self.state.immediate_enable_smdp_address = new_address
+            # SGP.32 v1.2 §3.4.5 step 4 NOTE: also the default SM-DP+ address of
+            # GetEuiccConfiguredAddresses.
+            self.state.default_dp_address = new_address
         self._sync_euicc_store()
         return (
             tlv("BF59", tlv(b"\x80", encode_der_integer(0))),
@@ -682,58 +727,54 @@ class SgpLogic:
         )
 
     def _handle_immediate_enable(self, payload: bytes) -> tuple[bytes, int, int]:
-        # SGP.32 v1.2 §5.9.15 ImmediateEnableRequest ::= [90] SEQUENCE {
-        #   refreshFlag BOOLEAN } -- Tag 'BF5A'
-        # Response: [90] SEQUENCE { immediateEnableResult [0] INTEGER {
-        #   ok(0), immediateEnableNotAvailable(1), noSessionContext(4),
-        #   catBusy(5), undefinedError(127) } }
-        # The simulator does not strictly enforce "previous ES10 was
-        # LoadBoundProfilePackage"; instead it requires
-        # ``immediate_enable_flag`` to be set (which the spec mandates
-        # as a precondition of granting immediate enabling) and a
-        # disabled candidate Profile to enable.
-        if self.state.immediate_enable_flag is False:
-            return (
-                tlv("BF5A", tlv(b"\x80", encode_der_integer(1))),
-                0x90,
-                0x00,
-            )
-        candidate = next(
-            (entry for entry in reversed(self.state.profiles) if entry.state == "disabled"),
-            None,
-        )
-        if candidate is None:
-            return (
-                tlv("BF5A", tlv(b"\x80", encode_der_integer(4))),
-                0x90,
-                0x00,
-            )
+        """ES10b.ImmediateEnable (SGP.32 v1.2 §5.9.15) in the order the clause lists its checks.
+
+        noSessionContext(4) unless the ES10 function before it, Notification retrieval aside, was
+        the LoadBoundProfilePackage that ended an installation; immediateEnableNotAvailable(1)
+        unless AuthenticateServer granted it for the Profile that installation added (§5.9.6), and
+        for an Emergency Profile with ecallIndication TRUE. Then the Profile enabled until now is
+        disabled, the downloaded one enabled, any Profile Rollback authorisation reset and the
+        Notifications generated as configured. catBusy(5), a MAY, is not answered. The switch is
+        made at once for either refreshFlag, as ProfileRollback makes it here: the REFRESH a set
+        flag asks for is the one the engine queues after every STORE DATA that changes the
+        Profiles, and the switch is not held until its TERMINAL RESPONSE.
+        """
+        context = self._immediate_enable_context
+        self._immediate_enable_context = None
+        # ImmediateEnableRequest { refreshFlag } has the shape of ProfileRollbackRequest.
+        if self._profile_rollback_refresh_flag(payload) is None:
+            return b"", 0x6A, 0x80
+        if context is None:
+            return self._immediate_enable_response(4)
+        target = context.profile
+        if context.granted is False or target is None:
+            return self._immediate_enable_response(1)
+        if not any(entry is target for entry in self.state.profiles):
+            return self._immediate_enable_response(1)
+        if target.ecall_indication is True:
+            return self._immediate_enable_response(1)
         previous_enabled = next(
-            (entry for entry in self.state.profiles if entry.state == "enabled"),
+            (entry for entry in self.state.profiles if entry.state == "enabled" and entry is not target),
             None,
         )
         if previous_enabled is not None:
             previous_enabled.state = "disabled"
-            previous_enabled.rollback_armed = False
-            self._enqueue_notification(
-                operation=self.NOTIF_DISABLE,
-                profile=previous_enabled,
-            )
-        candidate.state = "enabled"
-        candidate.rollback_armed = False
-        self.state.active_profile_aid = str(candidate.aid or "")
+            self._enqueue_notification(operation=self.NOTIF_DISABLE, profile=previous_enabled)
+        target.state = "enabled"
+        for entry in self.state.profiles:
+            entry.rollback_armed = False
+        self.state.active_profile_aid = str(target.aid or "")
         self.state.previous_enabled_aid = ""
         rebuild_runtime_filesystem(self.state)
         self._sync_profile_store()
-        self._enqueue_notification(
-            operation=self.NOTIF_ENABLE,
-            profile=candidate,
-        )
-        return (
-            tlv("BF5A", tlv(b"\x80", encode_der_integer(0))),
-            0x90,
-            0x00,
-        )
+        self._enqueue_notification(operation=self.NOTIF_ENABLE, profile=target)
+        self._sync_euicc_store()
+        return self._immediate_enable_response(0)
+
+    @staticmethod
+    def _immediate_enable_response(result: int) -> tuple[bytes, int, int]:
+        # ImmediateEnableResponse 'BF5A' { immediateEnableResult [0] } (SGP.32 v1.2 §5.9.15).
+        return tlv("BF5A", tlv(b"\x80", encode_der_integer(result))), 0x90, 0x00
 
     @staticmethod
     def _is_profile_rollback_request(payload: bytes) -> bool:
@@ -748,7 +789,8 @@ class SgpLogic:
         return (outer_value[0] & 0x20) == 0
 
     def _profile_rollback_refresh_flag(self, payload: bytes) -> bool | None:
-        """The refreshFlag of a ProfileRollbackRequest, None when the request is malformed.
+        """The refreshFlag of a ProfileRollbackRequest or an ImmediateEnableRequest, None when the
+        request is malformed (SGP.32 v1.2 §5.9.15 and §5.9.16 give both the one member).
 
         The component is ``80 01 NN`` (automatic tag [0]). Without conformance_strict the
         universal BOOLEAN ``01 01 NN`` that earlier tools sent is taken as well.
@@ -1110,9 +1152,21 @@ class SgpLogic:
                 return tlv("BF65", tlv(b"\x80", encode_der_integer(127))), 0x90, 0x00
         if len(normalized_address) > 128:
             return tlv("BF65", tlv(b"\x80", encode_der_integer(127))), 0x90, 0x00
+        if self._set_default_dp_address_refused():
+            return tlv("BF65", tlv(b"\x80", encode_der_integer(127))), 0x90, 0x00
         self.state.default_dp_address = normalized_address
         self._sync_euicc_store()
         return tlv("BF65", tlv(b"\x80", encode_der_integer(0))), 0x90, 0x00
+
+    def _set_default_dp_address_refused(self) -> bool:
+        """SGP.32 v1.2 §5.9.25: SetDefaultDpAddress is used only while immediate enable is not
+        configured, and refused with undefinedError while it is; the eIM's setDefaultDpAddress is
+        processed the same way (§2.11.1.1, eUICC Package Request Containing PSMOs). Read here as
+        immediate Profile enabling being activated (§3.4.4 step 1): the stored default SM-DP+ data
+        alone, which stays after a deactivation, does not refuse it. §5.9.5 counts that data in "the
+        configuration of the immediate Profile enabling" as well, so a card may refuse the function
+        after a deactivation too, until an eUICCMemoryReset with resetImmediateEnableConfig."""
+        return bool(self.state.immediate_enable_flag)
 
     def _handle_standalone_store_metadata(self, payload: bytes) -> tuple[bytes, int, int]:
         try:
@@ -1958,7 +2012,7 @@ class SgpLogic:
         fields: list[tuple[str, bytes]] = [
             ("5A", encode_iccid_ef(profile.iccid)),
             ("4F", bytes.fromhex(profile.aid)),
-            ("9F70", b"\x01" if str(profile.state).strip().lower() == "enabled" else b"\x00"),
+            ("9F70", b"\x01" if self._reported_profile_state(profile) == "enabled" else b"\x00"),
             ("90", nickname.encode("utf-8")),
             ("91", provider.encode("utf-8")),
             ("92", profile_name.encode("utf-8")),
@@ -1969,6 +2023,9 @@ class SgpLogic:
             fields.append(("B6", notification_info))
         # ecallIndication is OPTIONAL and read as FALSE when absent;
         # fallbackAttribute is DEFAULT FALSE, which DER never encodes.
+        port = self._enabled_on_esim_port(profile)
+        if port is not None:
+            fields.append(("9F24", encode_der_integer(port)))
         if bool(profile.ecall_indication):
             fields.append(("9F7B", b"\xFF"))
         if bool(profile.fallback_attribute):
@@ -1979,6 +2036,29 @@ class SgpLogic:
             tlv(tag, value) for tag, value in fields if bytes.fromhex(tag) in wanted
         )
         return tlv("E3", body)
+
+    def _enabled_on_esim_port(self, profile: SimProfileEntry) -> int | None:
+        """enabledOnEsimPort: the eSIM Port of an Enabled Profile under MEP, else absent (SGP.22 v3.1 §5.7.15).
+
+        It is not one of the default ProfileInfo objects (those marked (*)), so it is
+        returned when a tag list asks for '9F24'.
+        """
+        if esim_ports_in_use(self.state) is False or str(profile.state).strip().lower() != "enabled":
+            return None
+        return profile.esim_port
+
+    def _reported_profile_state(self, profile: SimProfileEntry) -> str:
+        """profileState; under MEP-B a Profile enabled on another port than the Command Port reports
+        ``SimMepConfig.multi_profile_state``, the value SGP.22 v3.1 §5.7.15 leaves EUM specific."""
+        state = str(profile.state).strip().lower()
+        if (
+            esim_ports_in_use(self.state)
+            and self.state.lse_session.mode == 0x03
+            and state == "enabled"
+            and profile.esim_port != self.state.esim_port
+        ):
+            return str(self.state.mep.multi_profile_state)
+        return state
 
     def _encode_notification_configuration_info(self, profile: SimProfileEntry) -> bytes | None:
         """notificationConfigurationInfo 'B6' content: one entry per address.
@@ -2659,6 +2739,7 @@ class SgpLogic:
             smdp_certificate=bytes(parsed["server_certificate_der"]),
             smdp_other_certificates=list(parsed.get("other_certificates", [])),
             session_open=True,
+            immediate_enable_granted=self._immediate_enable_granted(parsed),
         )
         euicc_signed1 = self._build_euicc_signed1(
             parsed["transaction_id"],
@@ -2679,6 +2760,50 @@ class SgpLogic:
         response = tlv("BF38", tlv("A0", response_ok))
         self.state.sgp_session.authenticate_server_response = response
         return response, 0x90, 0x00
+
+    def _immediate_enable_granted(self, parsed: dict[str, Any]) -> bool:
+        """SGP.32 v1.2 §5.9.6: whether AuthenticateServer grants immediate enabling of the Profile.
+
+        Only with immediate Profile enabling activated, the MatchingID missing in CtxParams1, and
+        the OID of the RSP Server Certificate and the FQDN in serverSigned1 equal to the default
+        SM-DP+ data stored for it (§3.4.4, §3.4.5). The FQDN is compared without case, as a DNS
+        name is. Whatever the answer, AuthenticateServer goes on to euiccSigned1.
+        """
+        if self.state.immediate_enable_flag is not True:
+            return False
+        stored_oid = str(self.state.immediate_enable_smdp_oid or "").strip()
+        stored_address = str(self.state.immediate_enable_smdp_address or "").strip()
+        if len(stored_oid) == 0 or len(stored_address) == 0:
+            return False
+        if self._ctx_params1_carries_matching_id(bytes(parsed.get("ctx_params_raw", b"") or b"")):
+            return False
+        try:
+            certificate = crypto_x509.load_der_x509_certificate(bytes(parsed["server_certificate_der"]))
+        except (ValueError, KeyError):
+            return False
+        registered_ids = self._certificate_registered_ids(certificate)
+        if len(registered_ids) == 0 or registered_ids[0] != stored_oid:
+            return False
+        return str(parsed.get("server_address", "") or "").strip().casefold() == stored_address.casefold()
+
+    @staticmethod
+    def _ctx_params1_carries_matching_id(ctx_params_raw: bytes) -> bool:
+        """Whether ctxParamsForCommonAuthentication 'A0' holds matchingId '80' (SGP.22 v2.7 §5.7.13).
+
+        A CtxParams1 that does not read counts as carrying one, so no grant follows from it.
+        """
+        try:
+            tag_bytes, value, _raw, _next = read_tlv(ctx_params_raw, 0)
+            if tag_bytes != b"\xA0":
+                return True
+            offset = 0
+            while offset < len(value):
+                member_tag, _member_value, _member_raw, offset = read_tlv(value, offset)
+                if member_tag == b"\x80":
+                    return True
+        except ValueError:
+            return True
+        return False
 
     def _handle_prepare_download(self, payload: bytes) -> tuple[bytes, int, int]:
         """ES10b.PrepareDownload (SGP.22 v3.1 §5.7.5) in the order the clause lists its checks:
@@ -3182,7 +3307,7 @@ class SgpLogic:
 
         try:
             envelope = decode_euicc_package_request(payload)
-        except EuiccPackageDecodeError:
+        except (EuiccPackageDecodeError, ValueError):
             # Malformed packages cannot identify the eIM. The IPA gets a
             # plain unsigned error result with no eimId so it can drop
             # the package without retrying.
@@ -3365,6 +3490,12 @@ class SgpLogic:
 
         enable_or_disable_or_delete_seen = False
         for kind, raw in items:
+            if command_readable(kind, raw) is False:
+                # SGP.32 v1.3 §5.9.1 (p.124): "If a PSMO or an eCO in the eUICC
+                # Package is unknown or unsupported, or the command data cannot
+                # be interpreted, the error code SHALL be unknownOrDamagedCommand."
+                results.append(self._processing_terminated(2))
+                return results
             if kind == "psmo":
                 tag_bytes = self._peek_psmo_tag(raw)
                 if (
@@ -3399,6 +3530,10 @@ class SgpLogic:
             # EuiccResultData alternative is a universal INTEGER ('02').
             if result_tlv[:1] == b"\x02":
                 return results
+        if envelope.list_damaged:
+            # The list broke off in an item whose length runs past it; the
+            # items before it ran, and the damaged one ends the sequence.
+            results.append(self._processing_terminated(2))
         return results
 
     @staticmethod
@@ -3583,7 +3718,10 @@ class SgpLogic:
             if tag_bytes == b"\x80":
                 new_flag = True
             elif tag_bytes == b"\x81":
-                new_oid = self._format_oid(value)
+                try:
+                    new_oid = self._format_oid(value)
+                except ValueError:
+                    return tlv(b"\x87", encode_der_integer(7))  # commandError
             elif tag_bytes == b"\x82":
                 try:
                     new_address = bytes(value).decode("utf-8", "strict").strip()
@@ -3598,27 +3736,26 @@ class SgpLogic:
             self.state.immediate_enable_smdp_oid = new_oid
         if new_address is not None:
             self.state.immediate_enable_smdp_address = new_address
+            # SGP.32 v1.2 §3.4.4 step 2 NOTE: also the default SM-DP+ address of
+            # GetEuiccConfiguredAddresses.
+            self.state.default_dp_address = new_address
         self._sync_euicc_store()
         return tlv(b"\x87", encode_der_integer(0))
 
     @staticmethod
     def _format_oid(payload: bytes) -> str:
+        """Dotted form of OBJECT IDENTIFIER contents, '' for none; ValueError for contents that do not decode.
+
+        ITU-T X.690 (02/2021) §8.19.4 packs the first two components into one subidentifier,
+        (X*40)+Y, which spans several octets for X = 2: the SGP.26 test SM-DP+ OID 2.999.10 is
+        '88 37 0A'. The shared decoder reads it whole.
+        """
+        from SCP11.shared.ber_tlv import decode_object_identifier
+
         raw = bytes(payload or b"")
         if len(raw) == 0:
             return ""
-        first = raw[0]
-        components: list[int] = [first // 40, first % 40]
-        index = 1
-        while index < len(raw):
-            value = 0
-            while index < len(raw):
-                byte = raw[index]
-                value = (value << 7) | (byte & 0x7F)
-                index += 1
-                if byte & 0x80 == 0:
-                    break
-            components.append(value)
-        return ".".join(str(component) for component in components)
+        return decode_object_identifier(raw)
 
     def _psmo_set_fallback_attribute(self, body: bytes) -> bytes:
         # SGP.32 v1.3 §3.4.6, in the order of its steps. Result codes:
@@ -3671,19 +3808,21 @@ class SgpLogic:
         return tlv(b"\x8E", encode_der_integer(0))
 
     def _psmo_set_default_dp_address(self, body: bytes) -> bytes:
+        # setDefaultDpAddressResult INTEGER { ok (0), undefinedError (127) } (SGP.32 v1.2 §5.9.25).
+        refused = tlv(bytes.fromhex("BF65"), tlv("80", encode_der_integer(127)))
         address_raw = find_first_tlv(body, "80")
         if len(address_raw) == 0:
-            return tlv(bytes.fromhex("BF65"), tlv("80", encode_der_integer(1)))
+            return refused
         try:
             _tag, address_value, _raw, _next = read_tlv(address_raw, 0)
         except ValueError:
-            return tlv(bytes.fromhex("BF65"), tlv("80", encode_der_integer(1)))
+            return refused
         try:
             address_text = bytes(address_value).decode("utf-8", "strict").strip()
         except UnicodeDecodeError:
-            return tlv(bytes.fromhex("BF65"), tlv("80", encode_der_integer(1)))
-        if len(address_text) > 128:
-            return tlv(bytes.fromhex("BF65"), tlv("80", encode_der_integer(1)))
+            return refused
+        if len(address_text) > 128 or self._set_default_dp_address_refused():
+            return refused
         self.state.default_dp_address = address_text
         self._sync_euicc_store()
         return tlv(bytes.fromhex("BF65"), tlv("80", encode_der_integer(0)))
@@ -4057,7 +4196,13 @@ class SgpLogic:
         )
         if success and profile is not None:
             self._enqueue_notification(operation=self.NOTIF_INSTALL, profile=profile)
+        granted = bool(session.immediate_enable_granted)
         self.reset()
+        installed = profile if success else None
+        self._immediate_enable_context = _ImmediateEnableContext(
+            profile=installed,
+            granted=granted and installed is not None,
+        )
         return payload
 
     def _authenticate_error(self, error_code: int, transaction_id: bytes) -> bytes:

@@ -396,7 +396,9 @@ class OtaPacketBuilderTests(unittest.TestCase):
 
         self.assertTrue(plan.is_concatenated)
         self.assertGreater(len(plan.apdus), 1)
-        self.assertEqual(len(plan.reader_apdus), 1)
+        # A reader gets the segments one ENVELOPE each, as a modem delivers
+        # them (TS 31.111 v19.4 clause 7.1.1.2).
+        self.assertEqual(plan.reader_apdus, [apdu.apdu_hex for apdu in plan.apdus])
         self.assertIn("4005811250F37FF6", plan.apdus[0].apdu_hex)
         with self.assertRaisesRegex(ValueError, "concatenated SMS"):
             builder.build()

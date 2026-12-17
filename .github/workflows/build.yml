@@ -174,6 +174,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          submodules: true
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -189,6 +190,14 @@ jobs:
       - name: Sync locked docs environment
         shell: bash
         run: uv pip install --system -r requirements-docs.txt
+
+      # tests/test_docs_magiclink.py needs markdown and pymdownx, which only
+      # this environment has; the pytest-suite job skips it.
+      - name: Docs config tests
+        shell: bash
+        run: |
+          uv pip install --system "pytest==9.1.1"
+          python -m pytest -q tests/test_docs_magiclink.py
 
       - name: Mirror repo docs into site-docs/sources/
         shell: bash
@@ -243,12 +252,11 @@ jobs:
           YGGDRASIM_ALLOW_PLUGINS: "0"
         # ``-q --tb=short`` keeps the log small; ``--maxfail=5`` stops after
         # a handful of failures so CI aborts fast on systemic regressions
-        # without dumping the whole failure report. pySim-dependent tests
-        # auto-skip via ``tests/conftest.py`` when the optional on-disk
-        # ``pysim/`` checkout is absent, which is the default on a fresh
-        # checkout (pySim is upstream, not vendored). Override by cloning
-        # ``git clone https://gitlab.com/osmocom/pysim.git pysim`` into the
-        # workspace prior to the pytest step.
+        # without dumping the whole failure report. pySim comes from the
+        # locked environment (the pinned fork), so its tests run here; do
+        # not clone a ``pysim/`` checkout into the workspace: conftest puts
+        # it first on sys.path and the SAIP tools refuse a pySim without
+        # the fork's fixes.
         run: |
           uv run python -m pytest -q --tb=short --disable-warnings --no-header --maxfail=5 tests/
 

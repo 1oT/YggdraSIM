@@ -71,6 +71,10 @@ Notes:
 - [`SCP11/test/README.md`](sources/SCP11/test/README.md)
 - [`SCP11/TEST_MATERIAL_NOTICE.md`](sources/SCP11/TEST_MATERIAL_NOTICE.md)
 
+## SCP80 Module Docs
+
+- [`SCP80/ota_local/README.md`](sources/SCP80/ota_local/README.md)
+
 ## Plugins
 
 - [`plugins/README.md`](sources/plugins/README.md)

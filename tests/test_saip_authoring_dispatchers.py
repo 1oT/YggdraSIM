@@ -25,6 +25,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from Tools.ProfilePackage.saip_pe_identification import pe_identification
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _REFERENCE_PROFILE = _REPO_ROOT / "Tools" / "ProfilePackage" / "profile" / "reference_test_profile.txt"
 
@@ -1029,7 +1031,7 @@ class SinglePeDocumentTests(unittest.TestCase):
 
     def _identifications(self) -> list:
         return [
-            self._actions._pe_identification(pe)
+            pe_identification(pe)
             for pe in self._manager.claim(self._sid)["pes"].pe_list
         ]
 
@@ -1186,7 +1188,7 @@ class SinglePeDocumentTests(unittest.TestCase):
                         "section_key": section_key,
                         "label": "",
                         "pe_name": original.decoded["app-Header"]["pe-name"],
-                        "identification": self._actions._pe_identification(original),
+                        "identification": pe_identification(original),
                         "source_package": "operator.varder",
                         "source_pe_index": self._app_index,
                         "template": False,

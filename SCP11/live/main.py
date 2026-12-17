@@ -13,7 +13,7 @@ from yggdrasim_common.process_debug import (
     set_global_debug,
 )
 from yggdrasim_common.quit_control import QuitAllRequested
-from yggdrasim_common.card_backend import is_simulated_card_backend
+from yggdrasim_common.card_backend import is_virtual_card_backend
 
 class SCP11StartupError(RuntimeError):
     """Readable SCP11 startup failure."""
@@ -96,7 +96,7 @@ class SGP22Client:
                 errors.append(
                     f"remote reader {remote_name!r} is not connected; connect it from Remote Lab first."
                 )
-        elif self.cfg.TRANSPORT_MODE == self._transport_mode_pcsc and not is_simulated_card_backend():
+        elif self.cfg.TRANSPORT_MODE == self._transport_mode_pcsc and not is_virtual_card_backend():
             try:
                 from smartcard.System import readers
             except Exception as error:
@@ -242,7 +242,11 @@ def entry() -> None:
             "SCP03 shell for SCP03 session-key dumps."
         ),
     )
+    from yggdrasim_common.esim_port_args import FAMILY_ESIM, add_esim_port_arguments, shell_startup
+
+    add_esim_port_arguments(parser, family=FAMILY_ESIM)
     args = parser.parse_args()
+    shell_startup(args, parser, family=FAMILY_ESIM, reader_name=str(getattr(args, "reader", "") or ""))
     # An absent --debug leaves the persisted YGGDRASIM_GLOBAL_DEBUG alone;
     # forcing it off here used to overwrite the operator's stored value.
     if bool(getattr(args, "debug", False)):

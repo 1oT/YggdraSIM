@@ -2,6 +2,7 @@
 # Copyright (c) 2026 1oT OÜ. Authored by Hampus Hellsberg.
 
 """SCP11 local-access session: drives a full SGP.26 local-delivery exchange without network dependencies."""
+import functools
 import hashlib
 import os
 import re
@@ -296,6 +297,23 @@ def _describe_pysim_session_bound_support() -> str:
     return summary + " Session-bound import error: " + detail + "."
 
 
+@functools.lru_cache(maxsize=4)
+def _with_sgp32_members(base: type) -> type:
+    """pySim's ProfileMetadata, whose StoreMetadataRequest also carries the SGP.32 v1.3 §5.5 members.
+
+    pySim builds the SGP.22 members only; ``sgp32_members`` (fallbackAllowed
+    '9F67', ecallIndication '9F7B') follow them, as the SEQUENCE orders them.
+    """
+
+    class Sgp32ProfileMetadata(base):  # type: ignore[valid-type, misc]
+        sgp32_members: bytes = b""
+
+        def gen_store_metadata_request(self) -> bytes:
+            return append_metadata_members(super().gen_store_metadata_request(), self.sgp32_members)
+
+    return Sgp32ProfileMetadata
+
+
 def _ensure_pysim_session_bound_support() -> None:
     global BspInstance
     global BoundProfilePackage
@@ -372,10 +390,14 @@ try:
     from .cert_store import LocalSgp26CertStore, SmdpCertificateRecord
     from .config import LocalAccessConfig
     from .metadata_codec import (
+        PROFILE_NAME_MAX,
+        SERVICE_PROVIDER_NAME_MAX,
+        append_metadata_members,
         collect_enabled_custom_metadata_tags,
         encode_store_metadata_request_from_file,
         encode_update_metadata_request_from_file,
         load_metadata_json_document,
+        sgp32_metadata_members,
     )
     from ..shared.gsma_error_codes import (
         describe_sgp22_download_error,
@@ -400,10 +422,14 @@ except ImportError:
     from SCP11.local_access.cert_store import LocalSgp26CertStore, SmdpCertificateRecord
     from SCP11.local_access.config import LocalAccessConfig
     from SCP11.local_access.metadata_codec import (
+        PROFILE_NAME_MAX,
+        SERVICE_PROVIDER_NAME_MAX,
+        append_metadata_members,
         collect_enabled_custom_metadata_tags,
         encode_store_metadata_request_from_file,
         encode_update_metadata_request_from_file,
         load_metadata_json_document,
+        sgp32_metadata_members,
     )
     from SCP11.shared.gsma_error_codes import (
         describe_sgp22_download_error,
@@ -536,6 +562,33 @@ class ProfileMetadataView:
     service_provider: str = ""
     profile_name: str = ""
     profile_policy_rules_hex: str = ""
+    # enabledOnEsimPort, tag '9F24' (SGP.22 v3.1 §5.7.15): the eSIM Port of a Profile
+    # enabled under MEP; asked for only on a port of a card session.
+    esim_port: Optional[int] = None
+
+
+# GetProfilesInfo tag list on a port of a card session: the default set without the icons,
+# the Profile Policy Rules this session reads, and enabledOnEsimPort, which the default set
+# does not carry (SGP.22 v3.1 §5.7.15).
+_MEP_PROFILE_INFO_TAGS = bytes.fromhex("5A4F9F70909192959F24" "99")
+
+
+def _enable_response_port(response: bytes) -> Optional[int]:
+    """targetEsimPort ('81') of an EnableProfileResponse, sent for an MEP-A2 enable (SGP.22 v3.1 §5.7.16)."""
+    raw = bytes(response or b"")
+    if raw[:2] != b"\xBF\x31" or len(raw) < 3:
+        return None
+    position = 3 + (raw[2] & 0x7F if raw[2] & 0x80 else 0)
+    end = min(len(raw), position + (raw[2] if raw[2] < 0x80 else int.from_bytes(raw[3:position], "big")))
+    while position + 1 < end:
+        tag, length = raw[position], raw[position + 1]
+        value = raw[position + 2:position + 2 + length]
+        if len(value) != length:
+            return None
+        if tag == 0x81 and 0 < length <= 2:
+            return int.from_bytes(value, "big")
+        position += 2 + length
+    return None
 
 
 class LocalIsdrSession:
@@ -616,7 +669,7 @@ class LocalIsdrSession:
         selection of a card session, so the ECASD reads call this as well.
         A card that takes no TERMINAL CAPABILITY is noted, not refused.
         """
-        note = declare_ipad(self.apdu_channel, "LOCAL: TERMINAL CAPABILITY (IPAd)")
+        note = declare_ipad(self.apdu_channel, "LOCAL: TERMINAL CAPABILITY (LPAd and IPAd)")
         if len(note) > 0:
             print(f"[*] {note}")
 
@@ -633,7 +686,7 @@ class LocalIsdrSession:
     def get_euicc_info1(self) -> bytes:
         """Send ES10b.GetEUICCInfo and return the raw EUICCInfo1 bytes."""
         response = self.apdu_channel.send(
-            b"\x80\xE2\x91\x00\x03\xBF\x20\x00",
+            self._build_store_data_apdu(bytes.fromhex("BF2000")),
             "LOCAL: GetEuiccInfo1",
         )
         self.state.euicc_info1 = response
@@ -642,7 +695,7 @@ class LocalIsdrSession:
     def get_euicc_challenge(self) -> bytes:
         """Send ES10b.GetEUICCChallenge and return the 16-byte eUICC challenge."""
         response = self.apdu_channel.send(
-            b"\x80\xE2\x91\x00\x03\xBF\x2E\x00",
+            self._build_store_data_apdu(bytes.fromhex("BF2E00")),
             "LOCAL: GetEuiccChallenge",
         )
         if len(response) < 16:
@@ -653,7 +706,7 @@ class LocalIsdrSession:
     def get_euicc_configured_data(self) -> bytes:
         """Send ES10b.GetEUICCConfiguredData and return the response bytes."""
         response = self.apdu_channel.send(
-            b"\x80\xE2\x91\x00\x03\xBF\x3C\x00",
+            self._build_store_data_apdu(bytes.fromhex("BF3C00")),
             "LOCAL: GetEuiccConfiguredData",
         )
         self.state.configured_data = response
@@ -664,6 +717,10 @@ class LocalIsdrSession:
         return self._send_retrieve_store_data(bytes.fromhex("BF2200"), "LOCAL: GetEuiccInfo2")
 
     def get_profiles_info(self) -> bytes:
+        if self._esim_mode() is not None:
+            tags = _MEP_PROFILE_INFO_TAGS
+            request = bytes.fromhex("BF2D") + bytes([len(tags) + 2, 0x5C, len(tags)]) + tags
+            return self._send_retrieve_store_data(request, "LOCAL: GetProfilesInfo [eSIM ports]")
         return self._send_retrieve_store_data(bytes.fromhex("BF2D00"), "LOCAL: GetProfilesInfo")
 
     def get_rat(self) -> bytes:
@@ -868,14 +925,24 @@ class LocalIsdrSession:
         result["allowed_ci_pkid"] = self._dedupe_preserving_order(pkid_values)
         return result
 
-    def _build_store_data_apdu(self, payload: bytes) -> bytes:
+    @staticmethod
+    def _build_store_data_apdu(payload: bytes, p1: int = 0x91, p2: int = 0x00) -> bytes:
+        """ES10 STORE DATA as the case 4 command it is: Lc, the request, Le.
+
+        SGP.22 v3.1 clause 5.7.2 Table 47 codes Le '00' for every ES10x
+        STORE DATA, the more-blocks P1 '11' and the last-block '91' alike
+        (P1 b1: a case 4 command). Without Le the command is case 3 (TS 102
+        221 v18.4 Table 10.2), and over T=1 a card is right to return its
+        status alone. Past 255 bytes the extended form carries Lc in three
+        octets and Le in two ('0000'), ISO/IEC 7816-4 clause 5.1.
+        """
+        payload = bytes(payload)
+        header = bytes([0x80, 0xE2, p1 & 0xFF, p2 & 0xFF])
         payload_len = len(payload)
         if payload_len <= 0xFF:
-            return bytes([0x80, 0xE2, 0x91, 0x00, payload_len]) + payload
+            return header + bytes([payload_len]) + payload + b"\x00"
         if payload_len <= 0xFFFF:
-            length_hi = (payload_len >> 8) & 0xFF
-            length_lo = payload_len & 0xFF
-            return bytes([0x80, 0xE2, 0x91, 0x00, 0x00, length_hi, length_lo]) + payload
+            return header + b"\x00" + payload_len.to_bytes(2, "big") + payload + b"\x00\x00"
         raise ValueError("StoreData payload exceeds APDU extended-length limit.")
 
     def _send_retrieve_store_data(self, payload: bytes, log_name: str) -> bytes:
@@ -899,11 +966,117 @@ class LocalIsdrSession:
         apdu = self._build_store_data_apdu(payload)
         return self.apdu_channel.send(apdu, log_name)
 
-    def enable_profile(self, identifier: str) -> bytes:
-        return self._run_profile_state_command(identifier, self.TAG_ENABLE_PROFILE, "EnableProfile")
+    def enable_profile(
+        self, identifier: str, *, target_port: Optional[int] = None, refresh: Optional[bool] = None
+    ) -> bytes:
+        """ES10c.EnableProfile; under MEP *target_port* and *refresh* follow es10c_port_fields."""
+        self._esim_request = (target_port, refresh)
+        try:
+            return self._run_profile_state_command(identifier, self.TAG_ENABLE_PROFILE, "EnableProfile")
+        finally:
+            self._esim_request = (None, None)
 
-    def disable_profile(self, identifier: str) -> bytes:
-        return self._run_profile_state_command(identifier, self.TAG_DISABLE_PROFILE, "DisableProfile")
+    def disable_profile(self, identifier: str, *, refresh: Optional[bool] = None) -> bytes:
+        """ES10c.DisableProfile; under MEP the Target Port is where the profile is enabled ('9F24')."""
+        self._esim_request = (None, refresh)
+        try:
+            return self._run_profile_state_command(identifier, self.TAG_DISABLE_PROFILE, "DisableProfile")
+        finally:
+            self._esim_request = (None, None)
+
+    # -- eSIM Ports (yggdrasim_common/esim_ports.py) --------------------------------
+
+    _esim_request: tuple[Optional[int], Optional[bool]] = (None, None)
+    _esim_fields: Any = None
+    last_esim_target_port: Optional[int] = None
+
+    def _esim_view(self) -> Any:
+        from yggdrasim_common.esim_ports import port_view_of
+
+        return port_view_of(getattr(self.apdu_channel, "_conn", None))
+
+    def _esim_mode(self) -> Optional[int]:
+        """The agreed MEP mode of the card session this session runs on; None for SEP."""
+        view = self._esim_view()
+        if view is None or view.esim_session.lsi_usable() is False:
+            return None
+        return view.esim_session.config.mode
+
+    def _prepare_esim_profile_state(self, resolved: tuple[bytes, str], command_tag: bytes) -> None:
+        """Before an Enable or Disable under MEP: the fields of the mode, CAT where a REFRESH will arrive,
+        and under MEP-B the ISD-R moved to the Command Port (SGP.22 v3.1 §3.2.1, §3.2.2)."""
+        from yggdrasim_common.esim_ports import (
+            ES10C_DISABLE,
+            ES10C_ENABLE,
+            MEP_B,
+            IsdrView,
+            es10c_port_fields,
+        )
+
+        self._esim_fields = None
+        self.last_esim_target_port = None
+        mode = self._esim_mode()
+        if mode is None or command_tag not in (self.TAG_ENABLE_PROFILE, self.TAG_DISABLE_PROFILE):
+            return
+        view = self._esim_view()
+        session = view.esim_session
+        target_port, refresh = self._esim_request
+        operation = ES10C_ENABLE if command_tag == self.TAG_ENABLE_PROFILE else ES10C_DISABLE
+        if operation == ES10C_DISABLE:
+            target_view = self._find_profile_view_for_target(resolved, self._collect_profile_metadata_quietly())
+            target_port = getattr(target_view, "esim_port", None)
+        current = view.command_port if isinstance(view, IsdrView) else None
+        cat_on_target = bool(
+            target_port is not None and target_port in session.ports and session.ports[target_port].cat_initialised
+        )
+        fields = es10c_port_fields(
+            mode, operation, target_port, refresh, cat_on_target=cat_on_target, current_port=current
+        )
+        if mode == MEP_B and fields.command_port is not None and isinstance(view, IsdrView):
+            view.move_to(fields.command_port)
+            self.state.isdr_selected = False
+        if fields.refresh:
+            for port in fields.cat_ports:
+                session.initialise_cat(port)
+        self._esim_fields = fields
+        self.last_esim_target_port = target_port
+
+    def _after_esim_profile_state(self, response: bytes, command_tag: bytes) -> None:
+        """After an accepted Enable or Disable under MEP: the port the eUICC chose (MEP-A2's '81'),
+        then the port list again (SGP.22 v3.1 §5.7.16, §5.7.15)."""
+        if self._esim_fields is None:
+            if command_tag == self.TAG_DELETE_PROFILE and self._esim_mode() is not None:
+                # A deleted profile leaves its port: the list is read again after every Delete.
+                self.refresh_esim_ports()
+            return
+        self._esim_fields = None
+        if command_tag == self.TAG_ENABLE_PROFILE:
+            chosen = _enable_response_port(response)
+            if chosen is not None:
+                self.last_esim_target_port = chosen
+        self.refresh_esim_ports()
+
+    def refresh_esim_ports(self) -> dict[int, tuple[str, str]]:
+        """GetProfilesInfo with '9F24' and the card session's port list from it; {} for SEP."""
+        from yggdrasim_common.esim_ports import MEP_B, IsdrView
+
+        view = self._esim_view()
+        if self._esim_mode() is None:
+            return {}
+        settle = getattr(self.apdu_channel, "settle_card_restart", None)
+        if callable(settle):
+            settle("eSIM ports")
+        if view.esim_session.config.mode == MEP_B and isinstance(view, IsdrView):
+            # The ISD-R answers ES10 on a port with CAT (SGP.22 v3.1 §2.12); a REFRESH there
+            # ended the port's toolkit session (§5.7.16: a new TERMINAL PROFILE first).
+            view.esim_session.initialise_cat(view.command_port)
+        profiles = self._collect_profile_metadata_quietly()
+        listing: dict[int, tuple[str, str]] = {}
+        for profile in profiles:
+            if profile.esim_port is not None and str(profile.state).upper() == "ENABLED":
+                listing[int(profile.esim_port)] = (profile.iccid, profile.profile_name or profile.nickname)
+        view.esim_session.set_port_list(listing)
+        return listing
 
     def delete_profile(self, identifier: str) -> bytes:
         """Delete a profile, disabling it first when the card reports it enabled.
@@ -1039,6 +1212,7 @@ class LocalIsdrSession:
         target_type = "ICCID"
         if target_tag == self.TAG_AID:
             target_type = "AID"
+        self._prepare_esim_profile_state(resolved, command_tag)
         self.select_isdr()
         payload = self._build_profile_state_payload(command_tag, target_tag, target_value_hex)
         response = self._send_personalization_store_data(payload, f"LOCAL: {action_label}")
@@ -1056,6 +1230,7 @@ class LocalIsdrSession:
         except Exception:
             pass
 
+        self._after_esim_profile_state(response, command_tag)
         return response
 
     def _resolve_profile_target(
@@ -1140,6 +1315,11 @@ class LocalIsdrSession:
         if isinstance(ppr_bytes, bytes):
             ppr_hex = ppr_bytes.hex().upper()
 
+        esim_port: Optional[int] = None
+        port_bytes = self._get_tag(parsed, 0x9F24)
+        if isinstance(port_bytes, bytes) and 0 < len(port_bytes) <= 2:
+            esim_port = int.from_bytes(port_bytes, "big")
+
         return ProfileMetadataView(
             iccid=iccid,
             aid=aid,
@@ -1149,6 +1329,7 @@ class LocalIsdrSession:
             service_provider=service_provider,
             profile_name=profile_name,
             profile_policy_rules_hex=ppr_hex,
+            esim_port=esim_port,
         )
 
     def _extract_nested_additional_smds(self, parsed_tlv: Dict[int, Any]) -> List[str]:
@@ -1300,6 +1481,11 @@ class LocalIsdrSession:
         id_tlv = self._wrap_tlv(target_tag, value_bytes)
         if command_tag == self.TAG_DELETE_PROFILE:
             return self._wrap_tlv(command_tag, id_tlv)
+        if self._esim_fields is not None:
+            from yggdrasim_common.esim_ports import ES10C_DISABLE, ES10C_ENABLE, profile_state_request
+
+            operation = ES10C_ENABLE if command_tag == self.TAG_ENABLE_PROFILE else ES10C_DISABLE
+            return profile_state_request(operation, id_tlv, self._esim_fields)
         ctx_tlv = self._wrap_tlv(self.TAG_CTX_0, id_tlv)
         refresh_required_tlv = self._wrap_tlv(b"\x81", b"\x00")
         return self._wrap_tlv(command_tag, ctx_tlv + refresh_required_tlv)
@@ -2390,10 +2576,12 @@ class LocalIsdrSession:
         _ensure_pysim_session_bound_support()
         if ProfileMetadata is None:
             raise RuntimeError("pySim profile metadata builder is unavailable in this environment.")
-        metadata = self._build_effective_metadata_document(profile_bytes)
+        metadata, override = self._effective_metadata_and_override(profile_bytes)
         profile = metadata.get("profile", {})
         operator = metadata.get("operator", {})
         notifications = metadata.get("notification_events", {})
+        given_profile = override.get("profile") if isinstance(override.get("profile"), dict) else {}
+        given_operator = override.get("operator") if isinstance(override.get("operator"), dict) else {}
 
         iccid = self._normalize_hex_string(profile.get("iccid"))
         if len(iccid) == 0:
@@ -2417,6 +2605,14 @@ class LocalIsdrSession:
             raise ValueError(
                 "Metadata field profile.name or profile.profile_type must not be empty for local BPP generation."
             )
+        given_name = str(given_profile.get("name", "")).strip() or str(given_profile.get("profile_type", "")).strip()
+        spn = self._bounded_metadata_name(
+            spn, SERVICE_PROVIDER_NAME_MAX, "serviceProviderName", "operator.name",
+            given=len(str(given_operator.get("name", "")).strip()) > 0,
+        )
+        profile_name = self._bounded_metadata_name(
+            profile_name, PROFILE_NAME_MAX, "profileName", "profile.name", given=len(given_name) > 0,
+        )
 
         profile_metadata = ProfileMetadata(
             iccid_bin=iccid_bin,
@@ -2438,12 +2634,51 @@ class LocalIsdrSession:
         ]:
             if bool(notifications.get(event_name, False)):
                 profile_metadata.add_notification(event_name, notification_address)
+        members = sgp32_metadata_members(metadata)
+        if len(members) > 0:
+            # Every user of the object (AuthenticateClient's profileMetadata, the BSP MAC chain, the
+            # BPP's '88' segment) asks it for the request, so all of them get the same bytes.
+            profile_metadata.sgp32_members = members
+            profile_metadata.__class__ = _with_sgp32_members(type(profile_metadata))
         return profile_metadata
 
+    def _bounded_metadata_name(self, value: str, limit: int, member: str, field_name: str, *, given: bool) -> str:
+        """A StoreMetadataRequest name within its SIZE bound (SGP.22 v2.7 §5.5.3, SGP.32 v1.3 §5.5).
+
+        serviceProviderName is UTF8String (SIZE(0..32)) and profileName
+        UTF8String (SIZE(0..64)), counted in characters. A name the metadata
+        file gives is the operator's and is refused, naming the field, before
+        anything reaches the card. A name derived from the package header (its
+        profileType, which may hold 100 characters) is cut to the bound, and
+        the cut is said once.
+        """
+        if len(value) <= limit:
+            return value
+        if given:
+            raise ValueError(
+                f"Metadata field {field_name} has {len(value)} characters; {member} is UTF8String "
+                f"(SIZE(0..{limit})). Shorten it in the metadata file."
+            )
+        cut = value[:limit]
+        note = (
+            f"{member} taken from the package's profileType has {len(value)} characters; cut to its "
+            f"SIZE(0..{limit}) bound: {cut!r}. A metadata file (METADATA) with {field_name} names it instead."
+        )
+        # Built more than once per load (metadata, session keys, BPP): said once. One entry per member.
+        shown: dict[str, str] = self.__dict__.setdefault("_metadata_cut_notes", {})
+        if shown.get(member) != note:
+            shown[member] = note
+            print(f"[*] {note}")
+        return cut
+
     def _build_effective_metadata_document(self, profile_bytes: bytes) -> dict[str, Any]:
+        return self._effective_metadata_and_override(profile_bytes)[0]
+
+    def _effective_metadata_and_override(self, profile_bytes: bytes) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The metadata a load uses, and the part of it the metadata file gave (what the operator named)."""
         derived = self._derive_metadata_document_from_profile(profile_bytes)
         override = self._load_optional_metadata_document()
-        return self._merge_metadata_documents(derived, override)
+        return self._merge_metadata_documents(derived, override), override
 
     def _load_optional_metadata_document(self) -> dict[str, Any]:
         override_path = str(self.state.metadata_override_path).strip()
@@ -2790,7 +3025,7 @@ class LocalIsdrSession:
 
         try:
             response = self.apdu_channel.send(
-                bytes([0x80, 0xE2, 0x91, 0x00, 0x03]) + bytes.fromhex("BF2800"),
+                self._build_store_data_apdu(bytes.fromhex("BF2800")),
                 "LOCAL: ListNotifications",
             )
         except Exception:
@@ -4658,7 +4893,7 @@ class LocalIsdrSession:
             p1 = 0x11
             if is_last_chunk:
                 p1 = 0x91
-            apdu = bytes([0x80, 0xE2, p1, block & 0xFF, len(chunk)]) + chunk
+            apdu = self._build_store_data_apdu(chunk, p1=p1, p2=block & 0xFF)
             response = self.apdu_channel.send(apdu, f"{log_name} [Block {block}]")
             block += 1
         return response

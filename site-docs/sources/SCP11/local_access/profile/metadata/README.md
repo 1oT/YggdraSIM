@@ -68,7 +68,24 @@ Main JSON to ASN.1 projection:
 - `operator.gid2` -> `StoreMetadataRequest.profileOwner.gid2`
 - `notification_events` (install, enable, disable, delete, rpm_enable, rpm_disable, rpm_delete, load_rpm_package_result) -> `StoreMetadataRequest.notificationConfigurationInfo[].profileManagementOperation` (NotificationEvent bit order 0..7)
 - `notification_events.address` -> `StoreMetadataRequest.notificationConfigurationInfo[].notificationAddress`
-- `policy_rules.update_control_forbidden|disable_not_allowed|delete_not_allowed` -> `StoreMetadataRequest.profilePolicyRules`
+- `policy_rules.update_control_forbidden|disable_not_allowed|delete_not_allowed` -> `StoreMetadataRequest.profilePolicyRules`;
+  with no rule set the OPTIONAL member is left out, and an empty `operator.gid1` / `operator.gid2`
+  leaves that member of `profileOwner` out
+- `profile.ecall_indication` -> `StoreMetadataRequest.ecallIndication` (`9F7B`, SGP.32 v1.3 section 5.5)
+- `profile.fallback_allowed` -> `StoreMetadataRequest.fallbackAllowed` (`9F67`, SGP.32 v1.3 section 5.5) and
+  `UpdateMetadataRequest.fallbackAllowed` (SGP.32 v1.3 section 5.4.2)
+
+The two SGP.32 members are BOOLEANs: `true` writes `FF`, `false` writes `00`,
+and an absent or `null` key leaves the member out. Only a Profile whose
+fallbackAllowed is TRUE can be made the Fallback Profile (SGP.32 v1.3 section
+4.4); without it an eIM's setFallbackAttribute is answered
+fallbackNotAllowed. pySim's RSP module ends at the SGP.22 members, so they are
+appended after its encoding, in the order of SGP.32 v1.3 section 5.5
+(ecallIndication, then fallbackAllowed); the third member that section adds,
+iotSpecificMetadata (`BF64`), defines no data object and is not written.
+They go to LOAD-PROFILE's BPP as well as to `STORE-METADATA`, and they are not
+combined with the SGP.22 v3.1 members of a `v3` block: SGP.32 v1.3 builds on
+SGP.22 v2, and no StoreMetadataRequest defines both sets.
 
 Spreadsheet fields kept in JSON for later loading logic, but not projected into
 `StoreMetadataRequest` yet:

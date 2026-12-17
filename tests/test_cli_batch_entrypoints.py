@@ -160,7 +160,8 @@ class CliBatchEntrypointTests(unittest.TestCase):
             with mock.patch.object(scp11_eim_local_main, "entry_cmd") as mocked_entry_cmd:
                 with mock.patch("sys.argv", ["prog", "--cmd", "HELP; EXIT"]):
                     scp11_eim_local_main.run_standalone()
-        mocked_entry_cmd.assert_called_once_with("HELP; EXIT")
+        # No --reader and no --reader-index: the card verbs open no reader.
+        mocked_entry_cmd.assert_called_once_with("HELP; EXIT", reader_name="", reader_index=None)
 
     def test_local_eim_standalone_accepts_debug_flag(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=False):
@@ -174,14 +175,14 @@ class CliBatchEntrypointTests(unittest.TestCase):
                     debug_value = os.environ.get(GLOBAL_DEBUG_ENV)
 
         self.assertEqual(debug_value, "1")
-        mocked_entry_cmd.assert_called_once_with("HELP; EXIT")
+        mocked_entry_cmd.assert_called_once_with("HELP; EXIT", reader_name="", reader_index=None)
 
     def test_local_eim_standalone_routes_stdin(self) -> None:
         with mock.patch.object(scp11_eim_local_main, "ensure_plugins_loaded"):
             with mock.patch.object(scp11_eim_local_main, "entry_stdin") as mocked_entry_stdin:
                 with mock.patch("sys.argv", ["prog", "--stdin"]):
                     scp11_eim_local_main.run_standalone()
-        mocked_entry_stdin.assert_called_once_with()
+        mocked_entry_stdin.assert_called_once_with(reader_name="", reader_index=None)
 
     def test_local_eim_standalone_without_flags_routes_shell(self) -> None:
         with mock.patch.object(scp11_eim_local_main, "ensure_plugins_loaded"):

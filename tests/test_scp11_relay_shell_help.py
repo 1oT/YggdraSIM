@@ -393,6 +393,31 @@ class RelayShellHelpTests(unittest.TestCase):
             self.assertEqual(console.orchestrator.eim_poll_calls, [("", 0)])
             self.assertEqual(replacement_channel.disconnect_calls, 1)
 
+    def test_a_failed_download_inside_the_poll_fails_eim_download(self):
+        console = self._build_console(self.live_module)
+
+        def _poll(matching_id: str = "", entry_index: int = 0) -> None:
+            console.orchestrator._last_eim_poll_reached_server = True
+            console.orchestrator._eim_poll_download_failures = 1
+            console.orchestrator._eim_poll_last_download_failure = "eIM-triggered profile download failed: boom"
+
+        console.orchestrator.run_eim_poll = _poll
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            console._cmd_eim_download("")
+        rendered = buffer.getvalue()
+        self.assertIn("[!] EIM-DOWNLOAD: 1 download(s)", rendered)
+        self.assertIn("boom", rendered)
+        self.assertNotIn("[+] eIM poll flow completed.", rendered)
+
+        console.orchestrator.run_eim_poll = lambda matching_id="", entry_index=0: setattr(
+            console.orchestrator, "_eim_poll_download_failures", 0
+        ) or setattr(console.orchestrator, "_last_eim_poll_reached_server", True)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            console._cmd_eim_download("")
+        self.assertIn("[+] eIM poll flow completed.", buffer.getvalue())
+
     def test_added_command_that_runs_own_connect_skips_the_connect_phase(self):
         for module in [self.live_module, self.test_module]:
             for runs_own_connect, expected_connects in ((True, []), (False, [True])):
@@ -522,7 +547,8 @@ class RelayShellHelpTests(unittest.TestCase):
             self.assertTrue(keep_running)
             self.assertIn("removed 1 notification(s)", rendered)
             self.assertEqual(len(remove_calls), 1)
-            self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910007BF300480020094"))
+            # Le '00': GSMA SGP.22 v3.1 clause 5.7.2 Table 47.
+            self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910007BF30048002009400"))
 
     def test_remove_notification_reports_nothing_to_delete_for_bf30_code_one(self):
         for module in [self.live_module, self.test_module]:
@@ -551,7 +577,8 @@ class RelayShellHelpTests(unittest.TestCase):
             self.assertIn("nothingToDelete(1)", rendered)
             self.assertNotIn("iccidOrAidNotFound", rendered)
             self.assertEqual(len(remove_calls), 1)
-            self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910007BF300480020094"))
+            # Le '00': GSMA SGP.22 v3.1 clause 5.7.2 Table 47.
+            self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910007BF30048002009400"))
 
     def test_clear_notifications_handles_nested_notification_entries(self):
         for module in [self.live_module, self.test_module]:
@@ -969,7 +996,7 @@ class RelayShellHelpTests(unittest.TestCase):
             self.assertIn("INIT-BANNER: SELECT ISD-R CH0", send_logs)
             self.assertIn("INIT-BANNER: STATUS CH0", send_logs)
             get_call = next(entry for entry in send_calls if entry[0] == "GET: EID")
-            self.assertEqual(get_call[1], bytes.fromhex("80E2910003BF3E00"))
+            self.assertEqual(get_call[1], bytes.fromhex("80E2910003BF3E0000"))
             self.assertEqual(console.orchestrator._es10b_logical_channel, 0)
             self.assertTrue(console._session_dirty)
 

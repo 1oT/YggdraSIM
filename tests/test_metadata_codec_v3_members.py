@@ -108,7 +108,25 @@ class BitStringWidthTests(unittest.TestCase):
         bits = _bitstring_from_named_flags(
             {"disable_not_allowed": True}, PROFILE_POLICY_RULE_ORDER
         )
-        self.assertEqual(bits, (b"\x40", 3))
+        # ppr1 is bit 1; DER drops the trailing 0 bit of ppr2 (X.690 (02/2021) §11.2.2).
+        self.assertEqual(bits, (b"\x40", 2))
+
+    def test_trailing_zero_bits_are_removed(self) -> None:
+        bits = _bitstring_from_named_flags(
+            {"enable": True, "disable": True, "delete": True}, NOTIFICATION_EVENT_ORDER
+        )
+        self.assertEqual(bits, (b"\x70", 4))
+        self.assertEqual(_bitstring_from_named_flags({}, NOTIFICATION_EVENT_ORDER), (b"", 0))
+
+    def test_notification_events_reach_the_wire_as_der(self) -> None:
+        # {enable, disable, delete} ends at bit 3: four bits, four unused (X.690 (02/2021) §11.2.2).
+        document = _document()
+        document["notification_events"] = {
+            "address": "notify.example.test", "enable": True, "disable": True, "delete": True,
+        }
+        encoded = encode_store_metadata_request(document).hex().upper()
+        self.assertIn("80020470", encoded)
+        self.assertNotIn("80020070", encoded)
 
     def test_notification_events_survive_the_encoder(self) -> None:
         document = _document()
@@ -122,12 +140,12 @@ class BitStringWidthTests(unittest.TestCase):
         entry = decoded["notificationConfigurationInfo"][0]
         self.assertEqual(entry["profileManagementOperation"], (b"\xFF", 8))
 
-    def test_ppr_ids_encode_with_five_unused_bits(self) -> None:
+    def test_ppr_ids_encode_with_six_unused_bits(self) -> None:
         document = _document()
         document["policy_rules"] = {"disable_not_allowed": True}
         encoded = encode_store_metadata_request(document).hex().upper()
-        # Tag '99', length 02, unused-bit octet 05, payload 40.
-        self.assertIn("99020540", encoded)
+        # Tag '99', length 02, unused-bit octet 06 (ppr1 is the last bit set), payload 40.
+        self.assertIn("99020640", encoded)
 
 
 @unittest.skipUnless(
@@ -234,7 +252,7 @@ class V3MemberReachabilityTests(unittest.TestCase):
         self.assertEqual(enterprise["enterpriseOid"], "1.3.6.1.4.1.1")
         rules = enterprise["enterpriseRules"]
         self.assertEqual(rules["numberOfNonEnterpriseProfiles"], 2)
-        self.assertEqual(rules["enterpriseRuleBits"], (b"\x40", 3))
+        self.assertEqual(rules["enterpriseRuleBits"], (b"\x40", 2))
 
     def test_over_long_enterprise_name_is_refused(self) -> None:
         with self.assertRaises(ValueError):
@@ -271,7 +289,7 @@ class V3MemberReachabilityTests(unittest.TestCase):
         self.assertEqual(rpm["pollingAddress"], "smdp.example.test")
         self.assertEqual(len(rpm["managingDpList"]), 2)
         first = rpm["managingDpList"][0]
-        self.assertEqual(first["rpmType"], (b"\xC0", 5))
+        self.assertEqual(first["rpmType"], (b"\xC0", 2))
         self.assertEqual(first["tagList"], bytes.fromhex("5C03"))
 
     def test_managing_dp_row_without_an_oid_is_refused(self) -> None:

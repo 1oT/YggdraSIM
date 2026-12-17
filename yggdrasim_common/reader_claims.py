@@ -40,6 +40,7 @@ __all__ = [
     "claimed_readers",
     "held",
     "is_local_reader",
+    "is_port_key",
     "reader_key",
     "release",
 ]
@@ -59,17 +60,41 @@ _CLAIMS: dict[str, _Claim] = {}
 _CHANGED = threading.Condition()
 
 
-def reader_key(reader_name: str) -> str:
+# A port of a card session (yggdrasim_common/esim_ports.py) is claimed as "<reader>#P<n>",
+# the ISD-R as "<reader>#ISDR".
+_PORT_KEY_MARKERS = ("#P", "#ISDR")
+
+
+def reader_key(reader_name: str, port: int | str | None = None) -> str:
     """The key a reader name is claimed under.
 
-    With the SIM backend every connection reaches the simulated card whatever
-    reader it names, so there is one key. Otherwise no name is the reader the
-    action resolvers pick by default: the first PC/SC reader.
+    With the SIM backend or a plugin's card backend every connection reaches
+    that one card whatever reader it names, so there is one key. Otherwise no
+    name is the reader the action resolvers pick by default: the first PC/SC
+    reader. With *port* (a number or "isdr") the key names that port of the
+    reader's card session: two ports are two keys, so operations on two ports
+    run side by side, serialised per exchange by the card session.
     """
-    from yggdrasim_common.card_backend import SIMULATED_READER_NAME, is_simulated_card_backend
+    base = _reader_base_key(reader_name)
+    if port is None:
+        return base
+    if str(port).strip().lower() == "isdr":
+        return f"{base}#ISDR"
+    return f"{base}#P{int(port)}"
 
-    if is_simulated_card_backend():
-        return SIMULATED_READER_NAME
+
+def is_port_key(key: str) -> bool:
+    """True for a key :func:`reader_key` made with a port."""
+    text = str(key or "")
+    return any(marker in text for marker in _PORT_KEY_MARKERS) and text.rsplit("#", 1)[-1][:1] in ("P", "I")
+
+
+def _reader_base_key(reader_name: str) -> str:
+    from yggdrasim_common.card_backend import virtual_reader_name
+
+    virtual_name = virtual_reader_name()
+    if len(virtual_name) > 0:
+        return virtual_name
     name = str(reader_name or "").strip()
     if len(name) > 0:
         return name
@@ -134,8 +159,10 @@ def _hold_across_processes(
 
     The simulated card and a Remote Lab reader are in no local reader, so
     they take no lock; the far end of a Remote Lab binding keeps its own lease.
+    A port key takes none either: the card session holds the reader's lock for its
+    life (yggdrasim_common/esim_ports.py).
     """
-    if len(key) == 0 or is_local_reader(key) is False:
+    if len(key) == 0 or is_port_key(key) or is_local_reader(key) is False:
         return None
     return reader_locks.acquire(
         key,
@@ -146,11 +173,11 @@ def _hold_across_processes(
 
 
 def is_local_reader(key: str) -> bool:
-    """True for a local PC/SC reader: not the simulated card, not a Remote Lab binding."""
-    from yggdrasim_common.card_backend import SIMULATED_READER_NAME
+    """True for a local PC/SC reader: not a virtual backend's card, not a Remote Lab binding."""
+    from yggdrasim_common.card_backend import SIMULATED_READER_NAME, is_virtual_reader_name
     from yggdrasim_common.remote_readers import lookup_remote_reader
 
-    if key == SIMULATED_READER_NAME:
+    if key == SIMULATED_READER_NAME or is_virtual_reader_name(key):
         return False
     return lookup_remote_reader(key) is None
 

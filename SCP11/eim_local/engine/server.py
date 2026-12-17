@@ -33,7 +33,6 @@ import json
 import os
 import signal
 import subprocess
-import sys
 import threading
 import time
 import urllib.error
@@ -48,6 +47,7 @@ from SCP11.eim_local.engine.notifications import Forwarder, receiver_sender
 from SCP11.eim_local.engine.service import SETTING_TLS_KEYLOG, LocalEim
 from SCP11.eim_local.engine.smdp import LocalSmdp
 from SCP11.eim_local.engine.smds import LocalSmds
+from yggdrasim_common.frozen_dispatch import build_module_command
 from SCP11.eim_local.engine.smdp_tls import SmdpTlsError, smds_serving_material
 from SCP11.eim_local.engine.smdp_tls import serving_material as smdp_serving_material
 from SCP11.eim_local.engine.store import store_directory
@@ -484,7 +484,7 @@ def start_background(
         # Through an intermediate process that exits at once: the service is
         # reparented and never lingers unreaped under the shell that started it.
         launcher = subprocess.run(  # noqa: S603 - our own interpreter and module
-            [sys.executable, "-m", "SCP11.eim_local.engine.server", "spawn", *arguments],
+            build_module_command("SCP11.eim_local.engine.server", ["spawn", *arguments]),
             cwd=str(repo_root), env=environment, capture_output=True, text=True, timeout=START_WAIT_S,
         )
         if launcher.returncode != 0:
@@ -509,7 +509,7 @@ def _spawn(arguments: list[str], folder: Path, repo_root: Path, environment: dic
         options["start_new_session"] = True
     try:
         process = subprocess.Popen(  # noqa: S603 - our own interpreter and module
-            [sys.executable, "-m", "SCP11.eim_local.engine.server", *arguments],
+            build_module_command("SCP11.eim_local.engine.server", arguments),
             stdin=subprocess.DEVNULL,
             stdout=log_handle,
             stderr=log_handle,

@@ -639,6 +639,13 @@ def _normalize_session_mode(mode: Any) -> str:
     )
 
 
+def _truthy_switch(value: Any) -> bool:
+    """An ActionField bool as the routes hand it over: True, "true", "1", "yes" or "on"."""
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _bridge_command_uses_gsmtap(command_value: Any) -> bool | None:
     if isinstance(command_value, list) is False:
         return None
@@ -704,6 +711,7 @@ def _build_hil_bridge_service_options(
     gsmtap_capture_path: str = "",
     reader_index: Any = None,
     reader_name: Any = None,
+    envelope_injection_enabled: bool = False,
 ) -> Any:
     from yggdrasim_common.card_backend import (
         CARD_BACKEND_ENV,
@@ -806,6 +814,7 @@ def _build_hil_bridge_service_options(
         uhubctl_port=uhubctl_port,
         modem_diag_device=resolve_modem_diag_device(),
         apdu_timeout_ms=resolve_apdu_timeout_service_setting(),
+        envelope_injection_enabled=bool(envelope_injection_enabled),
         documentation_path=bundle_path("guides", "HIL_BRIDGE_GUIDE.md"),
         environment_overrides=tuple(environment_overrides),
     )
@@ -817,6 +826,7 @@ def _ensure_hil_bridge_user_service(
     gsmtap_capture_path: str = "",
     reader_index: Any = None,
     reader_name: Any = None,
+    envelope_injection_enabled: bool = False,
 ) -> tuple[str, bool, str]:
     from yggdrasim_common.hil_bridge_runtime import (
         daemon_reload_user_services,
@@ -830,6 +840,7 @@ def _ensure_hil_bridge_user_service(
         gsmtap_capture_path=gsmtap_capture_path,
         reader_index=reader_index,
         reader_name=reader_name,
+        envelope_injection_enabled=envelope_injection_enabled,
     )
     unit_text = render_user_service_unit(options)
     written_path, unit_changed = write_user_service_if_changed(
@@ -2426,8 +2437,15 @@ def _dispatch_session_start(
     mode: Any = None,
     reader_index: Any = None,
     reader_name: Any = None,
+    allow_envelope_injection: Any = None,
 ) -> dict[str, Any]:
-    """Start the supervised HIL session for the selected GUI attach mode."""
+    """Start the supervised HIL session for the selected GUI attach mode.
+
+    *allow_envelope_injection* starts the bridge with
+    ``--allow-envelope-injection`` (off unless given true): the operator's
+    own choice for this start, as on the bridge's command line. A running
+    session started the other way is restarted, since the unit changes.
+    """
     from yggdrasim_common.hil_bridge_runtime import (
         DEFAULT_SERVICE_NAME,
         query_user_service_state,
@@ -2438,6 +2456,7 @@ def _dispatch_session_start(
     reader_index_s = str(reader_index or "").strip()
     reader_name_s = str(reader_name or "").strip()
     gsmtap_enabled = mode_s != _HIL_SESSION_MODE_RAW
+    envelope_injection_enabled = _truthy_switch(allow_envelope_injection)
     if gsmtap_enabled:
         remote_capture = _sync_remote_decode_capture_if_available()
         if bool(remote_capture.get("ok")):
@@ -2482,6 +2501,7 @@ def _dispatch_session_start(
             gsmtap_capture_path=capture_path,
             reader_index=reader_index_s,
             reader_name=reader_name_s,
+            envelope_injection_enabled=envelope_injection_enabled,
         )
     except Exception as error:  # noqa: BLE001
         return {
@@ -2553,6 +2573,7 @@ def _dispatch_session_start(
         "gsmtap_enabled": gsmtap_enabled,
         "reader_index": reader_index_s,
         "reader_name": reader_name_s,
+        "envelope_injection_enabled": envelope_injection_enabled,
         "active_before": active_before,
         "needs_restart": needs_restart,
         "status": status_payload,
@@ -2730,6 +2751,18 @@ SESSION_START_SPEC = ActionSpec(
             required=False,
             min_value=0,
             help="Legacy fallback; reader_name takes precedence when supplied.",
+        ),
+        ActionField(
+            name="allow_envelope_injection",
+            label="Allow ENVELOPE injection",
+            kind="bool",
+            required=False,
+            default=False,
+            help=(
+                "Start the bridge with --allow-envelope-injection: POST /envelope puts one SMS-PP "
+                "download of this machine's (the Local OTA platform's bridge route) on the card "
+                "while a board is in a card session. Off by default."
+            ),
         ),
     ),
     output_kind="json",

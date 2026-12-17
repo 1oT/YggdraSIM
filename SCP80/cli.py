@@ -33,12 +33,14 @@ from yggdrasim_common.quit_control import quit_all
 if __package__:
     from .config import ConfigManager
     from .builder import OtaPacketBuilder
+    from .counters import CounterIdentityUnknown, counter_resync_suggested
     from .transport import Transport
     from .crypto import CryptoEngine
     from .utils import Colors, Utils
 else:
     from config import ConfigManager
     from builder import OtaPacketBuilder
+    from counters import CounterIdentityUnknown, counter_resync_suggested
     from transport import Transport
     from crypto import CryptoEngine
     from utils import Colors, Utils
@@ -84,6 +86,10 @@ class SmartDecoder:
         current_fid = None
         last_le = 0
         s = full_apdu.upper().replace(" ", "")
+        # The walk reads compact commands (TS 102 226 v19 clause 5.1.1); an
+        # expanded template has no CLA INS P1 P2 to walk.
+        if Transport.remote_command_format(s) == "expanded":
+            return None, 0
         try:
             while idx < len(s):
                 if idx + 8 > len(s):
@@ -709,6 +715,10 @@ class OtaShell:
         # a reader name keeps its spaces ("Remote Lab: Site A").
         value = " ".join(args[1:]) if key == "reader_name" else "".join(args[1:])
         previous_transport = self.config.get("transport")
+        if key == "cntr":
+            # The value corrects the entry of the card, profile and TAR the
+            # next packet goes to.
+            self._bind_counter()
         try:
             self.config.set(key, value)
             self.config.save()
@@ -716,6 +726,8 @@ class OtaShell:
         except ValueError as e:
             print(f"{Colors.FAIL}[!] {e}{Colors.ENDC}")
             return
+        # A TAR set here is logged when a packet is built for it, under the
+        # key set then in force, not under the one still set now.
         if key == "transport":
             new_transport = self.config.get("transport")
             if new_transport != previous_transport:
@@ -756,10 +768,15 @@ class OtaShell:
         print(f"APDUs ({len(plan.apdus)} concatenated SMS segments):")
         for apdu in plan.apdus:
             print(f"  [{apdu.index + 1}/{apdu.total}] {apdu.apdu_hex}")
-        if self.config.get("transport") == "reader" and len(plan.reader_apdus) > 0:
-            print("  [reader] Direct reader mode sends one reassembled ENVELOPE APDU.")
+        if self.config.get("transport") == "reader" and self._reader_gets_one_envelope(plan):
+            print("  [reader] reader_concat is 'reassembled': one ENVELOPE carries the whole packet.")
             print(f"  [reader] {plan.reader_apdus[0]}")
             self._print_reader_protocol_caveat(multipart_required=True)
+
+    @staticmethod
+    def _reader_gets_one_envelope(plan) -> bool:
+        """True when a concatenated packet goes to the reader reassembled, which needs T=1."""
+        return bool(plan.is_concatenated) and len(plan.reader_apdus) == 1
 
     def _print_reader_protocol_caveat(self, multipart_required: bool = False):
         if self.config.get("transport") != "reader":
@@ -814,21 +831,25 @@ class OtaShell:
             payload_override = None
             if len(override_payload) > 0:
                 payload_override = override_payload
+            self._bind_counter()
             plan = self.builder.build_plan(
                 verbose=verbose, override_payload=payload_override
             )
-            if plan.is_concatenated:
+            if self._reader_gets_one_envelope(plan):
                 self._print_reader_protocol_caveat(multipart_required=True)
-            result = self.transport.send_ota_sequence(
-                self._plan_apdu_list_for_transport(plan), verbose=verbose
-            )
-            self.last_command_ok = bool(result.get("delivered"))
             payload_for_decode = getattr(
                 plan,
                 "payload_hex",
                 payload_override or self.config.get("payload") or "",
             )
+            result = self.transport.send_ota_sequence(
+                self._plan_apdu_list_for_transport(plan),
+                verbose=verbose,
+                payload_hex=payload_for_decode,
+            )
+            self.last_command_ok = bool(result.get("delivered"))
             self._print_result(result, payload_hex=payload_for_decode, verbose=verbose)
+            self._record_response(getattr(plan, "cntr_hex", ""), result.get("por_decoded"))
             por = result.get("por")
             if por and payload_for_decode:
                 fid, le = self.decoder.sniff_context(payload_for_decode)
@@ -866,6 +887,45 @@ class OtaShell:
                 )
                 return
 
+    def do_ports(self, *args):
+        """List the eSIM ports of the card session (yggdrasim_common/esim_port_args.py)."""
+        self._run_port_verb("PORTS", " ".join(args))
+
+    def do_port(self, *args):
+        """Move to eSIM port n (its own toolkit session and counters' ICCID), or PORT RESET."""
+        self._run_port_verb("PORT", " ".join(args))
+
+    def _run_port_verb(self, command: str, argument: str) -> None:
+        from yggdrasim_common.esim_port_args import FAMILY_PROFILE, set_env_esim_port, shell_port_verb
+
+        transport = self.transport
+
+        def switch_to(port):
+            # Counters follow the ICCID of the port's profile (EID, ICCID, TAR), so the
+            # inventory is read again on the new port.
+            set_env_esim_port(port)
+            transport.disconnect()
+            if transport.connect(verbose=bool(getattr(self, "global_debug", False))) is False:
+                raise RuntimeError(f"port {port} could not be opened")
+            self._refresh_inventory_from_reader(announce=True)
+            return transport.conn
+
+        data = getattr(getattr(transport, "cfg", None), "data", None)
+        reader_name = str(data.get("reader_name", "") if isinstance(data, dict) else "")
+        try:
+            reader_index = int(str(data.get("reader_idx", "0") if isinstance(data, dict) else "0") or 0)
+        except ValueError:
+            reader_index = 0
+        shell_port_verb(
+            command,
+            argument,
+            family=FAMILY_PROFILE,
+            connection=getattr(transport, "conn", None),
+            reader_index=reader_index,
+            reader_name=reader_name,
+            switch_to=switch_to,
+        )
+
     def do_reset(self, *args):
         verbose = bool(getattr(self, "global_debug", False)) or "-v" in args
         self.transport.reset_connection(verbose=verbose)
@@ -902,14 +962,18 @@ class OtaShell:
 
         try:
             verbose = bool(getattr(self, "global_debug", False))
+            self._bind_counter()
             plan = self.builder.build_plan(verbose=verbose, override_payload=raw_apdu)
-            if plan.is_concatenated:
+            if self._reader_gets_one_envelope(plan):
                 self._print_reader_protocol_caveat(multipart_required=True)
             result = self.transport.send_ota_sequence(
-                self._plan_apdu_list_for_transport(plan), verbose=verbose
+                self._plan_apdu_list_for_transport(plan),
+                verbose=verbose,
+                payload_hex=raw_apdu,
             )
             self.last_command_ok = bool(result.get("delivered"))
             self._print_result(result, payload_hex=raw_apdu, verbose=verbose)
+            self._record_response(getattr(plan, "cntr_hex", ""), result.get("por_decoded"))
 
             por = result.get("por")
             if por:
@@ -919,7 +983,8 @@ class OtaShell:
                 # The status of the last command, not the tail of the
                 # carrier: a reply with data ends in the data.
                 reply = SmartDecoder.last_reply(por_info)
-                if reply is not None and reply[1].startswith("6C"):
+                compact = Transport.remote_command_format(raw_apdu) != "expanded"
+                if compact and reply is not None and reply[1].startswith("6C"):
                     self._handle_wrong_length(raw_apdu, reply[1][2:])
 
         except Exception as e:
@@ -1037,8 +1102,9 @@ class OtaShell:
     def _print_por_decoded(self, por_info, payload_hex: str = "", verbose: bool = False):
         """Summarise the PoR on a ``[POR]`` line.
 
-        A PoR OK whose last command answered '90 00' after every command ran
-        stays quiet unless *verbose*; the reply line already said it all.
+        Every PoR that reads gets the line, a single short message as a
+        concatenated one, compact as expanded: status, TAR and CNTR are not on
+        the reply line.
         """
         if not por_info:
             return
@@ -1049,7 +1115,21 @@ class OtaShell:
             return
         command_count = por_info.get("command_count")
         command_sw = str(por_info.get("command_sw") or "").upper()
-        commands = SmartDecoder.compact_commands(payload_hex) if payload_hex else None
+        commands = None
+        if payload_hex and por_info.get("response_format") != "expanded":
+            commands = SmartDecoder.compact_commands(payload_hex)
+        # Table 5.10's objects beside the R-APDUs, and a template that did
+        # not read, are not quiet even after '90 00'.
+        expanded_notes = []
+        for field, label in (
+            ("bad_format", "Bad format TLV"),
+            ("immediate_action_response", "Immediate Action Response"),
+            ("script_chaining_response", "Script Chaining Response"),
+        ):
+            if por_info.get(field):
+                expanded_notes.append(f"{label} {por_info.get(field)}")
+        if por_info.get("response_data_error"):
+            expanded_notes.append(f"additional data unread: {por_info.get('response_data_error')}")
         # The table 5.1 count against what was sent; a string that does not
         # divide, or a count above it, leaves the total unknown.
         sent_count = None
@@ -1057,9 +1137,6 @@ class OtaShell:
             if command_count <= len(commands):
                 sent_count = len(commands)
         cut_short = sent_count is not None and command_count < sent_count
-        if por_info.get("status_code") == "00" and not verbose and not cut_short:
-            if command_sw in ("", "9000"):
-                return
         status_code = por_info.get("status_code") or "??"
         status_meaning = por_info.get("status_meaning") or "Unknown"
         parts = [
@@ -1068,6 +1145,9 @@ class OtaShell:
             f"CNTR {por_info.get('cntr')}",
             f"PCNTR {por_info.get('pcntr')}",
         ]
+        security = por_info.get("security")
+        if security and security != "not checked":
+            parts.append(f"security {security}")
         if sent_count is not None:
             parts.append(f"commands {command_count} of {sent_count}")
         elif command_count is not None:
@@ -1077,6 +1157,7 @@ class OtaShell:
             parts.append(f"response {command_sw}")
         elif command_response:
             parts.append(f"response {command_response}")
+        parts.extend(expanded_notes)
         carrier = por_info.get("por_carrier")
         if carrier:
             parts.append(f"via {carrier}")
@@ -1093,6 +1174,11 @@ class OtaShell:
             f"{Colors.CYAN}[POR]{Colors.ENDC} "
             + ", ".join(str(part) for part in parts if part)
         )
+        if security == "failed":
+            print(
+                f"{Colors.WARNING}[POR]{Colors.ENDC} The Response Packet's checksum does not verify "
+                "(TS 102 225 v19 clause 5.2): neither its status nor its counter is taken."
+            )
         if command_sw.startswith("61"):
             # The command session ends with the string (TS 102 226 v19 §4),
             # so the data cannot be fetched by a later message.
@@ -1112,6 +1198,121 @@ class OtaShell:
                     f"command; {after} sent after it did not run."
                 )
 
+    @staticmethod
+    def _interactive() -> bool:
+        try:
+            return bool(sys.stdin.isatty())
+        except (AttributeError, ValueError):
+            return False
+
+    def _bind_counter(self) -> None:
+        """Load the counter of the packet about to be built (SCP80/counters.py).
+
+        Over a reader the EID and the ICCID come from the card, read once per
+        connection; a pair not seen before is reported. Without them
+        (and without 'card_eid' and 'card_iccid') the configuration's single
+        counter is used, and said so.
+        """
+        config = self.config
+        if not hasattr(config, "bind_counter"):
+            return
+        identities: dict = {}
+        if config.get("transport") == "reader" and hasattr(self.transport, "card_identities"):
+            port = config.counter_port() if hasattr(config, "counter_port") else None
+            if port is None:
+                identities = self.transport.card_identities()
+            else:
+                identities = self.transport.card_identities(port)
+                if not identities.get("iccid"):
+                    print(f"{Colors.WARNING}[CNTR] The card shows no profile enabled on eSIM Port {port}.{Colors.ENDC}")
+            line = config.counter_store().check_pair(identities.get("eid", ""), identities.get("iccid", ""))
+            if line:
+                if port is not None:
+                    line = f"{line[:-1]} (eSIM Port {port})."
+                print(f"{Colors.CYAN}[CNTR] {line}{Colors.ENDC}")
+        try:
+            config.bind_counter(identities)
+        except CounterIdentityUnknown as error:
+            config.counter_binding = None
+            print(f"{Colors.WARNING}[CNTR] {error} The configuration's single counter is used.{Colors.ENDC}")
+
+    def _record_response(self, sent_counter: str, por_info) -> None:
+        """Log what the PoR shows under the bound entry; offer a resync when the card is ahead."""
+        if not hasattr(self.config, "record_response") or not isinstance(por_info, dict):
+            return
+        line = self.config.record_response(sent_counter, por_info)
+        if line:
+            print(f"{Colors.WARNING}[CNTR] {line}{Colors.ENDC}")
+        if counter_resync_suggested(por_info) and por_info.get("counter_admitted") is True:
+            self._offer_counter_resync()
+
+    def _offer_counter_resync(self) -> None:
+        """Ask for the counter to store when the card reports CNTR low, or answers an unsecured '06'.
+
+        A card that cannot secure the PoR as SPI2 asks may send the general
+        '06' in clear, CNTR zero (TS 102 225 v19 clause 4.1 rule 4), where it
+        would send '02': the same correction is offered for both.
+
+        TS 102 225 v19 clause 5.2: the PoR's CNTR is a copy of the one sent,
+        so the card's own value is not known; the stored counter moves only on
+        the operator's answer.
+        """
+        binding = getattr(self.config, "counter_binding", None)
+        if binding is None:
+            return
+        stored = self.config.get("cntr")
+        if not self._interactive():
+            print(f"{Colors.WARNING}[CNTR] 'set cntr <value>' moves the stored {stored}.{Colors.ENDC}")
+            return
+        answer = "".join(input(f"{Colors.WARNING}[CNTR] Counter to store (hex, empty keeps {stored}) > {Colors.ENDC}").split())
+        if len(answer) == 0:
+            return
+        try:
+            self.config.set("cntr", answer)
+            self.config.save()
+        except ValueError as error:
+            print(f"{Colors.FAIL}[!] {error}{Colors.ENDC}")
+            return
+        print(f"{Colors.GREEN}[+] cntr {self.config.get('cntr')} stored for TAR {binding[3]}.{Colors.ENDC}")
+
+    def do_counters(self, *args):
+        """Show the cards, profiles, TARs and counters learnt; 'counters import <package.der>' logs a package's TARs."""
+        config = self.config
+        store = config.counter_store()
+        if len(args) >= 2 and args[0] == "import":
+            try:
+                from pySim.esim.saip import ProfileElementSequence
+
+                with open(args[1], "rb") as handle:
+                    sequence = ProfileElementSequence.from_der(handle.read())
+            except (OSError, ValueError, ImportError) as error:
+                print(f"{Colors.FAIL}[!] {error}{Colors.ENDC}")
+                return
+            from SCP80.counters import tars_from_profile_package
+
+            iccid, tars = tars_from_profile_package(sequence)
+            # A package names its profile, not the eUICC: its TARs go to the
+            # EID set for offline building, else to the one EID the profile
+            # was seen under.
+            eids = store.eids_of(iccid)
+            eid = config.get("card_eid") or (eids[0] if len(eids) == 1 else "")
+            if not eid:
+                print(f"{Colors.WARNING}[CNTR] Which eUICC holds ICCID {iccid}: 'set card_eid <EID>' first.{Colors.ENDC}")
+                return
+            for tar in tars:
+                store.log_tar(eid, iccid, config.active_keyset(), tar, "package")
+            print(f"{Colors.GREEN}[+] EID {eid}, ICCID {iccid}: TARs {', '.join(tars) or 'none given'}.{Colors.ENDC}")
+            return
+        for eid, by_iccid in sorted(store.data["cards"].items()):
+            for iccid, by_keyset in sorted(by_iccid.items()):
+                for keyset, by_tar in sorted(by_keyset.items()):
+                    for tar, entry in sorted(by_tar.items()):
+                        print(
+                            f"EID {eid} ICCID {iccid} KVN {keyset} TAR {tar}: next {entry.get('cntr')}, "
+                            f"card {entry.get('card_cntr') or '-'}, status {entry.get('status') or '-'} "
+                            f"({entry.get('source')})"
+                        )
+
     def do_help(self, *args):
         """Print the command reference for the interactive SCP80 CLI."""
         print("Commands:")
@@ -1126,6 +1327,9 @@ class OtaShell:
         print("  show            - View parameters")
         print("  sendraw <hex>   - Send raw APDU (no OTA)")
         print("  reset [-v]      - Re-initialize STK")
+        print("  counters [import <der>] - Counters learnt per EID, ICCID and TAR; log a package's TARs")
+        print("  ports           - List the eSIM ports of the card session (MEP)")
+        print("  port <n>|reset  - Move to eSIM port n, or reset this port's LSE")
         print("  quit            - Exit SCP80 shell")
         print("  qa              - Exit YggdraSIM")
         print("  <cmd> --log <f> - Run one command verbose and append its output to file <f>")
@@ -1142,6 +1346,12 @@ class OtaShell:
         print("  sender          - ENVELOPE source device: 82 terminal, 83 network")
         print("  concat_sms      - ON or OFF automatic concatenation")
         print("  tp_ud_max       - Per-segment TP-UD ceiling (8-140)")
+        print("  reader_concat   - segments (one ENVELOPE each) or reassembled")
+        print("  card_iccid      - ICCID the counters are keyed by when no card is read")
+        print("  card_eid        - EID the counters are keyed by when no card is read")
+        print("  card_port       - eSIM Port (MEP) whose enabled profile's ICCID keys the counters")
+        print("  reader_name     - Reader by name (PC/SC or Remote Lab), kept between runs")
+        print("  reader_idx      - PC/SC index for this run only; a saved one is not taken")
 
     def _run_scp03_tool(self):
         print(f"{Colors.HEADER}=== Switching to SCP03 Admin Shell ==={Colors.ENDC}")

@@ -27,6 +27,7 @@ page.
 | `yggdrasim-gui`, `yggdrasim-desktop`, `yggdrasim-web-server` | [Universal GUI Command Center](../subsystems/gui-command-center.md) |
 | `yggdrasim-scp03` | [SCP03 Admin Shell](../subsystems/scp03.md) |
 | `yggdrasim-scp80` | [SCP80 OTA Shell](../subsystems/scp80.md) |
+| `yggdrasim-ota-local` | [SCP80 OTA Shell: Local OTA platform](../subsystems/scp80.md#local-ota-platform) |
 | `yggdrasim-scp11` | [SCP11 Family](../concepts/rsp-architecture.md) |
 | `yggdrasim-scp11-live` | [SCP11 eSIM Management Relay](../subsystems/scp11-live.md) |
 | `yggdrasim-scp11-relay` | [SCP11 Test Compatibility Namespace](../subsystems/scp11-test.md) |
@@ -157,6 +158,7 @@ python -m Tools.ProfilePackage --cmd "USE profile.der; LINT --strict; EXIT"
 | `yggdrasim-lab` | _(installed command only)_ | Operator-side Remote Lab client: list rigs, reserve, release, heartbeat. |
 | `yggdrasim-lab-agent` | `python -m yggdrasim_common.remote_lab.agent` | Remote Lab agent: rig inventory, exclusive sessions, one session relay per rig. |
 | `yggdrasim-mcp` | `python -m Tools.YggdraMCP.server` | Domain MCP server: APDU, TLV, spec, identifier and PC/SC tools; needs the mcp extra. |
+| `yggdrasim-ota-local` | `python -m SCP80.ota_local` | Local OTA platform: SCP80 and SCP81 operation queues per card, PoRs, counters, Remote Administration Server. |
 | `yggdrasim-profile-autoload` | `python -m Tools.ProfilePackage.simcard_watch` | Polling watcher that auto-opens fresh SIMCARD profiles in the SAIP tooling. |
 | `yggdrasim-profile-package` | `python -m Tools.ProfilePackage` | SAIP / UPP shell, saip-tool bridge, lint engine, JSON↔DER transcode. |
 | `yggdrasim-scp03` | `python -m SCP03` | GlobalPlatform-style admin shell, card transport, TLV/CAP decoders, SGP.22 helpers. |

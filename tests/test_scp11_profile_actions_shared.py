@@ -35,6 +35,7 @@ class FakeProfile:
     nickname: str = ""
     profile_name: str = ""
     state: str = "DISABLED"
+    esim_port: Optional[int] = None
 
 
 class _Recorder:
@@ -211,6 +212,48 @@ class TestRunEnableProfile:
         ok = profile_actions.run_enable_profile(_adapter_from_recorder(rec), rows, "RAW-AID")
         assert ok is True
         assert rec.calls == [("enable", "RAW-AID")]
+
+
+class TestRunEnableProfileUnderMep:
+    """SGP.22 v3.1 §5.7.16: only the Target Port's profile is disabled implicitly."""
+
+    def _rows(self) -> list[FakeProfile]:
+        return [
+            FakeProfile(iccid="89882000000000000010", nickname="A", state="ENABLED", esim_port=1),
+            FakeProfile(iccid="89882000000000000028", nickname="B", state="ENABLED", esim_port=2),
+            FakeProfile(iccid="89882000000000000036", nickname="C", state="DISABLED"),
+        ]
+
+    def test_mep_a1_and_b_disable_only_the_target_port_s_profile(self) -> None:
+        for mode in (0x01, 0x03):
+            rec = _Recorder()
+            ok = profile_actions.run_enable_profile(
+                _adapter_from_recorder(rec), self._rows(), "89882000000000000036", mep_mode=mode, target_port=2
+            )
+            assert ok is True
+            assert rec.calls == [("disable", "89882000000000000028"), ("enable", "89882000000000000036")]
+
+    def test_a_free_target_port_disables_nothing(self) -> None:
+        rec = _Recorder()
+        rows = self._rows()[:1] + self._rows()[2:]
+        profile_actions.run_enable_profile(
+            _adapter_from_recorder(rec), rows, "89882000000000000036", mep_mode=0x01, target_port=2
+        )
+        assert rec.calls == [("enable", "89882000000000000036")]
+
+    def test_mep_a2_disables_nothing(self) -> None:
+        # The eUICC picks a free port itself (SGP.22 v3.1 §3.2.1 step 9).
+        rec = _Recorder()
+        profile_actions.run_enable_profile(
+            _adapter_from_recorder(rec), self._rows(), "89882000000000000036", mep_mode=0x02
+        )
+        assert rec.calls == [("enable", "89882000000000000036")]
+
+    def test_sep_is_unchanged(self) -> None:
+        rec = _Recorder()
+        rows = [self._rows()[0], self._rows()[2]]
+        profile_actions.run_enable_profile(_adapter_from_recorder(rec), rows, "89882000000000000036")
+        assert rec.calls == [("disable", "89882000000000000010"), ("enable", "89882000000000000036")]
 
 
 # ---------------------------------------------------------------------------

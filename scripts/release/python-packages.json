@@ -31,6 +31,7 @@
     "SCP03.logic",
     "SCP03.transport",
     "SCP80",
+    "SCP80.ota_local",
     "SCP11",
     "SCP11.eim_local",
     "SCP11.eim_local.engine",

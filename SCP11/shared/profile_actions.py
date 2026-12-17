@@ -154,10 +154,29 @@ def _profile_aid_iccid(profile: Any) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 
 
+def find_profile_on_port(profiles: Iterable[Any], port: int, *, exclude: Any = None) -> Optional[Any]:
+    """The profile enabled on eSIM Port *port* ('9F24', SGP.22 v3.1 §5.7.15), or None."""
+    excluded_aid, excluded_iccid = _profile_aid_iccid(exclude)
+    for profile in profiles:
+        if not is_enabled(profile) or getattr(profile, "esim_port", None) != port:
+            continue
+        candidate_aid, candidate_iccid = _profile_aid_iccid(profile)
+        if exclude is not None and (
+            (candidate_aid != "" and candidate_aid == excluded_aid)
+            or (candidate_iccid != "" and candidate_iccid == excluded_iccid)
+        ):
+            continue
+        return profile
+    return None
+
+
 def run_enable_profile(
     adapter: ProfileActionAdapter,
     profiles: list[Any],
     identifier: str,
+    *,
+    mep_mode: int | None = None,
+    target_port: int | None = None,
 ) -> bool:
     """Enable ``identifier`` after auto-disabling the active profile.
 
@@ -174,6 +193,9 @@ def run_enable_profile(
        the caller assumes the target was enabled but it wasn't).
     4. Issue ``EnableProfile`` against the target.
 
+    Under MEP (``mep_mode`` '01', '02' or '03') step 2 looks only at the Target Port:
+    MEP-A2 disables nothing, MEP-A1 and MEP-B only the profile on ``target_port``.
+
     Returns ``True`` when the target ends up ENABLED at the end of the
     sequence (or already was). ``False`` when any step failed.
     """
@@ -185,7 +207,15 @@ def run_enable_profile(
         )
         return True
 
-    active = find_enabled_profile(profiles, exclude=target)
+    # Under MEP other ports keep their profiles (SGP.22 v3.1 §5.7.16 "disables implicitly the
+    # Profile currently enabled on the Target Port"): MEP-A2 disables nothing, since the
+    # eUICC picks a free port (§3.2.1 step 9); MEP-A1 and MEP-B only the Target Port's.
+    if mep_mode is None:
+        active = find_enabled_profile(profiles, exclude=target)
+    elif mep_mode == 0x02 or target_port is None:
+        active = None
+    else:
+        active = find_profile_on_port(profiles, int(target_port), exclude=target)
     if active is not None:
         if adapter.policy_allow_auto_disable is not None:
             if adapter.policy_allow_auto_disable(active, target) is False:

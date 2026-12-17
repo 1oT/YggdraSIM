@@ -155,11 +155,11 @@ class HilBridgeSimulatedModemTests(unittest.TestCase):
         self.assertIn(bytes.fromhex("83026F07"), fcp_data)
 
     def test_terminal_capability_and_logical_channel_alias_flow(self) -> None:
-        # Mirror the bootstrap body sent by the SCP11 orchestrator after the
-        # TERMINAL CAPABILITY change: tag 0x84 advertises eUICC support
-        # without also advertising extended logical-channel capability.
+        # Mirror the bootstrap body sent by the SCP11 orchestrator: tags '83'
+        # and '84' declare the LPAd and the IPAd, without also advertising
+        # extended logical-channel capability.
         capability_data, capability_sw1, capability_sw2 = self.channel.transmit(
-            bytes.fromhex("80AA000005A903840101")
+            bytes.fromhex("80AA000008A906830107840101")
         )
         self.assertEqual(capability_data, b"")
         self.assertEqual((capability_sw1, capability_sw2), (0x90, 0x00))

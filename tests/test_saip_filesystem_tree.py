@@ -746,9 +746,48 @@ class GfmTransactionContainerCursorTests(unittest.TestCase):
         self.assertEqual(imsi["parent_path"], "3F00/7F20")
         self.assertEqual(imsi["fid_chain"], "3F00/7F20/6F07")
         self.assertEqual(imsi["friendly_name"], "EF.IMSI")
-        self.assertEqual(df_telecom["parent_path"], "3F00")
-        self.assertEqual(adn["parent_path"], "3F00/7F10")
-        self.assertEqual(adn["friendly_name"], "EF.ADN")
+        # TCA SAIP v3.4.1 §8.3.5: 7F20 is still the current DF when 7F10 is
+        # created, so 7F10 is created in it and becomes the current DF.
+        self.assertEqual(df_telecom["parent_path"], "3F00/7F20")
+        self.assertEqual(adn["parent_path"], "3F00/7F20/7F10")
+
+    def test_created_df_stays_current_across_file_management_entries(self) -> None:
+        doc = {
+            "sections": {
+                "genericFileManagement": {
+                    "fileManagementCMD": [
+                        [("filePath", b""), ("createFCP", {
+                            "fileDescriptor": _hex("78210000"), "fileID": _hex("7F2F")})],
+                        [("createFCP", {
+                            "fileDescriptor": _hex("41210009"), "fileID": _hex("6F01")})],
+                        [("filePath", b""), ("createFCP", {
+                            "fileDescriptor": _hex("41210009"), "fileID": _hex("2F01")})],
+                    ],
+                },
+            },
+        }
+        rows = {r["file_id"]: r for r in _filesystem_tree_rows(doc)}
+        self.assertEqual(rows["6F01"]["fid_chain"], "3F00/7F2F/6F01")
+        self.assertEqual(rows["2F01"]["fid_chain"], "3F00/2F01")
+
+    def test_an_adf_is_created_at_the_mf_level(self) -> None:
+        doc = {
+            "sections": {
+                "genericFileManagement": {
+                    "fileManagementCMD": [[
+                        ("createFCP", {"fileDescriptor": _hex("78210000"), "fileID": _hex("7F2F")}),
+                        ("createFCP", {
+                            "fileDescriptor": _hex("78210000"), "fileID": _hex("7F50"),
+                            "dfName": _hex("A000000063504B43532D3135"),
+                        }),
+                        ("createFCP", {"fileDescriptor": _hex("41210009"), "fileID": _hex("5031")}),
+                    ]],
+                },
+            },
+        }
+        rows = {r["file_id"]: r for r in _filesystem_tree_rows(doc)}
+        self.assertEqual(rows["7F50"]["fid_chain"], "3F00/7F50")
+        self.assertEqual(rows["5031"]["fid_chain"], "3F00/7F50/5031")
 
 
 class MalformedFilePathTests(unittest.TestCase):

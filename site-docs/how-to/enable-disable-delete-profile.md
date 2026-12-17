@@ -57,6 +57,22 @@ The live shell pulls notifications from the card after the state change and
 forwards them via `HandleNotification`, then cleans them off the card. This
 is important when SM-DP+ tracks lifecycle via notifications.
 
+## A card with several enabled Profiles
+
+On an eUICC with Multiple Enabled Profiles, start the shell on the ISD-R and name
+the eSIM Port the Profile goes to:
+
+```bash
+python -m SCP11.local_access --esim-port isdr \
+  --cmd "PORTS; ENABLE-PROFILE 89882000000000000002 port=2; PORTS"
+```
+
+Under MEP-A1 `port=N` is the Target Port, above 0, and `refresh=no` enables at
+once without the toolkit round trip. Under MEP-A2 the eUICC picks the port and
+the refreshFlag is never set; under MEP-B the command runs on the Target Port with
+the refreshFlag set. Only the Profile on the Target Port is disabled first. See
+[eSIM Ports and Multiple Enabled Profiles](../concepts/esim-ports-mep.md).
+
 ## Validation
 
 After each transition:

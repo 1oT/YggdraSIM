@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from SIMCARD.utils import parse_apdu
+from yggdrasim_common.apdu_chunking import logical_channel_from_cla
 
 LEGACY_USIM_AID = bytes.fromhex("A0000000871002FF34FF0789312E30FF")
 LEGACY_ISIM_AID = bytes.fromhex("A0000000871004FF34FF0789312E30FF")
@@ -19,6 +20,9 @@ INTERNAL_AUTHENTICATE_INS = 0x88
 
 APP_ROOT_FID_ALIAS = "7FFF"
 MAX_LOGICAL_CHANNEL = 3
+# ETSI TS 102 221 v18.4 clause 11.1.17.1 and Table 11.20: the extended
+# logical channels 4 to 19, offered when the card behind offers them.
+MAX_EXTENDED_LOGICAL_CHANNEL = 19
 
 
 @dataclass(slots=True)
@@ -89,10 +93,16 @@ class SimulatedModemCardChannel:
         le = parsed["le"]
         logical_channel = self._logical_channel(cla)
 
+        # ETSI TS 102 221 v18.4 clause 11.1.17.1: a channel other than the
+        # basic channel exists only between its open and its close; a
+        # command on any other is answered '6881' (logical channel not
+        # supported, Table 10.12).
+        if logical_channel != 0 and logical_channel not in self._open_channels:
+            return b"", 0x68, 0x81
         if ins == GET_RESPONSE_INS:
             return self._handle_get_response(logical_channel, le)
         if ins == MANAGE_CHANNEL_INS and (cla & 0x80) == 0:
-            return self._handle_manage_channel(logical_channel, p1, p2)
+            return self._handle_manage_channel(logical_channel, p1, p2, le)
         if ins == INTERNAL_AUTHENTICATE_INS:
             return self._handle_internal_authenticate(logical_channel, command)
         if ins == SELECT_INS:
@@ -124,9 +134,20 @@ class SimulatedModemCardChannel:
         )
         return chunk, 0x61, self._advertised_length(remaining)
 
-    def _handle_manage_channel(self, logical_channel: int, p1: int, p2: int) -> tuple[bytes, int, int]:
+    def _handle_manage_channel(
+        self, logical_channel: int, p1: int, p2: int, le: int | None = None
+    ) -> tuple[bytes, int, int]:
         if p1 == 0x00:
-            for channel_number in range(1, MAX_LOGICAL_CHANNEL + 1):
+            # Table 11.20: with P1 '00' only P2 '00' (assigned by the UICC);
+            # NOTE 2 gives '01' to '13' with P1 '80' only.
+            if p2 != 0x00:
+                return b"", 0x6A, 0x86
+            # Clause 11.1.17.2: the assigned channel number is the response
+            # data, so the open carries an Le; without one the card asks for
+            # it, as the simulated card behind does ('6C01').
+            if le is None:
+                return b"", 0x6C, 0x01
+            for channel_number in range(1, self._last_logical_channel() + 1):
                 if channel_number in self._open_channels:
                     continue
                 self._open_channels.add(channel_number)
@@ -143,16 +164,28 @@ class SimulatedModemCardChannel:
             return b"", 0x6A, 0x81
 
         if p1 == 0x80:
-            close_channel = logical_channel
-            if p2 > 0:
-                close_channel = int(p2) & 0x03
+            # TS 102 221 v18.4 Table 11.20: P2 '01' to '13' names channel 1
+            # to 19 for a close; P2 '00' is reserved when P1 is not '00', and
+            # every other value is RFU.
+            if p2 == 0x00 or p2 > MAX_EXTENDED_LOGICAL_CHANNEL:
+                return b"", 0x6A, 0x86
+            close_channel = int(p2)
+            # Clause 11.1.17 names no word for the close of a channel that is
+            # not open; the simulated card behind answers '6A86', which is in
+            # MANAGE CHANNEL's column of Table 10.16, and so does the modem.
+            if close_channel not in self._open_channels:
+                return b"", 0x6A, 0x86
             self._open_channels.discard(close_channel)
             self._current_node_by_channel.pop(close_channel, None)
             self._active_application_root_by_channel.pop(close_channel, None)
             self._pending_responses.pop(close_channel, None)
             return b"", 0x90, 0x00
 
-        return b"", 0x68, 0x81
+        # TS 102 221 v18.4 Table 11.19 codes P1 '00' and '80' only; all other
+        # values are RFU. '6A86' (incorrect parameters P1 to P2) is in MANAGE
+        # CHANNEL's column of Table 10.16 and is what the simulated card
+        # behind answers; '6881' would name the class, not P1 (Table 10.12).
+        return b"", 0x6A, 0x86
 
     def _handle_internal_authenticate(self, logical_channel: int, apdu: bytes) -> tuple[bytes, int, int]:
         response_data, sw1, sw2 = self._delegate_exchange(logical_channel, bytes(apdu or b""))
@@ -399,7 +432,19 @@ class SimulatedModemCardChannel:
         return self._engine().state
 
     def _logical_channel(self, cla: int) -> int:
-        normalized_cla = int(cla) & 0xFF
-        if normalized_cla & 0x40:
-            return normalized_cla & 0x0F
-        return normalized_cla & 0x03
+        """The channel *cla* names: TS 102 221 v18.4 clause 10.1.1, Table 10.4a ('4X'/'CX': X plus four)."""
+        return logical_channel_from_cla(cla)
+
+    def _last_logical_channel(self) -> int:
+        """3, or 19 when the card behind offers the extended channels (clause 11.1.17.1).
+
+        The simulated card offers them behind its switch and once a TERMINAL
+        CAPABILITY of the card session carried tag '81' (clause 11.1.19.2.2);
+        a backend without that switch keeps to channels 1 to 3.
+        """
+        engine = self._engine()
+        enabled = getattr(engine, "_extended_logical_channels_enabled", None)
+        declared = getattr(engine, "_terminal_declared_extended_channels", None)
+        if callable(enabled) and callable(declared) and enabled() and declared():
+            return MAX_EXTENDED_LOGICAL_CHANNEL
+        return MAX_LOGICAL_CHANNEL

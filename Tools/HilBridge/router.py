@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from yggdrasim_common import reader_locks
+from yggdrasim_common.apdu_chunking import get_response_cla
 from yggdrasim_common.card_backend import (
     card_relay_marker_path,
     clear_card_relay_marker,
@@ -35,7 +36,20 @@ from yggdrasim_common.card_bridge_auth import (
     write_token_file,
 )
 
-from .apdu_relay import ApduRelayConfig, HilBridgeApduRelayService
+from .apdu_relay import ApduRelayConfig, HilBridgeApduRelayService, RelayPortRefused
+from .esim_link import (
+    ChannelRawConnection,
+    ModemLsiTracker,
+    PortBoundCardChannel,
+    is_manage_lsi,
+    lse_atr_from_answer,
+    manage_lsi_apdu,
+    resolve_target_port,
+    whole_exchange,
+)
+from yggdrasim_common import esim_ports
+from .envelope_inject import EnvelopeInjectionRefused, sms_pp_envelope_refusal
+from .atr_speed import DEFAULT_MODEM_MAX_TA1, offered_atr
 from .pcsc import DEFAULT_APDU_TIMEOUT_MS, PcscBridgeError, PcscCardChannel, resolve_apdu_timeout_ms
 from .proactive import FETCH_INS, TERMINAL_RESPONSE_INS, ProactiveRefreshBroker
 from .remote_card import (
@@ -84,6 +98,28 @@ LOGGER = logging.getLogger(__name__)
 CARD_TRACE_ENV = "YGGDRASIM_HIL_CARD_TRACE"
 RELAY_SESSION_RESET_ENV = "YGGDRASIM_HIL_RELAY_SESSION_RESET"
 _MALFORMED_ENVELOPE_STATUS = b"\x6F\x00"
+# An injected ENVELOPE waits this long behind the modem's queued commands.
+ENVELOPE_INJECTION_TIMEOUT_MS = 30_000
+# Bound on the GET RESPONSEs that collect an injected ENVELOPE's answer.
+_ENVELOPE_INJECTION_MAX_GET_RESPONSES = 16
+# Status words that leave the modem's next command bound to the last answer:
+# after '61xx' and '6Cxx' the card has not completed the command (TS 102 221
+# V18.4.0 clause 7.3.1.1.0; GET RESPONSE or the command again follows), and
+# '9Fxx' asks for the GET RESPONSE of a class 'A0' command (TS 51.011 V4.15.0
+# clause 9.4.1).
+_MODEM_ANSWER_PENDING_SW1 = frozenset({0x61, 0x6C, 0x9F})
+# Pass-through: a relayed request for an LSI other than 0 before the modem's
+# configure LSIs (TS 102 221 v18.4 clause 11.1.25.1: configure comes first, and
+# it is the modem's to send, once per card session).
+MODEM_NOT_CONFIGURED_REFUSAL = "the modem has not configured LSIs in this card session"
+
+
+def _reset_lse_operation(transmit: Callable[[bytes], tuple[bytes, int, int]], target: int) -> bytes:
+    """MANAGE LSI (reset LSE) on *target* in pass-through, whole; returns the LSE's ATR."""
+    data, sw1, sw2 = whole_exchange(transmit, manage_lsi_apdu(esim_ports.LSI_RESET_LSE, target))
+    if (sw1, sw2) != (0x90, 0x00):
+        raise RelayPortRefused(f"MANAGE LSI (reset LSE) {target} answered {sw1:02X}{sw2:02X}")
+    return lse_atr_from_answer(data)
 # How long after a REFRESH in "UICC Reset" mode the modem gets to reset
 # the UICC before the bridge reports that no reset reached the card.
 UICC_RESET_GRACE_SECONDS = 10.0
@@ -561,6 +597,17 @@ class BridgeConfig:
     # because the card sits in the PC/SC reader rather than on the
     # board. Disable only when a workflow deliberately spans sessions.
     relay_session_reset_enabled: bool = True
+    # The relay's POST /envelope puts a workstation's ENVELOPE (SMS-PP
+    # DOWNLOAD) on the card while a board is in a card session. Off unless
+    # the bridge is started with --allow-envelope-injection.
+    envelope_injection_enabled: bool = False
+    # TA1 the ATR handed to the board may carry at most (atr_speed); None
+    # hands the card's ATR over as it is.
+    modem_max_ta1: int | None = DEFAULT_MODEM_MAX_TA1
+    # Port binding (--esim-port N): the bridge is the LSI terminal toward the
+    # card and the modem sees port N as a single-interface card. None is
+    # pass-through: the modem is the LSI terminal and the bridge tracks it.
+    esim_port: int | None = None
 
 
 @dataclass(slots=True)
@@ -727,6 +774,13 @@ class _CompletedApduExchange:
 _DRAIN_SENTINEL = object()
 
 
+@dataclass(frozen=True, slots=True)
+class _CardUnit:
+    """Several card exchanges the worker runs back to back, under one hold of the card lock."""
+
+    run: Callable[[Any, int, int], Any]
+
+
 class CardWorker:
     """Serializes physical card APDU access through a dedicated thread.
 
@@ -745,8 +799,12 @@ class CardWorker:
         apdu_timeout_ms: int = DEFAULT_APDU_TIMEOUT_MS,
         card_trace_enabled: bool = False,
         abandoned_reason: Callable[[_PendingApduExchange], str] | None = None,
+        modem_exchange_hook: Callable[[bytes, bytes], None] | None = None,
     ) -> None:
         self._card = card
+        # Told every modem TPDU and the card's answer, on this thread and in the
+        # order they reached the card (the modem's MANAGE LSI tracking).
+        self._modem_exchange_hook = modem_exchange_hook
         self._card_lock = card_lock
         self._apdu_timeout_ms = resolve_apdu_timeout_ms(apdu_timeout_ms)
         self._card_trace_enabled = bool(card_trace_enabled)
@@ -759,6 +817,10 @@ class CardWorker:
         self._lock = threading.Lock()
         self._request_queue: queue.Queue = queue.Queue()
         self._completed: list[_CompletedApduExchange] = []
+        # SW1 of the card's last answer to a modem TPDU, read and written on
+        # the worker thread only: a unit sees the modem's exchange as it
+        # stands when the unit reaches the card.
+        self._last_modem_sw1: int | None = None
         self._thread = threading.Thread(
             target=self._run,
             daemon=True,
@@ -837,6 +899,35 @@ class CardWorker:
             raise PcscBridgeError("Card APDU transmit failed.") from error
         return response_data, sw1, sw2
 
+    def submit_sync_unit(
+        self,
+        run: Callable[[Any, int, int], Any],
+        *,
+        timeout_ms: int | None = None,
+    ) -> Any:
+        """Run ``run(card, apdu_timeout_ms, last_modem_sw1)`` on the worker with the card lock held.
+
+        The unit takes its turn behind every TPDU queued before it, and no
+        modem TPDU reaches the card between its exchanges. Only called from
+        a non-event-loop thread.
+        """
+        effective_timeout_ms = resolve_apdu_timeout_ms(
+            self._apdu_timeout_ms if timeout_ms is None else timeout_ms
+        )
+        result_q: queue.Queue = queue.Queue(maxsize=1)
+        self._request_queue.put((result_q, _CardUnit(run), None))
+        try:
+            result, error = result_q.get(timeout=max(0.1, effective_timeout_ms / 1000.0))
+        except queue.Empty:
+            raise PcscBridgeError(
+                f"Card unit timed out after {effective_timeout_ms}ms."
+            )
+        if error is not None:
+            if isinstance(error, (EnvelopeInjectionRefused, RelayPortRefused)):
+                raise error
+            raise PcscBridgeError("Card unit failed.") from error
+        return result
+
     def drain(self, timeout: float = 5.0) -> None:
         """Block until all previously submitted requests have completed.
 
@@ -887,6 +978,19 @@ class CardWorker:
                 apdu.set()
                 continue
 
+            if isinstance(apdu, _CardUnit):
+                try:
+                    with self._card_lock:
+                        unit_result = apdu.run(self._card, self._apdu_timeout_ms, self._last_modem_sw1)
+                    unit_error = None
+                except Exception as exc:
+                    unit_result, unit_error = None, exc
+                try:
+                    result_q.put_nowait((unit_result, unit_error))
+                except queue.Full:
+                    pass
+                continue
+
             if pending is not None and self._abandoned_reason is not None:
                 reason = self._abandoned_reason(pending)
                 if len(reason) > 0:
@@ -913,6 +1017,10 @@ class CardWorker:
                     )
                 full_response = response_data + bytes((sw1, sw2))
                 error = None
+                if pending is not None:
+                    self._last_modem_sw1 = int(sw1)
+                    if self._modem_exchange_hook is not None:
+                        self._modem_exchange_hook(bytes(apdu), full_response)
             except Exception as exc:
                 response_data = b""
                 full_response = b""
@@ -965,6 +1073,13 @@ class CardWorker:
 
 
 class HilBridgeServer:
+    # eSIM ports (yggdrasim-mep design 6.7). Class defaults, so a server made
+    # without __init__ (the unit tests) is a pass-through bridge with no tracking.
+    _lsi_tracker: ModemLsiTracker | None = None
+    _esim_session: Any = None
+    _esim_bound: PortBoundCardChannel | None = None
+    _esim_reset_payload: dict[str, Any] = {}
+
     def __init__(self, config: BridgeConfig) -> None:
         self._config = config
         load_rspro_codec()
@@ -987,14 +1102,21 @@ class HilBridgeServer:
         )
         self._card.connect()
 
+        self._lsi_tracker = ModemLsiTracker()
+        self._esim_session: Any = None
+        self._esim_bound: PortBoundCardChannel | None = None
+        if config.esim_port is not None:
+            self._bind_esim_port(int(config.esim_port))
+
         self._card_lock = threading.Lock()
         self._proactive_lock = threading.Lock()
         self._card_worker = CardWorker(
-            self._card,
+            self._esim_bound if self._esim_bound is not None else self._card,
             self._card_lock,
             apdu_timeout_ms=config.apdu_timeout_ms,
             card_trace_enabled=config.card_trace_enabled,
             abandoned_reason=self._abandoned_reason,
+            modem_exchange_hook=self._lsi_tracker.note_exchange if self._esim_bound is None else None,
         )
         self._wakeup_sentinel = object()
         self._selector.register(
@@ -1034,6 +1156,7 @@ class HilBridgeServer:
             exchange_callback=self._handle_relay_apdu,
             status_callback=self._build_relay_status_payload,
             card_reset_callback=self._handle_relay_card_reset,
+            envelope_callback=self.inject_envelope,
         )
         self._apdu_relay.start()
         self._publish_card_relay_marker()
@@ -1349,17 +1472,18 @@ class HilBridgeServer:
                 # power-cycles the card itself, so an edge it carries is
                 # served by that and not a second time.
                 self._reset_card_for_modem_session()
+                modem_atr = self._modem_atr(self._session.atr_bytes)
                 self._queue_rspro_pdu(
                     context,
                     build_set_atr_req(
                         tag=self._session.allocate_tag(),
                         client_slot=self._session.client_slot,
-                        atr=self._session.atr_bytes,
+                        atr=modem_atr,
                     ),
                 )
-                self._session.gsmtap.send_atr(self._session.atr_bytes)
+                self._session.gsmtap.send_atr(modem_atr)
                 self._session.atr_sent = True
-                LOGGER.info("Sent ATR %s", self._session.atr_bytes.hex().upper())
+                LOGGER.info("Sent ATR %s", self._describe_modem_atr(self._session.atr_bytes, modem_atr))
                 return
             if len(transition.edge) > 0:
                 self._reset_card_for_modem_reset(context, transition.edge)
@@ -1566,11 +1690,31 @@ class HilBridgeServer:
             ),
         )
 
-    def _handle_relay_apdu(self, apdu: bytes, *, session_id: str = "") -> tuple[bytes, int, int]:
+    def _handle_relay_apdu(
+        self, apdu: bytes, *, session_id: str = "", port: int | str | None = None
+    ) -> tuple[bytes, int, int]:
         if len(apdu) == 0:
             raise PcscBridgeError("Received empty relay APDU payload.")
+        if is_manage_lsi(bytes(apdu)) and (
+            port is not None or self._esim_bound is not None or self._lsi_tracker is not None
+        ):
+            # The LSIs are the modem's (pass-through) or the bridge's card
+            # session's (port binding); a relay client never selects them.
+            raise RelayPortRefused(esim_ports.RAW_MANAGE_LSI_REFUSAL)
+        if port is not None:
+            # A port is shared with the modem's card session, never reset under
+            # it: no whole-card reset at a session boundary (design 6.7).
+            if len(session_id) > 0:
+                LOGGER.info("Relay[%s] -> card port %s APDU %s", session_id, port, apdu.hex().upper())
+            else:
+                LOGGER.info("Relay -> card port %s APDU %s", port, apdu.hex().upper())
+            return self._relay_port_exchange(bytes(apdu), port)
 
         self._note_relay_session_activity(session_id)
+        if self._esim_bound is not None or (self._lsi_tracker is not None and self._lsi_tracker.configured):
+            # No port in a card session with LSIs is port 0 (design 7.5).
+            LOGGER.info("Relay -> card APDU %s (port 0)", apdu.hex().upper())
+            return self._relay_port_exchange(bytes(apdu), None)
 
         if len(session_id) > 0:
             LOGGER.info("Relay[%s] -> card APDU %s", session_id, apdu.hex().upper())
@@ -1586,12 +1730,303 @@ class HilBridgeServer:
             LOGGER.info("Card -> relay APDU %s", full_response.hex().upper())
         return response_data, sw1, sw2
 
+    def inject_envelope(self, apdu: bytes) -> dict[str, Any]:
+        """Put one ENVELOPE (SMS-PP DOWNLOAD) of the workstation's on the card in a live session.
+
+        Called from the relay thread (POST /envelope). Refused, with the
+        reason, unless the bridge was started with --allow-envelope-injection,
+        the command is an SMS-PP download (``sms_pp_envelope_refusal``), a
+        board is connected on the bankd link with a card session under way,
+        and the modem's last command is not waiting on its answer ('61xx',
+        '6Cxx', '9Fxx'). The ENVELOPE and the GET RESPONSEs that collect its
+        answer reach the card as one unit between two modem TPDUs; nothing
+        of it is forwarded to the modem. A '91xx' answer leaves the
+        proactive command (the PoR or the session the packet asks for, 3GPP
+        TS 31.111 v19.4 clause 7.1.1.1) with the card, which can answer the
+        modem's next command that ends normally with '91xx' (ETSI TS 102 221
+        V18.4.0 clause 7.4.2.1); the modem then fetches it.
+        """
+        command = bytes(apdu or b"")
+        if self._config.envelope_injection_enabled is False:
+            raise EnvelopeInjectionRefused(
+                "ENVELOPE injection is off: the bridge was not started with "
+                "--allow-envelope-injection.",
+                http_status=403,
+            )
+        refusal = sms_pp_envelope_refusal(command)
+        if refusal is not None:
+            raise EnvelopeInjectionRefused(refusal, http_status=400)
+        bankd = self._session.bankd
+        if bankd is None or bankd.closed:
+            raise EnvelopeInjectionRefused(
+                "No live session: no board is connected on the bankd link.",
+                http_status=409,
+            )
+        if self._session.atr_sent is False or self._session.awaiting_first_tpdu:
+            raise EnvelopeInjectionRefused(
+                "No card session yet: the modem has not sent its first command since the ATR.",
+                http_status=409,
+            )
+
+        # Set when the caller has stopped waiting: a unit that reaches the card
+        # after that sends nothing, so a request reported as failed never runs.
+        abandoned = threading.Event()
+
+        def run(card: Any, apdu_timeout_ms: int, last_modem_sw1: int | None) -> tuple[bytes, int, int, int]:
+            if abandoned.is_set():
+                raise EnvelopeInjectionRefused("The request timed out before the card was free.", http_status=503)
+            if last_modem_sw1 in _MODEM_ANSWER_PENDING_SW1:
+                raise EnvelopeInjectionRefused(
+                    f"The modem's last command was answered '{last_modem_sw1:02X}xx' and its "
+                    "next command depends on it; try again after it.",
+                    http_status=409,
+                )
+            response_data, sw1, sw2 = card.transmit(command, timeout_ms=apdu_timeout_ms)
+            collected = bytes(response_data)
+            get_responses = 0
+            while sw1 == 0x61 and get_responses < _ENVELOPE_INJECTION_MAX_GET_RESPONSES:
+                get_responses += 1
+                # TS 102 221 V18.4.0 table 10.5: GET RESPONSE '0X' on the ENVELOPE's channel.
+                more, sw1, sw2 = card.transmit(
+                    bytes([get_response_cla(command[0]), GET_RESPONSE_INS, 0x00, 0x00, int(sw2)]),
+                    timeout_ms=apdu_timeout_ms,
+                )
+                collected += bytes(more)
+            return collected, int(sw1), int(sw2), get_responses
+
+        LOGGER.warning("Injecting ENVELOPE %s on the card (relay POST /envelope)", command.hex().upper())
+        try:
+            response_data, sw1, sw2, get_responses = self._card_worker.submit_sync_unit(
+                run, timeout_ms=ENVELOPE_INJECTION_TIMEOUT_MS
+            )
+        except PcscBridgeError:
+            abandoned.set()
+            raise
+        LOGGER.warning(
+            "Card -> injected ENVELOPE %s (%d GET RESPONSE)",
+            (response_data + bytes((sw1, sw2))).hex().upper(),
+            get_responses,
+        )
+        note = ""
+        if sw1 == 0x91:
+            note = (
+                "The card holds a proactive command; the modem fetches it once its "
+                "next command is answered '91xx'."
+            )
+        elif sw1 == 0x93:
+            note = "The card's toolkit is busy ('9300'); nothing was taken in."
+        return {
+            "data": response_data.hex().upper(),
+            "sw1": f"{sw1:02X}",
+            "sw2": f"{sw2:02X}",
+            "getResponses": get_responses,
+            "proactiveCommandPending": sw1 == 0x91,
+            "note": note,
+        }
+
+    # -- eSIM ports (design yggdrasim-mep.md 6.7) ---------------------------------
+
+    def _bind_esim_port(self, port: int) -> None:
+        """Port binding: the bridge's own card session, configure LSIs, and reset LSE on *port*.
+
+        Only for a card whose session can configure LSIs (the simulator,
+        urdos-host, a PC/SC reader that indicated them in PPS2, TS 102 221 v18.4
+        clause 7.5); any other refuses to start with the card session's reason.
+        """
+        card = self._card
+        session = esim_ports.EsimCardSession(
+            ChannelRawConnection(card, lambda apdu: card.transmit(apdu)),
+            f"hil-bridge:{card.reader_label or card.backend_name}",
+            physical_reset=self._esim_physical_reset,
+        )
+        try:
+            session.ensure_begun()
+            if session.lsi_usable() is False:
+                raise esim_ports.EsimPortError(
+                    session.config.reason or "the card session has no LSIs in use"
+                )
+            session.check_port(port)
+            bound = PortBoundCardChannel(session, port)
+            atr = bound.reset_lse()
+        except esim_ports.EsimPortError as refused:
+            raise PcscBridgeError(f"--esim-port {port}: {refused}") from refused
+        self._esim_session = session
+        self._esim_bound = bound
+        LOGGER.info(
+            "Port binding: the modem sees port %d (%s, highest LSI %d); LSE ATR %s",
+            port,
+            session.config.mode_label(),
+            session.config.highest_lsi,
+            atr.hex().upper(),
+        )
+
+    def _esim_physical_reset(self, _raw: Any) -> None:
+        """The card session's physical reset in port binding: the backend's own reset of the card."""
+        self._esim_reset_payload = dict(self._card.reset_card() or {})
+
+    def _modem_card_atr(self) -> bytes:
+        """The card's ATR as the modem's card has it: the bound port's LSE ATR in port binding."""
+        if self._esim_bound is not None:
+            return self._esim_bound.get_atr()
+        return self._card.get_atr()
+
+    def _modem_reset_locked(self) -> dict[str, Any]:
+        """The reset a modem reset means, with the card lock held: reset LSE on the bound port, else the card's."""
+        if self._esim_bound is not None:
+            self._esim_bound.reset_lse()
+            reset_payload: dict[str, Any] = {"mode": "reset-lse", "port": self._esim_bound.port}
+        else:
+            reset_payload = self._card.reset_card()
+            if self._lsi_tracker is not None:
+                self._lsi_tracker.reset()
+        self._session.atr_bytes = self._modem_card_atr()
+        return reset_payload
+
+    def _physical_reset_locked(self) -> dict[str, Any]:
+        """A reset of the whole card, with the card lock held; in port binding a new card session follows."""
+        if self._esim_bound is not None:
+            self._esim_reset_payload = {}
+            self._esim_bound.session.physical_reset()
+            self._esim_bound.reset_lse()
+            reset_payload = dict(self._esim_reset_payload or {"mode": "backend-reset"})
+        else:
+            reset_payload = self._card.reset_card()
+            if self._lsi_tracker is not None:
+                self._lsi_tracker.reset()
+        self._session.atr_bytes = self._modem_card_atr()
+        return reset_payload
+
+    def _relay_port_unit(
+        self, port: int | str | None, operation: Callable[[Callable[[bytes], tuple[bytes, int, int]], int], Any]
+    ) -> Callable[[Any, int, int | None], Any]:
+        """A card unit that runs *operation* on the LSI of *port*, between two whole modem exchanges.
+
+        Pass-through: select the LSI when it is not the modem's, run, and select
+        the modem's LSI back before the unit ends, so the modem's next command
+        finds its own LSI (TS 102 221 v18.4 clause 11.1.25.1). Port binding: the
+        bridge's card session selects, and the bound port is selected again by
+        the modem's next command. Refused while the modem's last command waits
+        on its answer (clause 12.1.1: no command between it and its GET RESPONSE).
+        """
+
+        def run(card: Any, apdu_timeout_ms: int, last_modem_sw1: int | None) -> Any:
+            if last_modem_sw1 in _MODEM_ANSWER_PENDING_SW1:
+                raise RelayPortRefused(
+                    f"The modem's last command was answered '{last_modem_sw1:02X}xx' and its "
+                    "next command depends on it; try again after it."
+                )
+            if self._esim_bound is not None:
+                session = self._esim_bound.session
+                if port == esim_ports.ISDR_PORT:
+                    target = esim_ports.isdr_port_for(session)
+                else:
+                    target = resolve_target_port(port, mode=None)
+                try:
+                    if operation is _reset_lse_operation:
+                        if target == self._esim_bound.port:
+                            raise RelayPortRefused(
+                                f"port {target} is bound to the modem; a modem reset resets it"
+                            )
+                        return target, session.reset_port(target)
+                    session.open_port(target)
+                    return target, operation(lambda command: session.transmit_port(target, command), target)
+                except esim_ports.EsimPortError as refused:
+                    raise RelayPortRefused(str(refused)) from refused
+            tracker = self._lsi_tracker or ModemLsiTracker()
+            target = resolve_target_port(port, mode=tracker.mode, modem_lsi=tracker.selected_lsi)
+            if tracker.configured is False and (target != 0 or operation is _reset_lse_operation):
+                raise RelayPortRefused(MODEM_NOT_CONFIGURED_REFUSAL)
+            if tracker.highest_lsi is not None and target > tracker.highest_lsi:
+                raise RelayPortRefused(
+                    f"port {target} is above the highest LSI the modem configured ({tracker.highest_lsi})"
+                )
+            if operation is _reset_lse_operation and target in tracker.modem_lsis:
+                raise RelayPortRefused(
+                    f"LSI {target} is the modem's in this card session; its LSE is not reset under it"
+                )
+            modem_lsi = tracker.selected_lsi
+
+            def transmit(command: bytes) -> tuple[bytes, int, int]:
+                return card.transmit(command, timeout_ms=apdu_timeout_ms)
+
+            if target != modem_lsi and operation is not _reset_lse_operation:
+                _, sw1, sw2 = transmit(manage_lsi_apdu(esim_ports.LSI_SELECT, target))
+                if (sw1, sw2) != (0x90, 0x00):
+                    raise RelayPortRefused(f"MANAGE LSI (select LSI) {target} answered {sw1:02X}{sw2:02X}")
+            try:
+                return target, operation(transmit, target)
+            finally:
+                if target != modem_lsi:
+                    _, sw1, sw2 = transmit(manage_lsi_apdu(esim_ports.LSI_SELECT, modem_lsi))
+                    if (sw1, sw2) != (0x90, 0x00):
+                        LOGGER.error(
+                            "MANAGE LSI (select LSI) %d back to the modem's LSI answered %02X%02X",
+                            modem_lsi,
+                            sw1,
+                            sw2,
+                        )
+
+        return run
+
+    def _relay_port_exchange(self, apdu: bytes, port: int | str | None) -> tuple[bytes, int, int]:
+        """A relayed command for an eSIM port, whole (its GET RESPONSEs with it), between modem exchanges."""
+
+        def operation(transmit: Callable[[bytes], tuple[bytes, int, int]], _target: int) -> tuple[bytes, int, int]:
+            return whole_exchange(transmit, bytes(apdu))
+
+        _target, result = self._card_worker.submit_sync_unit(self._relay_port_unit(port, operation))
+        return result
+
+    def _relay_port_reset(self, session_id: str, port: int | str, *, boundary: str = "") -> dict[str, Any]:
+        """Reset LSE on a port for the relay (TS 102 221 v18.4 clause 11.1.25), never the modem's."""
+        target, answer = self._card_worker.submit_sync_unit(self._relay_port_unit(port, _reset_lse_operation))
+        atr = answer if isinstance(answer, (bytes, bytearray)) else b""
+        LOGGER.info("Relay reset LSE on LSI %d (port %s); LSE ATR %s", target, port, bytes(atr).hex().upper())
+        payload: dict[str, Any] = {
+            "status": "reset",
+            "sessionId": str(session_id or "").strip(),
+            "port": port,
+            "lsi": target,
+            "atr": bytes(atr).hex().upper(),
+            "reader": self._card.reader_label,
+            "reset": {"mode": "reset-lse"},
+        }
+        if len(boundary) > 0:
+            payload["boundary"] = boundary
+        if self._esim_bound is not None:
+            payload["generation"] = self._esim_bound.session.generation
+        return payload
+
+    def _esim_status_payload(self) -> dict[str, Any]:
+        if self._esim_bound is not None:
+            session = self._esim_bound.session
+            payload = dict(session.status())
+            payload["binding"] = "port"
+            payload["boundPort"] = self._esim_bound.port
+            payload["atrs"] = {
+                str(port): bytes(state.atr).hex().upper() for port, state in sorted(dict(session.ports).items())
+            }
+            return payload
+        payload = {"binding": "pass-through", "generation": int(self._session.card_session)}
+        if self._lsi_tracker is not None:
+            payload.update(self._lsi_tracker.snapshot())
+        return payload
+
+    def _modem_atr(self, card_atr: bytes) -> bytes:
+        """The ATR handed to the board for *card_atr*: TA1 capped for the modem link (atr_speed)."""
+        return offered_atr(card_atr, self._session.config.modem_max_ta1)
+
+    @staticmethod
+    def _describe_modem_atr(card_atr: bytes, modem_atr: bytes) -> str:
+        if modem_atr == card_atr:
+            return modem_atr.hex().upper()
+        return f"{modem_atr.hex().upper()} (card ATR {card_atr.hex().upper()}, TA1 capped for the modem link)"
+
     def _reset_card_for_modem_session(self) -> None:
         self._session.start_card_session()
         self._card_worker.drain(timeout=5.0)
         with self._card_lock:
-            reset_payload = self._card.reset_card()
-            self._session.atr_bytes = self._card.get_atr()
+            reset_payload = self._modem_reset_locked()
         self._session.proactive.clear()
         # A handshake power-cycle is the reset a pending REFRESH asked for.
         self._session.take_pending_uicc_reset()
@@ -1628,8 +2063,7 @@ class HilBridgeServer:
         self._session.start_card_session()
         self._card_worker.drain(timeout=5.0)
         with self._card_lock:
-            reset_payload = self._card.reset_card()
-            self._session.atr_bytes = self._card.get_atr()
+            reset_payload = self._modem_reset_locked()
         self._session.proactive.clear()
         pending = self._session.take_pending_uicc_reset()
         LOGGER.info(
@@ -1643,7 +2077,7 @@ class HilBridgeServer:
         # The board replays the ATR it holds, so that is what this
         # activation put on the wire.
         if len(previous_atr) > 0:
-            self._session.gsmtap.send_atr(previous_atr)
+            self._session.gsmtap.send_atr(self._modem_atr(previous_atr))
         if self._session.atr_bytes == previous_atr:
             return
         self._queue_rspro_pdu(
@@ -1651,7 +2085,7 @@ class HilBridgeServer:
             build_set_atr_req(
                 tag=self._session.allocate_tag(),
                 client_slot=self._session.client_slot,
-                atr=self._session.atr_bytes,
+                atr=self._modem_atr(self._session.atr_bytes),
             ),
         )
         LOGGER.warning(
@@ -1756,8 +2190,7 @@ class HilBridgeServer:
         """
         self._card_worker.drain(timeout=5.0)
         with self._card_lock:
-            reset_payload = self._card.reset_card()
-            self._session.atr_bytes = self._card.get_atr()
+            reset_payload = self._physical_reset_locked()
         self._session.proactive.clear()
         # Clear the flag before handing off, so a ``clientSlotStatusInd``
         # racing us cannot re-use an ATR captured before this power-up.
@@ -1828,14 +2261,30 @@ class HilBridgeServer:
         *,
         session_id: str = "",
         boundary: str = "",
+        port: int | str | None = None,
     ) -> dict[str, Any]:
+        if port is not None:
+            normalized_boundary = str(boundary or "").strip().lower()
+            if normalized_boundary == "end":
+                # A port client's end: its LSE is reset unless it is the modem's,
+                # which stays as the modem left it.
+                try:
+                    return self._relay_port_reset(session_id, port, boundary="end")
+                except RelayPortRefused as refused:
+                    return {
+                        "status": "ignored",
+                        "sessionId": str(session_id or "").strip(),
+                        "port": port,
+                        "boundary": "end",
+                        "reason": str(refused),
+                    }
+            return self._relay_port_reset(session_id, port)
         if str(boundary or "").strip().lower() == "end":
             return self.end_relay_session(session_id)
 
         self._card_worker.drain(timeout=5.0)
         with self._card_lock:
-            reset_payload = self._card.reset_card()
-            self._session.atr_bytes = self._card.get_atr()
+            reset_payload = self._physical_reset_locked()
         self._session.proactive.clear()
         LOGGER.info(
             "Relay requested card reset; reader %s ATR %s",
@@ -1864,6 +2313,8 @@ class HilBridgeServer:
             "bankdConnected": self._session.bankd is not None and self._session.bankd.closed is False,
             "bridgeHost": self._config.listen_host,
             "bridgePort": self._config.listen_port,
+            "envelopeInjection": bool(self._config.envelope_injection_enabled),
+            "esim": self._esim_status_payload(),
         }
         if self._card.backend_name == "sim":
             payload.update(self._card.proactive_status_payload())
@@ -1980,8 +2431,15 @@ class HilBridgeServer:
             self._card_worker.drain(timeout=5.0)
         with self._card_lock:
             if reconnect:
-                self._card.reconnect()
-            self._session.atr_bytes = self._card.get_atr()
+                if self._esim_bound is not None:
+                    # The card session's own physical reset, then reset LSE on the
+                    # bound port: a reconnect alone would leave the session stale.
+                    self._physical_reset_locked()
+                else:
+                    self._card.reconnect()
+                    if self._lsi_tracker is not None:
+                        self._lsi_tracker.reset()
+            self._session.atr_bytes = self._modem_card_atr()
         LOGGER.info(
             "Reader %s ATR %s",
             self._card.reader_label,

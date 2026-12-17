@@ -327,7 +327,11 @@ class _RecordingSession:
     def wrap_apdu(self, apdu: list[int]) -> list[int]:
         command = bytes(apdu)
         self.plain_commands.append(command)
-        return list(command + bytes([0xE0, len(self.plain_commands)]))
+        marker = bytes([0xE0, len(self.plain_commands)])
+        if len(command) == 5:
+            # A case 2 command keeps its Le last, as a C-MAC'd one does.
+            return list(command[:4] + bytes([len(marker)]) + marker + command[4:])
+        return list(command + marker)
 
     @staticmethod
     def response_requires_rmac(sw1: int, _sw2: int) -> bool:
@@ -351,13 +355,20 @@ def _transporter(connection: _ScriptedConnection, session: object) -> CardTransp
     return transporter
 
 
-def test_transport_wraps_and_unwraps_every_6c_and_get_response_exchange() -> None:
+def test_transport_sends_6c_retries_and_get_responses_plain_and_unwraps_once() -> None:
+    """GPCS v2.4 clause 11.1.5.2: the R-MAC covers the reassembled response.
+
+    GET RESPONSE belongs to the T=0 transport (TS 102 221 v18.4 clause
+    7.3.1.1.4), not to the session: it is sent plain, and so is the '6C'
+    retry, which repeats the wrapped command with Le corrected. The response
+    is unwrapped once, over every chunk, with the command's status.
+    """
     connection = _ScriptedConnection(
         [
             (b"", 0x6C, 0x02),
             (b"", 0x61, 0x03),
             (b"", 0x6C, 0x02),
-            (b"", 0x61, 0x01),
+            (b"AB", 0x61, 0x01),
             (b"Z", 0x90, 0x00),
         ]
     )
@@ -369,16 +380,19 @@ def test_transport_wraps_and_unwraps_every_6c_and_get_response_exchange() -> Non
         policy=ApduTransportPolicy(capture_apdu_bytes=True),
     )
 
-    assert result.as_tuple() == (b"z", 0x90, 0x00)
-    assert session.plain_commands == [
-        bytes.fromhex("00B0000000"),
-        bytes.fromhex("00B0000002"),
+    assert result.as_tuple() == (b"abz", 0x90, 0x00)
+    assert session.plain_commands == [bytes.fromhex("00B0000000")]
+    assert connection.calls == [
+        bytes.fromhex("00B0000002E00100"),
+        bytes.fromhex("00B0000002E00102"),
         bytes.fromhex("00C0000003"),
         bytes.fromhex("00C0000002"),
         bytes.fromhex("00C0000001"),
     ]
-    assert len(connection.calls) == len(session.plain_commands) == 5
-    assert len(session.unwrap_calls) == 5
+    # The first answer ('6C', no data) is unwrapped as the command's own;
+    # the chunks of the chain are unwrapped once, together.
+    assert session.unwrap_calls[-1] == (b"ABZ", 0x90, 0x00)
+    assert len(session.unwrap_calls) == 2
     assert [entry.phase for entry in result.trace] == [
         "command",
         "correct-le",
@@ -386,8 +400,108 @@ def test_transport_wraps_and_unwraps_every_6c_and_get_response_exchange() -> Non
         "correct-le",
         "get-response",
     ]
+    # Only the first exchange was wrapped by the session; the retry repeats
+    # its wire bytes.
+    assert [entry.secure_messaging for entry in result.trace] == [True, False, False, False, False]
     assert result.trace[-1].response_verified is True
     assert result.trace[0].command_hex == "00B0000000"
+
+
+def _card_cmac_chain(chain: bytes, header: bytes, data: bytes = b"") -> bytes:
+    """The card's MAC chaining value after a command (Amendment D v1.1.2 clause 6.2.4)."""
+    return _cmac(S_MAC, chain + header + data)
+
+
+class _CardOverT0:
+    """A T=0 card in an R-MAC session that holds its response behind '61 xx' or '6C xx'.
+
+    Its MAC chain is computed here, apart from the host's: it advances on a
+    wrapped command only, and the R-MAC covers the whole response with the
+    command's status (GPCS v2.4 clause 11.1.5.2).
+    """
+
+    def __init__(self, response: bytes, *, answer_6c_first: bool = False) -> None:
+        self.chain = CHAIN
+        self.response = response
+        self.answer_6c_first = answer_6c_first
+        self.pending = b""
+        self.calls: list[bytes] = []
+        self.macs_seen: list[bool] = []
+
+    def transmit(self, command: list[int]) -> tuple[bytes, int, int]:
+        apdu = bytes(command)
+        self.calls.append(apdu)
+        if apdu[1] == 0xC0:
+            if apdu[0] & 0x04:
+                return b"", 0x68, 0x82
+            chunk, self.pending = self.pending[: apdu[4] or 256], self.pending[apdu[4] or 256 :]
+            if self.pending:
+                return chunk, 0x61, min(len(self.pending), 0xFF)
+            return chunk, 0x90, 0x00
+        if getattr(self, "retry", False):
+            # The '6C' retry: the same command, Le corrected, its MAC the
+            # one already checked.
+            self.retry = False
+            protected = self.response + _cmac(S_RMAC, self.chain + self.response + b"\x90\x00")[:8]
+            return protected, 0x90, 0x00
+        header = bytes([apdu[0] & 0xFC | 0x04 if apdu[0] & 0x80 else apdu[0], apdu[1], apdu[2], apdu[3], apdu[4]])
+        mac = apdu[5 : 5 + apdu[4]][-8:]
+        expected = _card_cmac_chain(self.chain, header, apdu[5 : 5 + apdu[4] - 8])
+        self.macs_seen.append(mac == expected[:8])
+        if mac != expected[:8]:
+            return b"", 0x69, 0x82
+        if self.answer_6c_first and len(apdu) == 5 + apdu[4] + 1 and apdu[-1] == 0x00:
+            # '6C': the same command again with this Le; the MAC it carries
+            # is the one checked, so the chain moves once.
+            self.chain = expected
+            self.answer_6c_first = False
+            self.retry = True
+            return b"", 0x6C, len(self.response) + 8
+        self.chain = expected
+        protected = self.response + _cmac(S_RMAC, self.chain + self.response + b"\x90\x00")[:8]
+        self.pending = protected
+        return b"", 0x61, min(len(protected), 0xFF)
+
+
+def _rmac_session() -> Scp03Session:
+    session = _session(security_level=0x11)
+    session.ssc = 1
+    return session
+
+
+def test_t0_get_response_chain_keeps_both_mac_chains_in_step() -> None:
+    response = bytes(range(40)) * 8
+    card = _CardOverT0(response)
+    session = _rmac_session()
+    transporter = _transporter(card, session)
+
+    first = transporter.transmit_detailed("80CA00E000")
+    assert first.as_tuple() == (response, 0x90, 0x00)
+    assert [call[1] for call in card.calls].count(0xC0) >= 2
+    assert all(call[0] == 0x00 for call in card.calls if call[1] == 0xC0)
+
+    second = transporter.transmit_detailed("80CA006600")
+    assert second.as_tuple() == (response, 0x90, 0x00)
+    assert card.macs_seen == [True, True]
+    assert session.is_authenticated is True
+
+
+def test_a_6c_to_the_wrapped_command_is_answered_by_the_same_mac() -> None:
+    response = bytes.fromhex("E0030102039F")
+    card = _CardOverT0(response, answer_6c_first=True)
+    session = _rmac_session()
+    transporter = _transporter(card, session)
+
+    result = transporter.transmit_detailed("80CA00E000")
+    assert result.as_tuple() == (response, 0x90, 0x00)
+    # The retry repeats the wire command with Le corrected, MAC unchanged.
+    assert card.calls[1][:-1] == card.calls[0][:-1]
+    assert card.calls[1][-1] == len(response) + 8
+
+    second = transporter.transmit_detailed("80CA006600")
+    assert second.as_tuple() == (response, 0x90, 0x00)
+    # Two commands checked, the retry not again: the chains agree.
+    assert card.macs_seen == [True, True]
 
 
 def test_get_response_cla_preserves_channels_zero_through_nineteen() -> None:

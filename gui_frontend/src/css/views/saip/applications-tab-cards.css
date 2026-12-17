@@ -301,17 +301,63 @@
   color: var(--ok);
 }
 
-/* Linked file (TCA SAIP linkPath): the Data tab shows the source file's
-   bytes; the card names that file. */
+/* Linked file (TCA SAIP linkPath): one line over the Data tab naming the
+   source file whose bytes it shows; it wraps on a narrow pane. */
 .saip-link-source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in oklab, var(--accent) 38%, transparent);
+  border-radius: var(--radius-ms);
   background:
     linear-gradient(90deg, var(--accent-soft), var(--accent-soft));
-  border-color: color-mix(in oklab, var(--accent) 38%, transparent);
+  font-size: 12px;
 }
 
-.saip-link-source-card .saip-edit-card-title,
-.saip-link-source-card h5 {
+.saip-link-source-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.saip-link-source-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--accent);
+}
+
+.saip-link-source-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg);
+}
+
+.saip-link-source-arrow,
+.saip-link-source-pe,
+.saip-link-source-note,
+.saip-link-source-own {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.saip-link-source-note {
+  font-style: italic;
+}
+
+.saip-link-source-own {
+  margin: 0;
+}
+
+.saip-link-source-card .saip-link-source-jump {
+  min-height: 0;
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .saip-link-source-card--unresolved {
@@ -320,8 +366,7 @@
   border-color: color-mix(in oklab, var(--warn) 38%, transparent);
 }
 
-.saip-link-source-card--unresolved .saip-edit-card-title,
-.saip-link-source-card--unresolved h5 {
+.saip-link-source-card--unresolved .saip-link-source-title {
   color: var(--warn);
 }
 

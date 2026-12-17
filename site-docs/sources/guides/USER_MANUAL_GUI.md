@@ -136,7 +136,7 @@ open and close the panes; Alt+1 to Alt+4 do the same:
 A module that needs a card shows a reader list first ("Select a reader
 before running this reader-backed surface."). Pick the reader there or with
 the reader pill; the module then opens on it. File system and Applications
-then show "Open '<reader name>'", which starts the session and scans the
+then show `Open '<reader name>'`, which starts the session and scans the
 card.
 
 The eSIM Management module reads a card overview when it is entered. It
@@ -181,7 +181,7 @@ The answer renders under the form:
 Read the Status row together with the trace. For the profile actions of
 eSIM Management, Status reads `failed` when the trace has a `[-]` line or a
 `[!]` line other than a warning, and the module's status line then reads
-"<operation> failed". The Notification sync that follows a profile state
+`<operation> failed`. The Notification sync that follows a profile state
 change is reported on its own: when it does not complete, Status stays `ok`
 and the Note says so, because the card has made the change. A profile
 disable on the simulated card, whose Notification names an SM-DP+ that
@@ -473,16 +473,30 @@ count.
 | REFERENCE | Spec card, Guides |
 
 Click a profile element to open it. Its Decoded view edits the element's
-fields by name, the JSON tab shows it whole. Edits stay in the open package
-until Save or Save as...; Revert drops them and Diff vs saved shows them.
+fields by name, the JSON tab shows it whole and edits it whole: Apply JSON
+rebuilds the element, its files included, from the edited JSON (hex text is
+bytes, a CHOICE is a `["name", value]` pair) and refuses a member the
+element's type does not have, naming where. A file's own JSON tab in the
+FS tree does the same for one file. Edits stay in the open package until
+Save or Save as...; Revert drops them and Diff vs saved shows them.
 
 Validate lints the open package. The summary line goes to the dock
 (`SAIP.VALIDATE score 73 · FAIL 1 · WARN 5 · INFO 0` for the reference
 test profile) and the findings to its Validation tab: the score, the
-counts per severity, Re-validate and a STRICT switch, and a click on that
-row unfolds the findings grouped by rule, each with its severity, code,
+counts per severity, Re-validate, a STRICT switch and an AUTO switch, and
+a click on that row unfolds the findings grouped by rule, each with its severity, code,
 specification, path and message, and a jump to the profile element it
-concerns. All actions lists every SAIP action by name, including those
+concerns. With AUTO checked (the default, kept per browser) the package is
+linted when it opens and after every save, whether the tab is open or not;
+an edit clears the findings, which come back at once while the tab is
+open and otherwise at the next save or Validate. The profile
+is checked against the TCA SAIP version its PE-Header
+names (major-version, minor-version): an element, or a file system template
+OID, that version does not define is YRL-VER-001 (FAIL) when a later major
+version introduces it and YRL-VER-002 (WARN) when a later minor version of
+the declared major does, since every version has the eUICC check the major
+version only; a header pair no published version prescribes is YRL-HDR-006.
+All actions lists every SAIP action by name, including those
 without a ribbon button. Templates, placeholders and test
 values are described in `TEMPLATE_AND_TOKENS.md`.
 

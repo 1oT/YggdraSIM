@@ -59,7 +59,7 @@ def test_build_returns_a_verified_request_and_the_reset_first_script(stocked: Pa
         "80AA000005A903840101",
         "0070000001",
         "01A4040010A0000005591010FFFFFFFF8900000100",
-        "81E2910007BF640482020106",
+        "81E2910007BF64048202010600",
     ]
     labels = {label: value for _indent, label, value in result.summary_rows()}
     assert labels["eimId"] == TEST_EIM_ID
@@ -357,10 +357,12 @@ def test_the_request_as_one_apdu_splits_into_the_script_blocks(stocked: Path) ->
     result = build_add_initial_eim(_inputs(), directory=stocked, remember=False)
     assert len(result.request) > 255
     single = result.request_apdu.apdu
-    # Extended Lc: '00' and two length bytes, then the whole request.
+    # Extended Lc: '00' and two length bytes, then the whole request and the
+    # two-octet Le of a case 4E command (SGP.22 v3.1 clause 5.7.2 Table 47).
     assert single[:4] == bytes.fromhex("81E29100")
     assert single[4:7] == b"\x00" + len(result.request).to_bytes(2, "big")
-    assert single[7:] == result.request
+    assert single[7:-2] == result.request
+    assert single[-2:] == b"\x00\x00"
     assert "extended Lc" in result.request_apdu.label
     blocks = [step.apdu for step in result.script if step.label.startswith("STORE DATA: AddInitialEim")]
     assert [block.apdu for block in plan_oversized_command(single)] == blocks
@@ -372,5 +374,5 @@ def test_a_short_request_is_one_short_apdu(stocked: Path) -> None:
     )
     assert len(result.request) <= 255
     single = result.request_apdu.apdu
-    assert single == bytes.fromhex("81E29100") + bytes([len(result.request)]) + result.request
+    assert single == bytes.fromhex("81E29100") + bytes([len(result.request)]) + result.request + b"\x00"
     assert [step.apdu for step in result.script][-1] == single

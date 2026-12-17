@@ -13,7 +13,19 @@ from yggdrasim_common.flavor import hil_bridge_unavailable_reason
 from yggdrasim_common.frozen_dispatch import install_missing_standard_streams
 
 
+def _apply_persisted_overrides() -> None:
+    """Put the flags saved under Environment -> Configuration or launcher [E] into os.environ.
+
+    Before the tool's module is imported, so a flag read at import time sees
+    it; a value already in the environment wins.
+    """
+    from yggdrasim_common.env_flags import apply_persisted_env_overrides
+
+    apply_persisted_env_overrides()
+
+
 def _invoke(module_name: str, attribute_name: str) -> int:
+    _apply_persisted_overrides()
     module = importlib.import_module(module_name)
     target = getattr(module, attribute_name)
     try:
@@ -103,6 +115,10 @@ def scp11_live() -> int:
 
 def scp11_relay() -> int:
     return _invoke("SCP11.relay.main", "entry")
+
+
+def ota_local() -> int:
+    return _invoke("SCP80.ota_local.shell", "run_standalone")
 
 
 def scp11_local_access() -> int:

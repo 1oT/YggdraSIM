@@ -22,6 +22,7 @@ import json
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from SCP11.eim_local import private_alternatives
 from SCP11.eim_local.engine import codec
 from SCP11.eim_local.engine.store import TrafficRecord
 from SCP11.shared import es9_asn1, esipa_download, esipa_transfer
@@ -208,76 +209,111 @@ def _tag_list(value: bytes) -> str:
 # -- requests ---------------------------------------------------------------
 
 
+def _private_name(list_kind: str, tag: bytes) -> str:
+    """A card's own Psmo or Eco alternative under a PRIVATE-class tag, named by its module's table."""
+    found = private_alternatives.command(list_kind, tag)
+    return f"{found[1].name} ({found[0].label})" if found is not None else ""
+
+
+def _unreadable_parts(error: ValueError) -> list[str]:
+    """The parts of a PSMO or eCO whose command data does not read (QUEUE --fault damaged-list sends one)."""
+    return [f"command data not readable: {error}"]
+
+
+def _psmo_parts(tag: bytes, value: bytes) -> list[str]:
+    """What one PSMO's command data says; ValueError when it does not read as its TLVs."""
+    parts: list[str] = []
+    if tag in (b"\xA3", b"\xA4", b"\xA5", b"\xA8"):
+        for inner_tag, inner_value, _inner_raw in _items(value):
+            if inner_tag == b"\x5A":
+                parts.append(f"ICCID {_iccid(inner_value)}")
+            elif inner_tag == b"\x4F":
+                parts.append(f"AID {inner_value.hex().upper()}")
+            elif inner_tag == b"\x05":
+                parts.append("rollback")
+    elif tag == b"\xBF\x2D":
+        for inner_tag, inner_value, _inner_raw in _items(value):
+            if inner_tag == b"\xA0":
+                for key_tag, key_value, _key_raw in _items(inner_value):
+                    if key_tag == b"\x5A":
+                        parts.append(f"ICCID {_iccid(key_value)}")
+                    elif key_tag == b"\x4F":
+                        parts.append(f"AID {key_value.hex().upper()}")
+                    else:
+                        parts.append(f"profileClass {_integer(key_value)}")
+            elif inner_tag == b"\x5C":
+                parts.append(f"tags {inner_value.hex().upper()}")
+        if len(parts) == 0:
+            parts.append("every Profile")
+    elif tag == b"\xA7":
+        for inner_tag, inner_value, _inner_raw in _items(value):
+            if inner_tag == b"\x80":
+                parts.append("immediateEnableFlag")
+            elif inner_tag == b"\x81":
+                parts.append(f"defaultSmdpOid {_oid(inner_value)}")
+            elif inner_tag == b"\x82":
+                parts.append(f"defaultSmdpAddress {_text(inner_value)}")
+        if len(parts) == 0:
+            parts.append("off")
+    elif tag == b"\xBF\x65":
+        for inner_tag, inner_value, _inner_raw in _items(value):
+            if inner_tag == b"\x80":
+                parts.append(_text(inner_value))
+    elif private_alternatives.command(private_alternatives.LIST_PSMO, tag) is not None:
+        parts.extend(private_alternatives.describe_command(
+            private_alternatives.command(private_alternatives.LIST_PSMO, tag)[1], value))
+    return parts
+
+
 def _psmo_rows(items: list[tuple[bytes, bytes, bytes]]) -> tuple[list[Detail], list[str]]:
     rows: list[Detail] = []
     names: list[str] = []
     for tag, value, _raw in items:
-        name = PSMO_NAMES.get(tag, f"Psmo {tag.hex().upper()}")
-        parts: list[str] = []
-        if tag in (b"\xA3", b"\xA4", b"\xA5", b"\xA8"):
-            for inner_tag, inner_value, _inner_raw in _items(value):
-                if inner_tag == b"\x5A":
-                    parts.append(f"ICCID {_iccid(inner_value)}")
-                elif inner_tag == b"\x4F":
-                    parts.append(f"AID {inner_value.hex().upper()}")
-                elif inner_tag == b"\x05":
-                    parts.append("rollback")
-        elif tag == b"\xBF\x2D":
-            for inner_tag, inner_value, _inner_raw in _items(value):
-                if inner_tag == b"\xA0":
-                    for key_tag, key_value, _key_raw in _items(inner_value):
-                        if key_tag == b"\x5A":
-                            parts.append(f"ICCID {_iccid(key_value)}")
-                        elif key_tag == b"\x4F":
-                            parts.append(f"AID {key_value.hex().upper()}")
-                        else:
-                            parts.append(f"profileClass {_integer(key_value)}")
-                elif inner_tag == b"\x5C":
-                    parts.append(f"tags {inner_value.hex().upper()}")
-            if len(parts) == 0:
-                parts.append("every Profile")
-        elif tag == b"\xA7":
-            for inner_tag, inner_value, _inner_raw in _items(value):
-                if inner_tag == b"\x80":
-                    parts.append("immediateEnableFlag")
-                elif inner_tag == b"\x81":
-                    parts.append(f"defaultSmdpOid {_oid(inner_value)}")
-                elif inner_tag == b"\x82":
-                    parts.append(f"defaultSmdpAddress {_text(inner_value)}")
-            if len(parts) == 0:
-                parts.append("off")
-        elif tag == b"\xBF\x65":
-            for inner_tag, inner_value, _inner_raw in _items(value):
-                if inner_tag == b"\x80":
-                    parts.append(_text(inner_value))
+        name = PSMO_NAMES.get(tag) or _private_name(private_alternatives.LIST_PSMO, tag) or f"Psmo {tag.hex().upper()}"
+        try:
+            parts = _psmo_parts(tag, value)
+        except ValueError as error:
+            parts = _unreadable_parts(error)
         summary = f"{name} {', '.join(parts)}".strip()
         names.append(summary)
         rows.append(Detail(tag.hex().upper(), name, ", ".join(parts)))
     return rows, names
 
 
+def _eco_parts(tag: bytes, value: bytes) -> list[str]:
+    """What one eCO's command data says; ValueError when it does not read as its TLVs."""
+    parts: list[str] = []
+    if tag in (b"\xA8", b"\xAA", b"\xA9"):
+        for inner_tag, inner_value, _inner_raw in _items(value):
+            if inner_tag == b"\x80":
+                parts.append(f"eimId {_text(inner_value)}")
+            elif inner_tag == b"\x81":
+                parts.append(f"eimFqdn {_text(inner_value)}")
+            elif inner_tag == b"\x83":
+                parts.append(f"counter {_integer(inner_value)}")
+            elif inner_tag == b"\x84":
+                parts.append(f"associationToken {_integer(inner_value)}")
+            elif inner_tag == b"\xA5":
+                parts.append("eimPublicKeyData")
+            elif inner_tag == b"\xA6":
+                parts.append("trustedPublicKeyDataTls")
+            elif inner_tag == b"\x89":
+                parts.append("indirectProfileDownload")
+    elif private_alternatives.command(private_alternatives.LIST_ECO, tag) is not None:
+        parts.extend(private_alternatives.describe_command(
+            private_alternatives.command(private_alternatives.LIST_ECO, tag)[1], value))
+    return parts
+
+
 def _eco_rows(items: list[tuple[bytes, bytes, bytes]]) -> tuple[list[Detail], list[str]]:
     rows: list[Detail] = []
     names: list[str] = []
     for tag, value, _raw in items:
-        name = ECO_NAMES.get(tag, f"Eco {tag.hex().upper()}")
-        parts: list[str] = []
-        if tag in (b"\xA8", b"\xAA", b"\xA9"):
-            for inner_tag, inner_value, _inner_raw in _items(value):
-                if inner_tag == b"\x80":
-                    parts.append(f"eimId {_text(inner_value)}")
-                elif inner_tag == b"\x81":
-                    parts.append(f"eimFqdn {_text(inner_value)}")
-                elif inner_tag == b"\x83":
-                    parts.append(f"counter {_integer(inner_value)}")
-                elif inner_tag == b"\x84":
-                    parts.append(f"associationToken {_integer(inner_value)}")
-                elif inner_tag == b"\xA5":
-                    parts.append("eimPublicKeyData")
-                elif inner_tag == b"\xA6":
-                    parts.append("trustedPublicKeyDataTls")
-                elif inner_tag == b"\x89":
-                    parts.append("indirectProfileDownload")
+        name = ECO_NAMES.get(tag) or _private_name(private_alternatives.LIST_ECO, tag) or f"Eco {tag.hex().upper()}"
+        try:
+            parts = _eco_parts(tag, value)
+        except ValueError as error:
+            parts = _unreadable_parts(error)
         summary = f"{name} {', '.join(parts)}".strip()
         names.append(summary)
         rows.append(Detail(tag.hex().upper(), name, ", ".join(parts)))
@@ -297,21 +333,30 @@ def _package_request_rows(raw: bytes) -> tuple[list[Detail], str]:
     signature = b""
     for tag, item_value, _item_raw in parts:
         if tag == b"\x30":
-            for member_tag, member_value, _member_raw in _items(item_value):
-                if member_tag == b"\x80":
-                    heading.append(f"eimId {_text(member_value)}")
-                elif member_tag == b"\x5A":
-                    heading.append(f"EID {codec.eid_from_bytes(member_value)}")
-                elif member_tag == b"\x81":
-                    heading.append(f"counter {_integer(member_value)}")
-                elif member_tag == b"\x82":
-                    heading.append(f"transaction {member_value.hex().upper()}")
-                elif member_tag == b"\xA0":
-                    psmo_rows, item_names = _psmo_rows(_items(member_value))
-                    rows.extend(psmo_rows)
-                elif member_tag == b"\xA1":
-                    eco_rows, item_names = _eco_rows(_items(member_value))
-                    rows.extend(eco_rows)
+            try:
+                members = _items(item_value)
+            except ValueError as error:
+                heading.append(f"not readable: {error}")
+                members = []
+            for member_tag, member_value, _member_raw in members:
+                try:
+                    if member_tag == b"\x80":
+                        heading.append(f"eimId {_text(member_value)}")
+                    elif member_tag == b"\x5A":
+                        heading.append(f"EID {codec.eid_from_bytes(member_value)}")
+                    elif member_tag == b"\x81":
+                        heading.append(f"counter {_integer(member_value)}")
+                    elif member_tag == b"\x82":
+                        heading.append(f"transaction {member_value.hex().upper()}")
+                    elif member_tag == b"\xA0":
+                        psmo_rows, item_names = _psmo_rows(_items(member_value))
+                        rows.extend(psmo_rows)
+                    elif member_tag == b"\xA1":
+                        eco_rows, item_names = _eco_rows(_items(member_value))
+                        rows.extend(eco_rows)
+                except ValueError as error:
+                    # A member that does not read is named, and the rest of the package is still told.
+                    rows.append(Detail(member_tag.hex().upper(), "euiccPackageSigned member", f"not readable: {error}"))
         elif tag == codec.TAG_SIGNATURE:
             signature = item_value
     rows.insert(0, Detail("BF51", "EuiccPackageRequest", ", ".join(heading)))
@@ -498,8 +543,10 @@ def _eim_package_result_rows(result: codec.EimPackageResult) -> tuple[list[Detai
             return [Detail("BF54", "profileDownloadTriggerResult",
                            f"ProfileInstallationResult {_count(len(trigger.installation_result), 'byte')}")], \
                 "profileDownloadTriggerResult: installation result"
-        return [Detail("BF54", "profileDownloadTriggerResult", f"error reason {trigger.error_reason}")], \
-            f"profileDownloadTriggerResult error {trigger.error_reason}"
+        rows = [Detail("BF54", "profileDownloadTriggerResult", f"error reason {trigger.error_reason}")]
+        if trigger.error_response:
+            rows.append(Detail("04", "errorResponse", codec.describe_download_error_response(trigger.error_response)))
+        return rows, f"profileDownloadTriggerResult error {trigger.error_reason}"
     name = codec.EIM_PACKAGE_RESULT_ERRORS.get(result.error_code or -1, "unknown")
     return [Detail("A0", "eimPackageResultResponseError", f"{name} ({result.error_code})")], f"eimPackageResultResponseError {name}"
 
@@ -754,9 +801,24 @@ def _es9_asn1(request: bytes, response: bytes, status: int) -> ExchangeView:
 
 
 def describe_exchange(binding: str, request: bytes, response: bytes, status: int, *, path: str = "") -> ExchangeView:
-    """Describe one exchange of *binding*: ``esipa-asn1``, ``esipa-json``, ``es9-asn1`` or ``es9-json``."""
+    """Describe one exchange of *binding*: ``esipa-asn1``, ``esipa-json``, ``es9-asn1`` or ``es9-json``.
+
+    Never raises on the bodies: the shell's TRAFFIC and OP and the GUI read
+    every exchange through here, and a body that does not read is told as such.
+    """
     request = bytes(request or b"")
     response = bytes(response or b"")
+    try:
+        return _describe_exchange(binding, request, response, status, path=path)
+    except ValueError as error:
+        view = ExchangeView(_tag_hex(request) or "request", f"HTTP {status}", "", error=f"not readable: {error}")
+        view.rows = [_root(_tag_hex(request), "request", request, f"not readable: {error}"),
+                     _root(_tag_hex(response), "answer", response, "")]
+        view.summary = f"{view.request} (not readable: {error}) -> HTTP {status}"
+        return view
+
+
+def _describe_exchange(binding: str, request: bytes, response: bytes, status: int, *, path: str = "") -> ExchangeView:
     if binding == BINDING_REFUSED:
         view = ExchangeView("request refused", f"HTTP {status}", f"request refused -> HTTP {status}",
                             error=f"HTTP {status}")

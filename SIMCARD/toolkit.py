@@ -31,6 +31,8 @@ GET_SERVICE_INFORMATION_COMMAND = 0x46
 PERFORM_CARD_APDU_COMMAND = 0x30
 POWER_ON_CARD_COMMAND = 0x31
 POWER_OFF_CARD_COMMAND = 0x32
+# ETSI TS 102 223 V18.3 §9.4: type of command '79', LSI COMMAND.
+LSI_COMMAND_TYPE = 0x79
 GET_READER_STATUS_COMMAND = 0x33
 SET_FRAMES_COMMAND = 0x50
 GET_FRAMES_STATUS_COMMAND = 0x51
@@ -134,6 +136,23 @@ def _decode_timer_value_bcd(value: bytes) -> int:
     return hours * 3600 + minutes * 60 + secs
 
 
+def _walk_terminal_capability_objects(data: bytes) -> list[tuple[int, bytes]]:
+    """The BER-TLV objects of a TERMINAL CAPABILITY body or 'A9' template, in order.
+
+    A truncated or malformed object ends the list; the objects before it
+    are kept. A tag of more than one byte is returned as its integer value.
+    """
+    objects: list[tuple[int, bytes]] = []
+    offset = 0
+    while offset < len(data):
+        try:
+            tag, value, _raw, offset = read_tlv(data, offset)
+        except ValueError:
+            break
+        objects.append((int.from_bytes(tag, "big"), bytes(value)))
+    return objects
+
+
 class ToolkitLogic:
     """Generic ETSI TS 102 223 / TS 102 241 STK+BIP logic.
 
@@ -209,7 +228,13 @@ class ToolkitLogic:
         """Clear TERMINAL PROFILE, active proactive command, and bootstrap state on card reset."""
         toolkit = self.state.toolkit
         toolkit.terminal_profile = b""
-        toolkit.terminal_capabilities.clear()
+        toolkit.terminal_capability = b""
+        toolkit.terminal_power_supply = 0
+        toolkit.terminal_extended_logical_channels = 0
+        toolkit.terminal_extended_logical_channels_declared = False
+        toolkit.terminal_additional_interfaces = b""
+        toolkit.terminal_euicc_capabilities = b""
+        toolkit.terminal_sgp32_euicc_capabilities = b""
         toolkit.envelope_history.clear()
         toolkit.last_terminal_response = b""
         toolkit.bootstrap_initialized = False
@@ -250,57 +275,55 @@ class ToolkitLogic:
         return True
 
     def handle_terminal_capability(self, payload: bytes) -> tuple[bytes, int, int]:
-        """ETSI TS 102 221 §11.1.19 TERMINAL CAPABILITY (INS=0xAA).
+        """ETSI TS 102 221 v18.4 clause 11.1.19 TERMINAL CAPABILITY (INS 'AA').
 
-        The body is a (possibly empty) sequence of single-byte
-        COMPREHENSION-TLV objects describing optional terminal
-        features. Round-13 decodes the well-known tags into
-        ``state.toolkit`` so a paired applet / test can answer
-        "does the terminal advertise extended logical channels?"
-        without walking the raw blob list.
+        Clause 11.1.19.2.0 sends the capabilities inside the constructed
+        terminal capability template, tag 'A9', whose objects are:
 
-        Tags handled:
+        - '80' Terminal power supply (clause 11.1.19.2.1); the first value
+          byte, the supply voltage class in use, is latched.
+        - '81' Extended logical channels terminal support (clause
+          11.1.19.2.2). The clause allows zero length only and has the UICC
+          read any '81' as if it had zero length, so its presence is what
+          is latched (``terminal_extended_logical_channels_declared``).
+        - '82' Additional interfaces support (clause 11.1.19.2.3).
+        - '83' and '84' Terminal capabilities for eUICC as GSMA SGP.22 and
+          SGP.32 define them (clause 11.1.19.2.4, Tables 11.20b and 11.20c).
 
-        - ``0x80`` Terminal Power Supply Capability (1 byte).
-        - ``0x81`` Extended Logical Channels Support (1 byte: max
-          number of additional channels, ``0xFF`` = at least 19).
-        - ``0x83`` Additional Interfaces Support (variable).
-        - ``0x87`` eUICC related capabilities (variable, per
-          SGP.22 §3.4.2 -- e.g. RSP version + SVN).
-        - ``0xA9`` E-UTRAN secure-channel keyset hint (some MNOs
-          piggy-back a key reference here).
+        Private objects (b8 and b7 of the tag set) may follow and are
+        skipped. The clause puts every object inside 'A9'; an object sent
+        outside it is read with the same tag meanings, so a bare '8100'
+        still declares the extended logical channels and a bare '80' still
+        gives the supply class. A truncated object ends the walk; the
+        command still answers as before.
 
-        The raw blob is still appended to ``terminal_capabilities``
-        so existing tests / introspection paths keep working.
+        The last data field is kept as sent in ``terminal_capability``.
         """
         normalized = bytes(payload or b"")
         toolkit = self.state.toolkit
-        toolkit.terminal_capabilities.append(normalized)
-        offset = 0
-        while offset + 2 <= len(normalized):
-            tag = normalized[offset]
-            length = normalized[offset + 1]
-            value_start = offset + 2
-            value_end = value_start + length
-            if value_end > len(normalized):
-                break
-            value = normalized[value_start:value_end]
-            if tag == 0x80 and len(value) >= 1:
-                toolkit.terminal_power_supply = int(value[0]) & 0xFF
-            elif tag == 0x81 and len(value) >= 1:
-                toolkit.terminal_extended_logical_channels = int(value[0]) & 0xFF
-            elif tag == 0x83:
-                toolkit.terminal_additional_interfaces = bytes(value)
-            elif tag == 0x87 or tag == 0xA1:
-                # SGP.22 §3.4.2 wraps the eUICC capabilities under
-                # tag ``A1`` on some platforms and ``87`` on
-                # others. Accept both and keep the raw payload so
-                # the upper layer can decode the SVN / RSP fields.
-                toolkit.terminal_euicc_capabilities = bytes(value)
-            elif tag == 0xA9:
-                toolkit.terminal_eutran_secure_channel = bytes(value)
-            offset = value_end
+        toolkit.terminal_capability = normalized
+        for tag, value in _walk_terminal_capability_objects(normalized):
+            if tag == 0xA9:
+                for inner_tag, inner_value in _walk_terminal_capability_objects(value):
+                    self._latch_terminal_capability_object(inner_tag, inner_value)
+            else:
+                self._latch_terminal_capability_object(tag, value)
         return self._pending_status()
+
+    def _latch_terminal_capability_object(self, tag: int, value: bytes) -> None:
+        """Latch one object of the terminal capability template (TS 102 221 v18.4 clause 11.1.19.2)."""
+        toolkit = self.state.toolkit
+        if tag == 0x80 and len(value) >= 1:
+            toolkit.terminal_power_supply = int(value[0]) & 0xFF
+        elif tag == 0x81:
+            # Clause 11.1.19.2.2: any '81' is read as if it had zero length.
+            toolkit.terminal_extended_logical_channels_declared = True
+        elif tag == 0x82:
+            toolkit.terminal_additional_interfaces = bytes(value)
+        elif tag == 0x83:
+            toolkit.terminal_euicc_capabilities = bytes(value)
+        elif tag == 0x84:
+            toolkit.terminal_sgp32_euicc_capabilities = bytes(value)
 
     def handle_terminal_profile(self, payload: bytes) -> tuple[bytes, int, int]:
         """ETSI TS 102 221 §11.1.14 TERMINAL PROFILE -- stores the terminal capability bitmap.
@@ -371,11 +394,17 @@ class ToolkitLogic:
 
         if envelope_tag == b"\xD1":
             response = fallback_handler(normalized)
-            if len(self.state.toolkit.active_proactive_command) > 0:
-                return self._pending_status()
-            if len(self.state.pending_fetch_queue) > 0:
-                return self._pending_status()
-            return response
+            pending = (
+                len(self.state.toolkit.active_proactive_command) > 0
+                or len(self.state.pending_fetch_queue) > 0
+            )
+            if pending is False:
+                return response
+            # A UICC Acknowledgement and a proactive command behind it: the
+            # Response Packet with status '0B' in the report, the whole one in
+            # SEND SHORT MESSAGE (TS 31.115 v19 clause 4.1).
+            _data, sw1, sw2 = self._pending_status()
+            return bytes(response[0] or b""), sw1, sw2
 
         if envelope_tag == b"\xD7":
             # 3GPP TS 31.111 §7.5.6 Timer Expiration envelope. The
@@ -483,6 +512,22 @@ class ToolkitLogic:
         self._enqueue_command(payload)
         _ = source
         return self._build_queue_result("queued", payload, mode_name, qualifier)
+
+    def queue_lsi_command(
+        self,
+        qualifier: int,
+        lsi_numbers: list[int] | None = None,
+    ) -> dict[str, str | int | list[str]]:
+        """Queue an LSI COMMAND (ETSI TS 102 223 V18.3 §6.4.45, layout §6.6.45).
+
+        Qualifier '00' Proactive Session Request carries the LSI numbers object
+        (§8.108, tag '92' with the comprehension bit), "only ... LSIs where CAT has
+        been initialized"; '01' UICC Platform Reset carries none.
+        """
+        extra = b""
+        if lsi_numbers is not None:
+            extra = tlv("92", bytes(int(number) & 0xFF for number in lsi_numbers))
+        return self._enqueue_named(LSI_COMMAND_TYPE, int(qualifier) & 0xFF, extra)
 
     # ------------------------------------------------------------------
     # Voice / SMS / data / UI proactive queueables (ETSI TS 102 223 §6.6).

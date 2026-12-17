@@ -70,6 +70,14 @@ ISD_R_AID = bytes.fromhex("A0000005591010FFFFFFFF8900000100")
 # whose b1 declares the IPAd (SGP.32 v1.3 §3.8.2 Table 6). The eUICC enables
 # the ES10 functions only after that declaration.
 TERMINAL_CAPABILITY_IPAD = bytes.fromhex("80AA000005A903840101")
+# The declaration of a card session that drives ES10: one template 'A9' with both eUICC objects of TS 102 221 v18.4
+# §11.1.19.2.4 (Tables 11.20b and 11.20c), sent once before the first application selection. Tag '81' '00': extended
+# logical channels (§11.1.19.2.2); without it the UICC opens no more than 3 logical channels besides the basic channel
+# (§11.1.17.1), so a session beside three held channels finds none free. Tag '83' '07': LUId, LPDd and LDSd, which an
+# LPAd sets together (SGP.22 v2.7 §3.4.2, Table 7), so that a card that follows SGP.22 enables ES10a, ES10b and ES10c;
+# tag '84' '01': the IPAd (SGP.32 v1.3 §3.8.2, Table 6), for the ES10 functions of SGP.32. A card session is declared
+# once whichever session reaches it first, so every one of them sends this same command.
+TERMINAL_CAPABILITY_LPAD_IPAD = bytes.fromhex("80AA00000AA9088100830107840101")
 # TS 102 221 v18.4 §11.1.17: P2 '00' lets the UICC assign the channel, lowest
 # free number first; no command can request a particular number on open.
 MANAGE_CHANNEL_OPEN = bytes.fromhex("0070000001")
@@ -402,7 +410,8 @@ def add_initial_eim_script(request: bytes) -> tuple[ScriptStep, ...]:
     then MANAGE CHANNEL and SELECT ISD-R on the new channel. The reset clears
     the eIM Configuration Data AddInitialEim requires to be absent, and both
     requests travel as ES10 STORE DATA on that channel; a request longer than
-    255 bytes is split into numbered blocks (SGP.22 v3.1 §5.7.2).
+    255 bytes is split into numbered blocks (SGP.22 v3.1 §5.7.2). Every block
+    carries Le '00' (clause 5.7.2 Table 47: a case 4 command).
     """
     payload = bytes(request)
     tag, _value, _raw = read_single_ber_tlv(payload)
@@ -421,9 +430,9 @@ def add_initial_eim_script(request: bytes) -> tuple[ScriptStep, ...]:
         ),
     ]
     reset_label = "STORE DATA: eUICCMemoryReset (" + ", ".join(ADD_INITIAL_EIM_RESET_OPTIONS) + ")"
-    for block in plan_chunked_apdus(reset, cla=store_cla, ins=0xE2, p1_last=0x91):
+    for block in plan_chunked_apdus(reset, cla=store_cla, ins=0xE2, p1_last=0x91, le=0x00):
         steps.append(ScriptStep(reset_label, block.apdu))
-    blocks = plan_chunked_apdus(payload, cla=store_cla, ins=0xE2, p1_last=0x91)
+    blocks = plan_chunked_apdus(payload, cla=store_cla, ins=0xE2, p1_last=0x91, le=0x00)
     for block in blocks:
         label = "STORE DATA: AddInitialEim"
         if block.total > 1:
@@ -436,11 +445,13 @@ def add_initial_eim_single_apdu(request: bytes) -> ScriptStep:
     """The AddInitialEimRequest as one STORE DATA command on the script's channel.
 
     The same header as the last block of ``add_initial_eim_script`` (P1 '91',
-    P2 '00') carries the whole request. Past 255 bytes the Lc is extended,
-    '00' and two length bytes: the form ``plan_oversized_command`` of
-    ``yggdrasim_common.apdu_chunking`` reads back and splits into exactly the
-    script's blocks, so a console that chains it, or a reader and card that
-    take extended-length commands, can send it as it stands.
+    P2 '00') carries the whole request, and Le as SGP.22 v3.1 clause 5.7.2
+    Table 47 codes it: '00', or '0000' after an extended Lc. Past 255 bytes
+    the Lc is extended, '00' and two length bytes: the form
+    ``plan_oversized_command`` of ``yggdrasim_common.apdu_chunking`` reads
+    back and splits into exactly the script's blocks, Le included, so a
+    console that chains it, or a reader and card that take extended-length
+    commands, can send it as it stands.
     """
     payload = bytes(request)
     tag, _value, _raw = read_single_ber_tlv(payload)
@@ -450,9 +461,15 @@ def add_initial_eim_single_apdu(request: bytes) -> ScriptStep:
         raise ValueError(f"The request is {len(payload)} bytes; an extended Lc carries at most 65535.")
     header = bytes([cla_for_logical_channel(SCRIPT_LOGICAL_CHANNEL, base=0x80), 0xE2, 0x91, 0x00])
     if len(payload) <= MAX_SHORT_APDU_DATA:
-        return ScriptStep(f"STORE DATA: AddInitialEim in one APDU ({len(payload)} bytes)", header + bytes([len(payload)]) + payload)
+        return ScriptStep(
+            f"STORE DATA: AddInitialEim in one APDU ({len(payload)} bytes)",
+            header + bytes([len(payload)]) + payload + b"\x00",
+        )
     lc = b"\x00" + len(payload).to_bytes(2, "big")
-    return ScriptStep(f"STORE DATA: AddInitialEim in one APDU ({len(payload)} bytes, extended Lc)", header + lc + payload)
+    return ScriptStep(
+        f"STORE DATA: AddInitialEim in one APDU ({len(payload)} bytes, extended Lc)",
+        header + lc + payload + b"\x00\x00",
+    )
 
 
 def decode_add_initial_eim_response(data: bytes) -> AddInitialEimResult:
