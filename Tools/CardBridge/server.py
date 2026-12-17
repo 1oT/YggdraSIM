@@ -39,7 +39,9 @@ from Tools.HilBridge.apdu_relay import (
     ApduRelayConfig,
     DEFAULT_AUDIT_LOGGER_NAME,
     HilBridgeApduRelayService,
+    RelayPortRefused,
 )
+from Tools.HilBridge.esim_link import ChannelRawConnection, resolve_target_port
 from Tools.HilBridge.pcsc import (
     APDU_TIMEOUT_ENV,
     DEFAULT_APDU_TIMEOUT_MS,
@@ -89,6 +91,9 @@ class CardBridgeConfig:
     audit_logger_name: str = DEFAULT_AUDIT_LOGGER_NAME
     apdu_timeout_ms: int = DEFAULT_APDU_TIMEOUT_MS
     pcsc_share_mode: str = PCSC_SHARE_MODE_SHARED
+    # Run the channel under a card session (yggdrasim_common/esim_ports.py),
+    # configure LSIs at start, and serve a request's "port" on it.
+    esim: bool = False
     card_channel_factory: Callable[..., Any] | None = field(
         default=None, repr=False
     )
@@ -205,6 +210,16 @@ def _build_argument_parser() -> argparse.ArgumentParser:
             "exclusive when no other local process may touch the reader."
         ),
     )
+    parser.add_argument(
+        "--esim",
+        action="store_true",
+        help=(
+            "Run the card under an eSIM card session: configure LSIs at start "
+            "(ETSI TS 102 221 v18.4 clause 11.1.25) and serve a request's "
+            "\"port\" (a port number or \"isdr\") on its LSI. Without it a "
+            "request that names a port is refused."
+        ),
+    )
     return parser
 
 
@@ -280,6 +295,7 @@ def build_config_from_args(args: argparse.Namespace) -> CardBridgeConfig:
             getattr(args, "apdu_timeout_ms", None)
         ),
         pcsc_share_mode=str(args.pcsc_share_mode or PCSC_SHARE_MODE_SHARED),
+        esim=bool(getattr(args, "esim", False)),
     )
 
 
@@ -433,28 +449,80 @@ def run_card_bridge(
 
     refresh_card_state()
 
-    def exchange_callback(apdu: bytes, *, session_id: str = "") -> tuple[bytes, int, int]:
-        del session_id
+    def channel_transmit(apdu: bytes) -> tuple[bytes, int, int]:
         return _transmit_with_optional_timeout(
             channel,
             bytes(apdu),
             timeout_ms=config.apdu_timeout_ms,
         )
 
+    last_reset: dict[str, Any] = {}
+
+    def session_physical_reset(_raw: Any) -> None:
+        last_reset["reset"] = reset_channel()
+
+    esim_session = None
+    if config.esim:
+        esim_session = _begin_esim_session(
+            channel, channel_transmit, state["reader_label"], physical_reset=session_physical_reset
+        )
+
+    def exchange_callback(
+        apdu: bytes, *, session_id: str = "", port: int | str | None = None
+    ) -> tuple[bytes, int, int]:
+        del session_id
+        if esim_session is None:
+            if port is not None:
+                raise RelayPortRefused(_NO_ESIM_SESSION)
+            return channel_transmit(apdu)
+        return _esim_exchange(esim_session, apdu, port)
+
     def status_callback() -> dict[str, Any]:
-        return {
+        payload = {
             "pid": os.getpid(),
             "reader": state["reader_label"],
             "atr": state["atr_hex"],
             "card": "available" if len(state["atr_hex"]) > 0 else "unknown",
             "apduTimeoutMs": int(config.apdu_timeout_ms),
         }
+        if esim_session is not None:
+            payload["esim"] = esim_status_payload(esim_session)
+        return payload
 
-    def card_reset_callback(*, session_id: str = "", boundary: str = "") -> dict[str, Any]:
+    def card_reset_callback(
+        *, session_id: str = "", boundary: str = "", port: int | str | None = None
+    ) -> dict[str, Any]:
+        del session_id, boundary
+        if port is not None:
+            if esim_session is None:
+                raise RelayPortRefused(_NO_ESIM_SESSION)
+            return _esim_port_reset(esim_session, port, reader=state["reader_label"])
+        if esim_session is not None:
+            # The whole card: the card session ends, the card is reset, and a
+            # new card session begins with its own configure LSIs (S3).
+            last_reset.clear()
+            esim_session.physical_reset()
+            refresh_card_state()
+            return {
+                "status": "reset",
+                "reader": state["reader_label"],
+                "atr": state["atr_hex"],
+                "reset": dict(last_reset.get("reset", {})),
+                "generation": esim_session.generation,
+            }
+        reset_payload = reset_channel()
+        refresh_card_state()
+        return {
+            "status": "reset",
+            "reader": state["reader_label"],
+            "atr": state["atr_hex"],
+            "reset": reset_payload,
+        }
+
+    def reset_channel() -> dict[str, Any]:
         # The Card Bridge serves a bare reader with no modem session to
         # resynchronise, so every relay-session boundary -- start, switch,
         # or end -- means the same thing here: power-cycle the card.
-        del session_id, boundary
         reset_method = getattr(channel, "reset_card", None)
         reset_payload: dict[str, Any] = {}
         if callable(reset_method):
@@ -470,13 +538,7 @@ def run_card_bridge(
                 channel.disconnect()
                 channel.connect()
                 reset_payload = {"mode": "disconnect-connect"}
-        refresh_card_state()
-        return {
-            "status": "reset",
-            "reader": state["reader_label"],
-            "atr": state["atr_hex"],
-            "reset": reset_payload,
-        }
+        return reset_payload
 
     relay = HilBridgeApduRelayService(
         ApduRelayConfig(
@@ -519,6 +581,89 @@ def run_card_bridge(
             pass
 
     return EXIT_OK
+
+
+_NO_ESIM_SESSION = (
+    "This card bridge runs no eSIM card session; start it with --esim to reach a port."
+)
+
+
+def _begin_esim_session(
+    channel: Any,
+    transmit: Callable[[bytes], tuple[bytes, int, int]],
+    reader_label: str,
+    *,
+    physical_reset: Callable[[Any], object],
+) -> Any:
+    """The card session over *channel*, begun now: configure LSIs at start (S3, one per card session).
+
+    A card whose ATR offers no LSIs gets a session too: port 0 is the card, every
+    other port is refused with the reason the session gives.
+    """
+    from yggdrasim_common.esim_ports import EsimCardSession
+
+    raw = ChannelRawConnection(channel, transmit)
+    session = EsimCardSession(raw, f"card-bridge:{reader_label or 'reader'}", physical_reset=physical_reset)
+    try:
+        session.ensure_begun()
+    except Exception as begin_error:
+        raise CardBridgeError(f"Cannot begin the eSIM card session: {begin_error}") from begin_error
+    return session
+
+
+def _session_port(session: Any, port: int | str | None) -> int:
+    from yggdrasim_common.esim_ports import isdr_port_for
+
+    if port is not None and port != "isdr":
+        return int(port)
+    if port == "isdr":
+        return isdr_port_for(session)
+    return resolve_target_port(None, mode=None)
+
+
+def _esim_exchange(session: Any, apdu: bytes, port: int | str | None) -> tuple[bytes, int, int]:
+    """One turn on *port* of the card session; no port is port 0 (design 7.5)."""
+    from yggdrasim_common.esim_ports import EsimPortError
+
+    target = _session_port(session, port)
+    try:
+        session.open_port(target)
+        return session.transmit_port(target, bytes(apdu))
+    except EsimPortError as refused:
+        raise RelayPortRefused(str(refused)) from refused
+
+
+def _esim_port_reset(session: Any, port: int | str, *, reader: str) -> dict[str, Any]:
+    """Reset LSE on *port* (ETSI TS 102 221 v18.4 clause 11.1.25); the other ports are untouched."""
+    from yggdrasim_common.esim_ports import EsimPortError
+
+    target = _session_port(session, port)
+    try:
+        atr = session.reset_port(target)
+    except EsimPortError as refused:
+        raise RelayPortRefused(str(refused)) from refused
+    return {
+        "status": "reset",
+        "reader": reader,
+        "port": port,
+        "lsi": target,
+        "atr": bytes(atr).hex().upper(),
+        "reset": {"mode": "reset-lse"},
+        "generation": session.generation,
+    }
+
+
+def esim_status_payload(session: Any) -> dict[str, Any]:
+    """The card session's configuration, port list and generation, with each open port's LSE ATR."""
+    payload = dict(session.status())
+    from yggdrasim_common.esim_ports import isdr_port_for
+
+    atrs = {str(port): bytes(state.atr).hex().upper() for port, state in sorted(dict(session.ports).items())}
+    isdr_atr = atrs.get(str(isdr_port_for(session)))
+    if isdr_atr is not None:
+        atrs["isdr"] = isdr_atr
+    payload["atrs"] = atrs
+    return payload
 
 
 def _install_signal_handlers(stop_event: threading.Event) -> None:

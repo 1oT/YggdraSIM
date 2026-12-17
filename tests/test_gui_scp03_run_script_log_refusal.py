@@ -47,3 +47,17 @@ def test_run_script_runs_other_lines(engine_calls: list[str]) -> None:
     result = scp03._dispatch_run_script(ActionContext(), script_text="ATR\nLIST")
     assert engine_calls == ["ATR; LIST"]
     assert result["command_count"] == 2
+
+
+def test_the_batch_runs_under_the_command_log_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A RUN line names a file this check cannot read; the shell refuses its lines.
+    from yggdrasim_common.command_log import command_logs_refused
+
+    seen: list[str] = []
+    monkeypatch.setattr(
+        "SCP03.main.entry_cmd",
+        lambda cmd_line, yaml_out=None, reader_name="": seen.append(command_logs_refused()),
+    )
+    scp03._dispatch_run_script(ActionContext(), script_text="RUN /tmp/batch.txt")
+    assert seen and "terminal command line only" in seen[0]
+    assert command_logs_refused() == ""

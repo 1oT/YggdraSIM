@@ -9,6 +9,8 @@ import json
 import sys
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
+
+import pytest
 from types import SimpleNamespace
 from unittest import mock
 
@@ -1026,3 +1028,26 @@ def test_native_picker_gates_and_hidden_window_flags() -> None:
         assert frozen_dispatch.hidden_window_subprocess_kwargs() == {
             "creationflags": 0x08000000
         }
+
+
+@pytest.mark.parametrize(
+    "module, entry",
+    [
+        ("SCP80.ota_local", "cli-ota-local"),
+        ("SCP80.ota_local.scp81", "ota-local-ras"),
+        ("SCP11.eim_local.engine.server", "eim-local-service"),
+    ],
+)
+def test_local_services_re_enter_the_frozen_application(tmp_path: Path, module: str, entry: str) -> None:
+    with _frozen_runtime(tmp_path) as executable:
+        command = frozen_dispatch.build_module_command(module, ["--port", "1"])
+    _assert_internal(command, executable, entry)
+    assert command[4:] == ["--port", "1"]
+
+
+def test_local_services_spawn_through_the_module_builder() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for path in (root / "SCP80" / "ota_local" / "scp81.py", root / "SCP11" / "eim_local" / "engine" / "server.py"):
+        text = path.read_text(encoding="utf-8")
+        assert 'sys.executable, "-m"' not in text, path
+        assert "build_module_command(" in text, path

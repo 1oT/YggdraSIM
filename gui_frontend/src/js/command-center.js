@@ -47,6 +47,9 @@
       activeTab: "dissector",
       viewMode: "context",
       armed: false,
+      // Start the bridge with --allow-envelope-injection (the Local OTA
+      // platform's bridge route); off unless the operator turns it on.
+      envelopeInjection: false,
       readerName: "",
       readerIndex: -1,
       startMode: "decoded",
@@ -169,6 +172,12 @@
       // the panel's status chip / button enable-state fresh.
       openPopover: null,
       openPopoverFor: "",
+      // eSIM Ports per reader (GET /api/live/ports) and the port tab
+      // chosen per reader: "isdr" or a port number as text.
+      ports: {},
+      activePort: {},
+      portsAtr: {},
+      portsLoading: {},
     },
     // Per-reader session context -- one entry per reader pill.
     // Swapping readers saves the current context under the old
@@ -584,6 +593,8 @@
 	    if (Object.prototype.hasOwnProperty.call(inputs, "readerIndex")) {
 	      inputs.readerIndex = "";
 	    }
+	    var esimPort = esimActivePortFor(activeReader);
+	    if (esimPort) inputs.esim_port = esimPort;
 	    return inputs;
 	  }
 
@@ -1278,6 +1289,7 @@
       bar.loading = false;
       if (refresh) refresh.classList.remove("is-spinning");
       readerBarRender();
+      esimStripAfterReaderPoll();
       if (
         releasedEmptyBinding
         &&
@@ -1634,6 +1646,8 @@
 
 	    bar.activeReader = readerName;
 	    ccRenderCardReadout();
+	    esimStripRender();
+	    esimStripFetch(readerName);
 	    bar.openPopover = null;
 	    bar.openPopoverFor = "";
 
@@ -1729,11 +1743,13 @@
     var wb = commandState.scp03Workbench;
     if (!wb || !Array.isArray(wb.tabs)) return;
     var tab = null;
+    // A card with eSIM Ports has one File system session per port tab.
+    var esimPort = esimActivePortFor(readerName);
     for (var i = 0; i < wb.tabs.length; i++) {
       var t = wb.tabs[i];
       if (!t) continue;
       var bound = readerBarBoundName(t);
-      if (bound === readerName) { tab = t; break; }
+      if (bound === readerName && String(t.esimPort || "") === esimPort) { tab = t; break; }
     }
     if (!tab) {
       // Reuse a truly-empty first tab if one exists -- the workbench
@@ -1756,6 +1772,7 @@
         }
       }
       tab.pendingReader = readerName;
+      tab.esimPort = esimPort;
       // Try to hydrate from localStorage -- if this reader has been
       // used before (same host, same reader name), the persisted tree
       // + fcpCache + ribbon tab come back so the operator lands on
@@ -1819,6 +1836,285 @@
         leafId: commandState.activeLeafId || "",
       });
     }
+  }
+
+  // -------------------------------------------------------------------
+  // eSIM Port strip (design yggdrasim-mep.md section 7.2)
+  //
+  // A card whose ATR offers LSIs (TS 102 221 v18.4 Table 6.7) is driven
+  // on several eSIM Ports (SGP.22 v3.1 clause 2.12). Under the reader
+  // bar, for the active reader: an ISD-R tab, then one tab per port.
+  // GET /api/live/ports answers per reader (kept in
+  // ``commandState.readerBar.ports``) and never begins a card session;
+  // only the "Open ports" button does (POST /api/live/ports/open). A
+  // single-interface card shows no strip, and every action then runs as
+  // it always did.
+  // -------------------------------------------------------------------
+
+  var ESIM_STRIP_ISDR = "isdr";
+
+  function esimStripAnswer(readerName) {
+    var bar = commandState.readerBar;
+    var name = readerBarCanonicalName(readerName || "");
+    if (!name || !bar.ports) return null;
+    return bar.ports[name] || null;
+  }
+
+  function esimStripInUse(answer) {
+    return !!answer && answer.session === true
+      && (answer.lsi === "agreed" || answer.lsi === "pre-agreed");
+  }
+
+  // The active tab of a reader: "" while the reader's card has no ports
+  // in use, else "isdr" or a port number as text.
+  function esimActivePortFor(readerName) {
+    var name = readerBarCanonicalName(readerName || "");
+    var answer = esimStripAnswer(name);
+    if (!esimStripInUse(answer)) return "";
+    var chosen = (commandState.readerBar.activePort || {})[name];
+    if (chosen === undefined || chosen === null || chosen === "") return ESIM_STRIP_ISDR;
+    return String(chosen);
+  }
+
+  // The port a tab sends on: the ISD-R tab is the port the ISD-R view
+  // uses (0 under MEP-A1 and MEP-A2, the port with CAT under MEP-B).
+  function esimStripWirePort(readerName, tabPort) {
+    var port = String(tabPort || "");
+    if (port !== ESIM_STRIP_ISDR) return port;
+    var answer = esimStripAnswer(readerName);
+    var isdr = answer && answer.isdr ? answer.isdr.command_port : 0;
+    return String(isdr || 0);
+  }
+
+  // An action of scope "isdr" runs on the ISD-R whatever tab is active;
+  // one of scope "port" runs on the active tab's port. The server takes
+  // ``esim_port`` from the inputs (yggdrasim_common/gui_server/esim_binding.py).
+  function esimStripApplyActionInputs(action, inputs, readerName) {
+    if (!action || !inputs) return;
+    var port = esimActivePortFor(readerName);
+    var answer = esimStripAnswer(readerName);
+    var mepA1 = esimStripInUse(answer) && answer.mode === "MEP-A1";
+    var value = "";
+    if (port && action.scope === "isdr") value = ESIM_STRIP_ISDR;
+    else if (port && action.scope === "port") value = esimStripWirePort(readerName, port);
+    (action.inputs || []).forEach(function (field) {
+      if (!field) return;
+      if (field.kind === "esim_port") inputs[field.name] = value;
+      // SGP.22 v3.1 clause 5.7.16: targetEsimPort only under MEP-A1.
+      if (field.name === "target_esim_port" && !mepA1) inputs[field.name] = "";
+    });
+    if (value) inputs.esim_port = value;
+  }
+
+  function esimStripAfterReaderPoll() {
+    var name = ccActiveReaderName();
+    if (!name) {
+      esimStripRender();
+      return;
+    }
+    var probe = readerBarProbeFor(name);
+    var atr = String((probe && probe.atr_hex) || "").trim().toUpperCase();
+    var bar = commandState.readerBar;
+    var answer = esimStripAnswer(name);
+    // A new ATR (a card in or out) asks again; an open card session is
+    // asked every poll for its ports. Neither sends an APDU.
+    if (!answer || bar.portsAtr[name] !== atr || answer.session === true) {
+      esimStripFetch(name);
+    } else {
+      esimStripRender();
+    }
+  }
+
+  async function esimStripFetch(readerName) {
+    var name = readerBarCanonicalName(readerName || "");
+    var bar = commandState.readerBar;
+    if (!name || bar.portsLoading[name]) return;
+    var probe = readerBarProbeFor(name);
+    bar.portsLoading[name] = true;
+    try {
+      var answer = await apiFetch("/api/live/ports?reader=" + encodeURIComponent(name));
+      bar.ports[name] = answer || null;
+      bar.portsAtr[name] = String((probe && probe.atr_hex) || "").trim().toUpperCase();
+    } catch (_err) {
+      // A reader the route cannot name (removed, remote) has no strip.
+      bar.ports[name] = null;
+    } finally {
+      bar.portsLoading[name] = false;
+      esimStripRender();
+    }
+  }
+
+  async function esimStripOpenPorts(readerName, button) {
+    var name = readerBarCanonicalName(readerName || "");
+    if (!name) return;
+    if (button) button.disabled = true;
+    setStatusAction("opening the eSIM Ports of " + name + "...");
+    try {
+      var answer = await apiFetch("/api/live/ports/open", {
+        method: "POST",
+        body: JSON.stringify({ reader: name }),
+      });
+      commandState.readerBar.ports[name] = answer || null;
+      logBus.emit({
+        level: "info",
+        source: "esim-ports",
+        message: name + ": " + String((answer && answer.lsi) || "?")
+          + (answer && answer.mode ? " " + answer.mode : "")
+          + (answer && answer.reason ? " -- " + answer.reason : ""),
+      });
+      setStatusAction("eSIM Ports of " + name + ": " + String((answer && answer.lsi) || "?"));
+    } catch (err) {
+      setStatusError("eSIM Ports: " + String((err && err.message) || err));
+    } finally {
+      if (button) button.disabled = false;
+      esimStripRender();
+    }
+  }
+
+  function esimStripShortIccid(iccid) {
+    var text = String(iccid || "");
+    return text.length > 12 ? text.slice(0, 5) + "..." + text.slice(-4) : text;
+  }
+
+  function esimStripTab(readerName, port, label, sub, title) {
+    var active = esimActivePortFor(readerName) === String(port);
+    var tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "esim-port-tab";
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+    tab.setAttribute("data-esim-port", String(port));
+    tab.tabIndex = active ? 0 : -1;
+    if (title) tab.title = title;
+    var main = document.createElement("span");
+    main.className = "esim-port-tab-label";
+    main.textContent = label;
+    tab.appendChild(main);
+    if (sub) {
+      var under = document.createElement("span");
+      under.className = "esim-port-tab-sub";
+      under.textContent = sub;
+      tab.appendChild(under);
+    }
+    tab.addEventListener("click", function () {
+      esimStripSelect(readerName, String(port));
+    });
+    return tab;
+  }
+
+  function esimStripNote(host, text) {
+    var note = document.createElement("span");
+    note.className = "esim-port-note";
+    note.textContent = text;
+    host.appendChild(note);
+    return note;
+  }
+
+  function esimStripRender() {
+    var host = $("esim-port-strip");
+    if (!host) return;
+    var name = ccActiveReaderName();
+    var answer = esimStripAnswer(name);
+    host.textContent = "";
+    host.removeAttribute("role");
+    esimStripToggleTargetPortRows(answer);
+    if (!name || !answer || !answer.lsi || answer.lsi === "none") {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    if (answer.lsi === "refused") {
+      esimStripNote(host, String(answer.reason || "The reader refused the card's LSIs; only port 0 is reachable."));
+      return;
+    }
+    if (!esimStripInUse(answer)) {
+      esimStripNote(host, "This card offers eSIM Ports (LSIs). Opening them begins a card session: one MANAGE LSI, then each port on its own.");
+      var open = document.createElement("button");
+      open.type = "button";
+      open.className = "esim-port-open";
+      open.textContent = "Open ports";
+      open.addEventListener("click", function () { esimStripOpenPorts(name, open); });
+      host.appendChild(open);
+      return;
+    }
+    host.setAttribute("role", "tablist");
+    var isdrPort = answer.isdr ? Number(answer.isdr.command_port || 0) : 0;
+    host.appendChild(esimStripTab(
+      name,
+      ESIM_STRIP_ISDR,
+      "ISD-R",
+      answer.mode === "MEP-B" ? "via port " + isdrPort : "",
+      "eSIM Management and eIM run here (SGP.22 v3.1 clause 2.12)"
+    ));
+    var known = {};
+    (answer.ports || []).forEach(function (entry) {
+      if (entry && entry.port !== undefined) known[String(entry.port)] = entry;
+    });
+    var highest = Number(answer.highest_lsi || 0);
+    for (var port = 0; port <= highest && port <= 31; port++) {
+      var entry = known[String(port)] || {};
+      var parts = ["Port " + port];
+      if (entry.iccid) parts.push(esimStripShortIccid(entry.iccid));
+      if (entry.name) parts.push(String(entry.name));
+      host.appendChild(esimStripTab(
+        name,
+        port,
+        parts.join(" | "),
+        "",
+        entry.iccid ? "ICCID " + entry.iccid : "eSIM Port " + port
+      ));
+    }
+    var mode = document.createElement("span");
+    mode.className = "esim-port-mode";
+    mode.textContent = String(answer.mode || "") + ", ports 0-" + highest
+      + (answer.lsi === "pre-agreed" ? " (pre-agreed)" : "");
+    host.appendChild(mode);
+  }
+
+  // The Target Port field (an input named ``target_esim_port``) is shown
+  // under MEP-A1 only: SGP.22 v3.1 clause 5.7.16, "The LPA SHALL only
+  // provide targetEsimPort for MEP-A1".
+  function esimStripToggleTargetPortRows(answer) {
+    var mepA1 = esimStripInUse(answer) && answer.mode === "MEP-A1";
+    document.querySelectorAll('.cc-form-row[data-field-name="target_esim_port"]').forEach(function (row) {
+      row.hidden = !mepA1;
+    });
+  }
+
+  // Each (reader, port) keeps the module the operator was on, so going
+  // back to a tab restores it, and the File system has a session per tab.
+  function esimStripSelect(readerName, port) {
+    var name = readerBarCanonicalName(readerName || "");
+    if (!name) return;
+    var bar = commandState.readerBar;
+    var previous = esimActivePortFor(name);
+    if (previous === String(port)) return;
+    var ctx = commandState.readerSessions[name] || (commandState.readerSessions[name] = {});
+    var byPort = ctx.esimPorts || (ctx.esimPorts = {});
+    if (previous) {
+      byPort[previous] = {
+        activeSubsystem: commandState.activeSubsystem,
+        activeScope: commandState.activeScope,
+        activeLeafId: commandState.activeLeafId,
+      };
+    }
+    bar.activePort[name] = String(port);
+    esimStripRender();
+    readerBarSyncToScp03Tab(name);
+    var saved = byPort[String(port)];
+    if (saved && saved.activeSubsystem) {
+      openCommandSubsystem(saved.activeSubsystem, {
+        scope: saved.activeScope || "all",
+        leafId: saved.activeLeafId || "",
+      });
+    } else if (ccSubsystemRequiresReaderSession(commandState.activeSubsystem)) {
+      openCommandSubsystem(commandState.activeSubsystem, {
+        scope: commandState.activeScope || "all",
+        leafId: commandState.activeLeafId || "",
+      });
+    }
+    readerBarNotifySessionChanged();
+    if (typeof apduDockPortTabChanged === "function") apduDockPortTabChanged();
   }
 
   function readerBarNotifySessionChanged() {
@@ -2218,6 +2514,12 @@
           subsystem: "SCP80",
           hint: "ETSI TS 102 225 / 226 -- SMS-PP & CAT-TP OTA",
         },
+        {
+          id: "leaf-ota-local",
+          label: "Local OTA",
+          subsystem: "Local OTA",
+          hint: "OTA platform: key sets and queues per card, PoRs, SCP81 server",
+        },
       ],
     },
     {
@@ -2519,6 +2821,7 @@
     "leaf-scp03-filesystem": "FS",
     "leaf-scp03-applications": "APPS",
     "leaf-scp80": "OTA",
+    "leaf-ota-local": "LOTA",
     "leaf-esim-live": "MGMT",
     "leaf-esim-local-smdp": "SMDP",
     "leaf-esim-local-eim": "EIM",
@@ -3385,6 +3688,29 @@
   // action becomes the default-active card when the operator opens
   // the workbench, mirroring the previous "actions[0]" behaviour.
   var CC_ACTION_GROUPS_BY_SUBSYSTEM = {
+    "Local OTA": [
+      {
+        id: "ota-local-cards",
+        label: "Cards and keys",
+        hint: "Card records with their EID and ICCID, and the SCP80 and SCP81 key sets of each domain.",
+        suffixes: ["cards", "card_add", "keyset_scp80", "keyset_scp81", "card_remove"],
+      },
+      {
+        id: "ota-local-queue",
+        label: "Queue",
+        hint: "RFM and RAM scripts per card: queue, preview, send or export, then the PoR (ETSI TS 102 225 / 226).",
+        suffixes: [
+          "queue", "trigger", "params", "operations", "operation", "preview", "send", "export",
+          "por_import", "cntr", "cntr_set", "cancel",
+        ],
+      },
+      {
+        id: "ota-local-scp81",
+        label: "SCP81 server",
+        hint: "The Remote Administration Server of GP Amendment B: PSK TLS, the HTTP admin protocol, sessions.",
+        suffixes: ["server_info", "server_start", "server_stop", "sessions"],
+      },
+    ],
     "YggdraCore": [
       {
         id: "yggdracore-subscriptions",
@@ -3441,7 +3767,7 @@
         label: "SGP.32 IoT (IPA-d)",
         hint: "IPA-d / eIM discovery, authentication, package exchange, metadata, policy, and RAT operations.",
         suffixes: [
-          "discover", "eim_authenticate", "eim_download", "eim_listen", "eim_poll",
+          "discover", "eim_authenticate", "eim_download", "device_function", "eim_listen", "eim_poll",
           "get_eim_config", "add_initial_eim", "get_rat", "get_all_data",
           "get_pol", "set_pol", "read_metadata", "get_metadata",
           "store_metadata", "verify_scp11",
@@ -3760,21 +4086,20 @@
     if (
       id.indexOf(".eim_") !== -1
       || flavorTags.indexOf("tab:esim-sgp32-iot") !== -1
-      || suffix === "discover"
-      || suffix === "get_eim_config"
-      || suffix === "add_initial_eim"
-      || suffix === "get_rat"
-      || suffix === "get_all_data"
-      || suffix === "get_pol"
-      || suffix === "set_pol"
-      || suffix === "read_metadata"
-      || suffix === "get_metadata"
-      || suffix === "store_metadata"
-      || suffix === "verify_scp11"
+      || ccEsimSgp32Suffixes().indexOf(suffix) !== -1
     ) {
       return "sgp32";
     }
     return "sgp22";
+  }
+
+  // The SGP.32 IoT tab's suffix list is the one place an action is named for it.
+  function ccEsimSgp32Suffixes() {
+    var groups = CC_ACTION_GROUPS_BY_SUBSYSTEM["eSIM Management"] || [];
+    for (var i = 0; i < groups.length; i += 1) {
+      if (groups[i].id === "esim-sgp32-iot") return groups[i].suffixes || [];
+    }
+    return [];
   }
 
   function ccEsimActionFlavorGroups(actions) {
@@ -7976,6 +8301,19 @@
     sessionGroup.appendChild(hilToolbarButton("stop", "Stop", "Stop the supervised HIL session", function () {
       hilStopLiveSession(actions, container, leaf);
     }, false, sessionBusy));
+    sessionGroup.appendChild(hilToolbarButton(
+      "link",
+      "ENVELOPE injection",
+      "Offer POST /envelope on the bridge (--allow-envelope-injection) so the Local OTA platform's bridge "
+        + "route can put an SMS-PP download on the card. Off by default; takes effect at the next Start, "
+        + "which restarts a running session.",
+      function () {
+        state.envelopeInjection = !state.envelopeInjection;
+        renderHilWorkbench(container, actions, leaf);
+      },
+      !!state.envelopeInjection,
+      sessionBusy
+    ));
     // Start and stop share this seat: a second button would sit idle
     // whichever way the stream is pointing, and the one that applies is
     // the one the rig poll last reported on.
@@ -8697,6 +9035,7 @@
         mode: "decoded",
         reader_name: activeReader,
         reader_index: "",
+        allow_envelope_injection: !!state.envelopeInjection,
       });
       var data = resp && resp.data ? resp.data : {};
       if (!resp || !resp.ok || data.ok === false) {
@@ -13439,6 +13778,17 @@
     row.appendChild(label);
 
     var input;
+    if (field.kind === "esim_port") {
+      // The eSIM Port comes from the active tab of the port strip
+      // (esimStripRender); applyActiveReaderDefault fills it at run time.
+      row.hidden = true;
+      input = document.createElement("input");
+      input.type = "hidden";
+      input.id = fid;
+      input.name = field.name;
+      row.appendChild(input);
+      return row;
+    }
     if (field.kind === "internal") {
       row.hidden = true;
       row.dataset.internalActionField = "true";
@@ -13830,6 +14180,7 @@
 	        inputs[fieldName] = activeReader;
 	      }
     });
+    esimStripApplyActionInputs(action, inputs, activeReader);
   }
 
   async function runActionFromForm(action, form, statusEl, resultEl) {
@@ -17925,9 +18276,12 @@
     tab.errorKind = "";
     renderScp03Tabs(tabBar, tabBody);
     try {
+      var scanInputs = { reader: target };
+      var scanPort = esimStripWirePort(target, tab.esimPort);
+      if (scanPort) scanInputs.esim_port = scanPort;
       var resp = await apiFetch("/api/actions/scp03.scan/run", {
         method: "POST",
-        body: JSON.stringify({ inputs: { reader: target } }),
+        body: JSON.stringify({ inputs: scanInputs }),
       });
       if (!resp.ok) {
         tab.error = resp.error || "scan failed";

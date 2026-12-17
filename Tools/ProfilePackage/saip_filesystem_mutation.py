@@ -104,7 +104,7 @@ class FilesystemEntrySpec:
     """One DF, ADF, or EF to create below ``parent_fid_path``.
 
     ``parent_fid_path`` is absolute and must start with MF (``0x3F00``).
-    ``df_name`` optionally carries an ISO 7816 DF-name/AID for an ADF or DF.
+    ``df_name`` carries the AID of an ADF; a DF has none (TCA SAIP v3.4.1 §8.3.5).
     Literal content is emitted byte-for-byte after ``createFCP``; no padding,
     access rules, or personalization values are synthesized.  When both
     ``arr_file_fid`` and ``arr_record`` are supplied, their validated source
@@ -363,6 +363,12 @@ def _validate_spec(spec: FilesystemEntrySpec, *, index: int) -> None:
                 f"{label} mf_field_name is only valid for an EF directly below MF."
             )
 
+    if spec.kind is FilesystemNodeKind.DF and spec.df_name is not None:
+        # TCA SAIP v3.4.1 §8.3.5 (page 46): dfName is forbidden for Create DF;
+        # an Fcp with one creates an ADF, which is not created in the current DF.
+        raise FilesystemMutationError(
+            f"{label} DF must not carry df_name/AID; a directory with an AID is an ADF."
+        )
     if spec.kind in {FilesystemNodeKind.ADF, FilesystemNodeKind.DF}:
         if spec.structure is not None:
             raise FilesystemMutationError(
@@ -1074,13 +1080,13 @@ def _gfm_transaction(
     children: tuple[FilesystemEntrySpec, ...],
 ) -> list[tuple[str, Any]]:
     relative_parent = parent_path[1:]
-    transaction: list[tuple[str, Any]] = [
-        (
-            "filePath",
-            b"".join(part.to_bytes(2, "big") for part in relative_parent),
-        )
-    ]
-    for child in children:
+    select = ("filePath", b"".join(part.to_bytes(2, "big") for part in relative_parent))
+    transaction: list[tuple[str, Any]] = [select]
+    for index, child in enumerate(children):
+        # TCA SAIP v3.4.1 §8.3.5: a created DF or ADF becomes the current DF,
+        # so the parent is selected again before the next sibling.
+        if index > 0 and children[index - 1].kind is not FilesystemNodeKind.EF:
+            transaction.append(select)
         transaction.extend(_file_choices(child, gfm_mode=True))
     return transaction
 

@@ -24,11 +24,23 @@ import time
 from typing import Callable, Optional, Protocol, Tuple
 
 from yggdrasim_common.session_recording import emit_apdu_trace_event
-from yggdrasim_common.card_backend import create_card_connection, is_simulated_card_backend
+from yggdrasim_common.card_backend import (
+    active_plugin_card_backend,
+    create_card_connection,
+    esim_session_for,
+    is_simulated_card_backend,
+)
+from yggdrasim_common.esim_port_args import env_esim_port
+from yggdrasim_common.esim_ports import ACTION_ESIM_PORT, port_view_of
+from yggdrasim_common.apdu_chunking import get_response_cla
 from yggdrasim_common.apdu_recorder import wrap_connection
 from yggdrasim_common.nord_palette import NORD
 from yggdrasim_common.process_debug import debug_print, is_global_debug_enabled
 from SCP11.shared.trace_dump import print_store_data_chunk_plan, split_tlv_aware_chunks
+from yggdrasim_common.stk_terminal import (
+    REFRESH_ACTION_REACTIVATE,
+    answer_proactive_command,
+)
 
 
 # Trace colour roles, read from the active palette so the SCP11
@@ -282,28 +294,6 @@ def _build_terminal_response_for_proactive_command(fetch_data: bytes) -> tuple[b
     return bytes([0x80, 0x14, 0x00, 0x00, len(body)]) + body, command_type == 0x01
 
 
-def _build_proactive_terminal_response(fetch_data: bytes) -> bytes:
-    """Build a generic TERMINAL RESPONSE that echoes the proactive command details."""
-    root_value = fetch_data
-    tag_bytes, value, _, _ = _read_tlv(fetch_data, 0)
-    if tag_bytes == b"\xD0":
-        root_value = value
-    command_details_tlv = b""
-    device_identities_tlv = bytes.fromhex("02028281")
-    offset = 0
-    while offset < len(root_value):
-        tag_bytes, value, raw_tlv, offset = _read_tlv(root_value, offset)
-        if tag_bytes in (b"\x01", b"\x81") and len(value) == 3 and len(command_details_tlv) == 0:
-            command_details_tlv = raw_tlv
-            continue
-        if tag_bytes in (b"\x02", b"\x82") and len(value) == 2:
-            device_identities_tlv = _wrap_tlv(b"\x02", bytes.fromhex("8281"))
-    if len(command_details_tlv) == 0:
-        return bytes.fromhex("801400000D810301240001028281030100")
-    body = command_details_tlv + device_identities_tlv + bytes.fromhex("030100")
-    return bytes([0x80, 0x14, 0x00, 0x00, len(body)]) + body
-
-
 # 256 GET RESPONSE rounds of at most 256 bytes each: far above any ES10 or
 # GP answer, low enough that a card which never stops announcing data
 # cannot hold the shell.
@@ -384,7 +374,9 @@ def complete_response_data(
     it enters here as a final status unless *answered_get_response* says the
     caller's own GET RESPONSE drew it.
     """
-    cla = (command[0] & 0x03) if len(command) > 0 else 0x00
+    # TS 102 221 v18.4 clause 10.1.1: the GET RESPONSE goes out on the
+    # command's own logical channel, '4X' for channels 4 to 19.
+    cla = get_response_cla(command[0]) if len(command) > 0 else 0x00
     label = f"{log_name} [GET RESPONSE]"
     collected = bytes(response)
     may_correct_length = bool(answered_get_response)
@@ -530,9 +522,33 @@ class PcscApduChannel:
     # through SCP11.shared.ipad_declaration. This class sends none itself: a
     # poll's card session has to stay without one.
     ipad_declared = False
+    # The card session restart a fetched REFRESH left owed (TS 102 223 V18.3 §6.4.7): ""
+    # none, "UICC Reset" (the reset is owed, no TERMINAL RESPONSE went out) or "eUICC
+    # Profile State Change" (answered; the card closed its logical channels and is back in
+    # the state after ATR). The session that owns the channel settles it; ``send`` gives
+    # an owed reset itself before the next command when no owner did.
+    card_restart_owed = ""
+    # LSI COMMAND (TS 102 223 V18.3 §6.4.45): what checks the LSIs a Proactive Session
+    # Request names, and what resets the whole card for a UICC Platform Reset. Set by a
+    # card session with LSIs; without one the request is answered "terminal currently
+    # unable to process command" and a platform reset is owed as a UICC Reset.
+    on_lsi_session_request: Callable[[list[int]], object] | None = None
+    on_platform_reset: Callable[[], object] | None = None
+    lsi_reachable: Callable[[list[int]], bool] | None = None
+    # The eSIM Port this channel is bound to (yggdrasim_common/esim_ports.py): None for a
+    # single interface, a port number or "isdr".
+    esim_port: int | str | None = None
 
-    def __init__(self, reader_index: int = 0, *, quiet_apdu_logging: bool = False):
+    def __init__(
+        self,
+        reader_index: int = 0,
+        *,
+        quiet_apdu_logging: bool = False,
+        esim_port: int | str | None = None,
+    ):
         self._reader_index = reader_index
+        if esim_port is not None:
+            self.esim_port = esim_port
         self._conn = self._connect(reader_index)
         self._raw_apdu_logging = False
         # Concise per-APDU trace lines are on by default for the local
@@ -547,9 +563,30 @@ class PcscApduChannel:
         self._last_milestone_label = ""
 
     def _connect(self, index: int):
-        if is_simulated_card_backend():
+        # Under a card session (a port asked, or one open in this process) the channel is
+        # a port view: no power cycle at connect, none at release, which would end every
+        # port's state and the LSI configuration with it.
+        port = self.esim_port
+        if port is None:
+            port = ACTION_ESIM_PORT.get()
+        if port is None:
+            port = env_esim_port()
+        if port is not None or esim_session_for(reader_index=index) is not None:
+            connection = create_card_connection(reader_index=index, esim_port=port)
+            self._bind_esim_hooks(connection)
+            return connection
+        # The simulator and a plugin's card backend are one card each, with no PC/SC power cycle.
+        if is_simulated_card_backend() or active_plugin_card_backend() is not None:
             return create_card_connection(reader_index=index)
         return self._connect_after_power_cycle(index)
+
+    def _bind_esim_hooks(self, connection) -> None:
+        """Take the LSI COMMAND hooks of a port view (TS 102 223 V18.3 §6.4.45); none on a plain connection."""
+        if port_view_of(connection) is None:
+            return
+        self.on_lsi_session_request = connection.on_lsi_session_request
+        self.on_platform_reset = connection.on_platform_reset
+        self.lsi_reachable = connection.lsi_reachable
 
     def _connect_after_power_cycle(self, index: int):
         """Power the card up and return the wrapped connection.
@@ -619,6 +656,11 @@ class PcscApduChannel:
                 pass
 
     def _reset_connected_card(self, connection) -> None:
+        view = port_view_of(connection)
+        if view is not None:
+            # A port of a card session: reset LSE on that port only (TS 102 221 v18.4 §11.1.25).
+            view.esim_port_reset()
+            return
         try:
             from smartcard.scard import (
                 SCARD_PROTOCOL_T0,
@@ -676,10 +718,18 @@ class PcscApduChannel:
 
     def reset(self) -> bool:
         """Power-cycle and reconnect the card channel, clearing selected application state."""
+        view = port_view_of(getattr(self, "_conn", None))
+        if view is not None:
+            # A port view resets its LSE only; the card and the other ports stay up.
+            self.ipad_declared = False
+            self.card_restart_owed = ""
+            view.esim_port_reset()
+            return True
         self.disconnect()
         # The card session ends here, and with it what the terminal declared
         # to it (TS 102 221 v18.4 §11.1.19.2.4: per new card session).
         self.ipad_declared = False
+        self.card_restart_owed = ""
         time.sleep(0.2)
         # Through _connect, never straight to PC/SC: under the simulated card
         # backend the reconnect has to reach the simulated card again, not
@@ -695,6 +745,11 @@ class PcscApduChannel:
         """Release the PC/SC handle and unpower the card so the next connect starts cleanly."""
         conn = getattr(self, "_conn", None)
         if conn is None:
+            return
+        if port_view_of(conn) is not None:
+            # A port view detaches; the card session keeps the card powered for the other ports.
+            self._conn = None
+            conn.disconnect()
             return
         try:
             from smartcard.scard import SCARD_UNPOWER_CARD
@@ -780,13 +835,16 @@ class PcscApduChannel:
         same block. The proactive command is fetched afterwards, on the basic
         channel (TS 102 221 v18.4 7.4.2.1).
         """
+        if self.card_restart_owed == "UICC Reset":
+            # No command goes to a card that waits for the reset it asked for.
+            self.settle_card_restart(f"{log_name} [owed reset]")
         command, response, sw1, sw2 = exchange_with_length_correction(self.exchange, apdu, log_name)
         announced_proactive_length = 0
         answered_get_response = False
         if sw1 == 0x91 and sw2 > 0 and len(response) == 0 and self._response_may_wait_behind_91xx(command):
             announced_proactive_length = sw2
             waiting, waiting_sw1, waiting_sw2 = self.exchange(
-                bytes([command[0] & 0x03, 0xC0, 0x00, 0x00, 0x00]),
+                bytes([get_response_cla(command[0]), 0xC0, 0x00, 0x00, 0x00]),
                 f"{log_name} [GET RESPONSE after 91{sw2:02X}]",
             )
             # An error with no data means nothing was waiting: the command's
@@ -835,6 +893,12 @@ class PcscApduChannel:
             return True
         return protocol != _CARD_PROTOCOL_T1
 
+    def _owe_uicc_reset(self) -> None:
+        # TS 102 223 V18.3 §6.4.7 "UICC Reset" and §6.4.45 "UICC Platform Reset": no
+        # TERMINAL RESPONSE; the card takes the reset for one, and answers nothing on its
+        # supplementary logical channels until it has had it.
+        self.card_restart_owed = "UICC Reset"
+
     def _handle_proactive_refresh(self, response: bytes, sw1: int, sw2: int, log_name: str) -> bytes:
         drain_attempts = 0
         while sw1 == 0x91 and sw2 > 0 and drain_attempts < 8:
@@ -848,16 +912,45 @@ class PcscApduChannel:
                 continue
             if fetch_sw1 != 0x90 or fetch_sw2 != 0x00 or len(fetch_data) == 0:
                 break
-            try:
-                terminal_response = _build_proactive_terminal_response(fetch_data)
-            except ValueError:
-                break
-            _, tr_sw1, tr_sw2 = self.exchange(
-                terminal_response,
-                f"{log_name} [TERMINAL RESPONSE]",
+            action, tr_sw1, tr_sw2 = answer_proactive_command(
+                self.exchange,
+                fetch_data,
+                log_name,
+                on_uicc_reset=self._owe_uicc_reset,
+                on_lsi_session_request=self.on_lsi_session_request,
+                on_platform_reset=self.on_platform_reset or self._owe_uicc_reset,
+                lsi_reachable=self.lsi_reachable,
+                terminal_response_label=f"{log_name} [TERMINAL RESPONSE]",
+                announce=debug_print,
             )
+            if tr_sw1 is None or tr_sw2 is None:
+                break
+            if action == REFRESH_ACTION_REACTIVATE and self.card_restart_owed != "UICC Reset":
+                self.card_restart_owed = "eUICC Profile State Change"
+                # Back in the state after ATR: the declaration of this session is gone with it.
+                self.ipad_declared = False
             sw1, sw2 = tr_sw1, tr_sw2
         return response
+
+    def settle_card_restart(self, log_name: str = "REFRESH") -> str:
+        """Give the card the restart a REFRESH left owed; returns what was owed, "" for nothing.
+
+        A UICC Reset is a power cycle through ``reset``; after an eUICC Profile State
+        Change the card has already reset itself and nothing is sent. Either way the
+        card session is new: logical channels, selections and declarations are gone,
+        and the caller brings the session up again.
+        """
+        owed = self.card_restart_owed
+        if len(owed) == 0:
+            return ""
+        self.card_restart_owed = ""
+        if owed == "UICC Reset":
+            self.reset()
+            print(f"[*] {log_name}: card reset for the REFRESH (UICC Reset) it asked for; new card session.")
+        else:
+            print(f"[*] {log_name}: the card returned to the state after ATR for its REFRESH (eUICC Profile State "
+                  "Change); new card session.")
+        return owed
 
     def send_chunked(
         self,
@@ -869,7 +962,13 @@ class PcscApduChannel:
         log_name: str,
         chunk_size: int = 0xFF,
     ) -> bytes:
-        """Fragment *data* into STORE-DATA chunks and dispatch each via ``exchange`` (SGP.22 §3.1.3)."""
+        """Fragment *data* into STORE-DATA chunks and dispatch each via ``exchange`` (SGP.22 §3.1.3).
+
+        A STORE DATA block whose P1 b1 declares a case 4 command (GPC v2.4
+        Table 11-89; the ES10x '11' and '91' of SGP.22 v3.1 clause 5.7.2
+        Table 48) carries Le '00', as Table 47 codes it: without it the block
+        is case 3 and a T=1 card may return its status alone.
+        """
         total = len(payload)
         block = p2_start
         response = b""
@@ -894,6 +993,8 @@ class PcscApduChannel:
                 current_p1 = 0x11
             # GPCS v2.3.1 STORE DATA block numbers run 00..FF and wrap.
             apdu = bytes([cla, ins, current_p1, block & 0xFF, len(chunk)]) + chunk
+            if ins == 0xE2 and current_p1 & 0x01:
+                apdu += b"\x00"
             # A renderer names the block in the exchange it prints.
             if self._raw_apdu_logging and _apdu_trace_renderer() is None:
                 print(f"  > Block {block:02X} (Len={len(chunk)}) P1={current_p1:02X}")

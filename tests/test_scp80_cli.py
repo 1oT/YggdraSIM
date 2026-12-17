@@ -97,7 +97,7 @@ class DummyTransport:
     def disconnect(self) -> None:
         self.disconnect_calls += 1
 
-    def send_ota_sequence(self, apdus, verbose: bool = False):
+    def send_ota_sequence(self, apdus, verbose: bool = False, payload_hex: str = ""):
         self.send_calls.append((list(apdus), verbose))
         return {"delivered": True, "por": ""}
 
@@ -218,7 +218,7 @@ class OtaShellTests(unittest.TestCase):
 
         self.assertIn("[!] Unknown command or invalid hex.", buffer.getvalue())
 
-    def test_print_result_suppresses_successful_por_summary(self) -> None:
+    def test_print_result_summarises_a_successful_por(self) -> None:
         shell = OtaShell.__new__(OtaShell)
         result = {
             "sw": "9130",
@@ -243,7 +243,7 @@ class OtaShellTests(unittest.TestCase):
 
         output = buffer.getvalue()
         self.assertIn("[<--]", output)
-        self.assertNotIn("[POR]", output)
+        self.assertIn("PoR OK (00), TAR B00001", output)
 
     def test_print_result_includes_failed_por_summary(self) -> None:
         shell = OtaShell.__new__(OtaShell)
@@ -519,7 +519,7 @@ class OtaShellTests(unittest.TestCase):
                 payload_hex=payload,
             )
         )
-        shell.transport.send_ota_sequence = lambda apdus, verbose=False: {
+        shell.transport.send_ota_sequence = lambda apdus, verbose=False, payload_hex="": {
             "delivered": True,
             "por": por,
             "sw": "913A",

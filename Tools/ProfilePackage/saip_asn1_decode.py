@@ -1525,15 +1525,15 @@ def _decode_alpha_string_text(value_bytes: bytes) -> str:
 # EF.PNN (6FC5) stores one or two "Network Name" information elements per
 # record (tag 0x43 full name, tag 0x45 short name). Each IE value is:
 #
-#   Octet 1: 1|CS CS|ACI|SB3 SB2 SB1 SB0
-#     - bit 8 (1)      : extension indicator (always 1)
-#     - bits 7-6 (CS)  : coding scheme
-#                          00 = GSM 7-bit default alphabet (packed)
-#                          01 = UCS-2 big endian
+#   Octet 3 (TS 24.008 v19.5 Table 10.5.94): ext | CS CS CS | ACI | SB SB SB
+#     - bit 8          : extension indicator (always 1)
+#     - bits 7-5 (CS)  : coding scheme
+#                          000 = GSM 7-bit default alphabet, packed
+#                          001 = UCS2
 #                          others = reserved
-#     - bit 5 (ACI)    : Add Country Initials (ME control flag)
-#     - bits 4-1 (SB)  : spare bits in last octet (0..7)
-#   Octets 2..n     : network name content
+#     - bit 4 (ACI)    : Add Country Initials (ME control flag)
+#     - bits 3-1 (SB)  : spare bits in the last octet (0 = not indicated)
+#   Octets 4..n     : text string
 #
 # The SIM may pad with ``0xFF`` octets when the stored value is shorter
 # than the EF record length; trim those before decoding.
@@ -1597,11 +1597,9 @@ def _tlv_value_decoder_network_name(
     """Per-tag decoder for TS 24.008 Network Name IE payloads.
 
     Spec-correct PNN records always begin with the Network Name IE
-    header byte (bit 8 set). Some roundtrip encoders -- including the
-    in-repo ``encode_ef_pnn_record`` shortcut -- emit plain text without
-    that prefix. Prefer the spec-anchored decode and fall back to a
-    strict printable-ASCII reading so both on-card and synthesised
-    payloads hydrate correctly.
+    header byte (bit 8 set). A value without that header is no Network
+    Name; it is read as strict printable ASCII so the editor still shows
+    what is stored.
     """
 
     ie_decoded = _decode_network_name_ie(value_bytes)
@@ -2224,14 +2222,15 @@ def _decode_msisdn(hex_clean: str) -> dict[str, object] | None:
     return decoded
 
 
-def _decode_pnn_record(hex_clean: str) -> dict[str, object] | None:
+def _decode_pnn_record(hex_clean: str, *, skip_ff_gaps: bool = True) -> dict[str, object] | None:
     """Decode EF.PNN (TS 31.102 §4.2.58 -- PLMN Network Name).
 
     Tag 0x43 ("Full name for network") and tag 0x45 ("Short name for
     network") both carry a Network Name IE per TS 24.008 §10.5.3.5a
     (not plain ASCII). The decoder dispatches both tags through
     ``_decode_network_name_ie`` so GSM 7-bit packed and UCS-2 forms are
-    surfaced as text in the same record.
+    surfaced as text in the same record. ``skip_ff_gaps=False`` reads one
+    record strictly: an 'FF' byte before an object stays part of its tag.
     """
 
     try:
@@ -2250,6 +2249,7 @@ def _decode_pnn_record(hex_clean: str) -> dict[str, object] | None:
             "43": _tlv_value_decoder_network_name,
             "45": _tlv_value_decoder_network_name,
         },
+        skip_ff_gaps=skip_ff_gaps,
     )
     decoded: dict[str, object] = {
         "format": "PLMN Network Name",
@@ -12348,20 +12348,13 @@ def dispatcher_routes_ef_key(token: str) -> bool:
 
 
 def _decode_oid(value_bytes: bytes) -> str | None:
-    if len(value_bytes) == 0:
+    """Dotted form of OBJECT IDENTIFIER contents, None when they do not decode (ITU-T X.690 (02/2021) §8.19)."""
+    from SCP11.shared.ber_tlv import decode_object_identifier
+
+    try:
+        return decode_object_identifier(value_bytes)
+    except ValueError:
         return None
-    first = value_bytes[0]
-    parts = [str(first // 40), str(first % 40)]
-    current = 0
-    for byte_value in value_bytes[1:]:
-        current = (current << 7) | (byte_value & 0x7F)
-        if byte_value & 0x80:
-            continue
-        parts.append(str(current))
-        current = 0
-    if current != 0:
-        return None
-    return ".".join(parts)
 
 
 def _decode_generalized_time(value_bytes: bytes) -> str | None:
@@ -12867,8 +12860,14 @@ def _decode_field_ber_tlv_stream(
     force_primitive_tags: set[str] | None = None,
     value_decoders: dict[str, ValueDecoder] | None = None,
     default_primitive_type: str = "opaque",
+    skip_ff_gaps: bool = False,
 ) -> list[dict[str, object]]:
     """Parse a BER-TLV byte stream into a list of tagged items.
+
+    ``skip_ff_gaps`` steps over 'FF' bytes between objects as well as at
+    the end: a linear fixed file read whole (one fillFileContent for all
+    records) has each record's unused 'FF' bytes in front of the next
+    record's first object.
 
     ``default_primitive_type`` controls how primitive values are
     interpreted when no per-tag ``value_decoders`` entry is declared:
@@ -12901,6 +12900,9 @@ def _decode_field_ber_tlv_stream(
         # complete and the remainder is template fill.
         if value_bytes[cursor] == 0xFF and all(b == 0xFF for b in value_bytes[cursor:]):
             break
+        if skip_ff_gaps and value_bytes[cursor] == 0xFF:
+            cursor += 1
+            continue
         parsed = _parse_ber_tlv_item(value_bytes, cursor)
         if parsed is None:
             out.append({"parseErrorOffset": cursor, "remaining": value_bytes[cursor:].hex().upper()})

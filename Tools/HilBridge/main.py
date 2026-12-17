@@ -13,6 +13,7 @@ from typing import Any
 from yggdrasim_common.process_debug import add_debug_argument, set_global_debug
 from yggdrasim_common.quit_control import QuitAllRequested
 
+from .atr_speed import DEFAULT_MODEM_MAX_TA1, parse_modem_max_ta1
 from .pcsc import (
     APDU_TIMEOUT_ENV,
     DEFAULT_APDU_TIMEOUT_MS,
@@ -29,6 +30,25 @@ from .router import (
     resolve_card_trace_enabled,
     resolve_relay_session_reset_enabled,
 )
+
+
+def _esim_port_argument(text: str) -> int:
+    from yggdrasim_common.esim_ports import parse_esim_port
+
+    try:
+        port = parse_esim_port(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    if not isinstance(port, int):
+        raise argparse.ArgumentTypeError("--esim-port takes a port number 0-31")
+    return port
+
+
+def _modem_max_ta1_argument(text: str) -> int | None:
+    try:
+        return parse_modem_max_ta1(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def add_bridge_runtime_arguments(
@@ -182,6 +202,42 @@ def add_bridge_runtime_arguments(
             f"Can also be disabled with {RELAY_SESSION_RESET_ENV}=0."
         ),
     )
+    parser.add_argument(
+        "--allow-envelope-injection",
+        action="store_true",
+        default=False,
+        help=(
+            "Offer POST /envelope on the relay: one ENVELOPE (SMS-PP DOWNLOAD) of the "
+            "workstation's onto the card while a board is in a card session with the "
+            "bridge (python -m Tools.HilBridge.envelope_inject). Off by default; there is "
+            "no environment variable for it, so only the operator's own start enables it. "
+            "The supervisor takes the same option and passes it to the bridge it starts."
+        ),
+    )
+    parser.add_argument(
+        "--esim-port",
+        type=_esim_port_argument,
+        default=None,
+        metavar="N",
+        help=(
+            "Port binding: the bridge is the LSI terminal toward the card (it configures "
+            "LSIs, ETSI TS 102 221 v18.4 clause 11.1.25) and the modem sees port N as a "
+            "single-interface card: the ATR handed to the board is port N's from reset LSE, "
+            "every modem command goes to port N, and a modem reset is reset LSE on it. "
+            "Without it the modem is the LSI terminal and the bridge only follows it."
+        ),
+    )
+    parser.add_argument(
+        "--modem-max-ta1",
+        type=_modem_max_ta1_argument,
+        default=DEFAULT_MODEM_MAX_TA1,
+        help=(
+            "Highest speed offered to the modem, as a TA1 byte: a card whose ATR "
+            "offers more is handed to the board with this TA1 instead. The modem "
+            "negotiates speed with the SIMtrace2 board, not the card. "
+            f"Default {DEFAULT_MODEM_MAX_TA1:02X} (F=512, D=32); 'off' hands the card's ATR over unchanged."
+        ),
+    )
 
 
 def build_bridge_config_from_args(args: argparse.Namespace) -> BridgeConfig:
@@ -227,6 +283,9 @@ def build_bridge_config_from_args(args: argparse.Namespace) -> BridgeConfig:
         relay_session_reset_enabled=not bool(
             getattr(args, "no_relay_session_reset", False)
         ),
+        modem_max_ta1=getattr(args, "modem_max_ta1", DEFAULT_MODEM_MAX_TA1),
+        envelope_injection_enabled=bool(getattr(args, "allow_envelope_injection", False)),
+        esim_port=getattr(args, "esim_port", None),
     )
 
 

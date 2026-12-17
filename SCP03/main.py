@@ -158,9 +158,13 @@ def run_standalone():
         parser,
         help_text="Enable verbose debug output for this SCP03 session.",
     )
+    from yggdrasim_common.esim_port_args import FAMILY_PROFILE, add_esim_port_arguments, shell_startup
+
+    add_esim_port_arguments(parser, family=FAMILY_PROFILE)
     args = parser.parse_args()
     set_global_debug(bool(getattr(args, "debug", False)))
     reader_name = str(getattr(args, "reader", "") or "")
+    shell_startup(args, parser, family=FAMILY_PROFILE, reader_name=reader_name)
     # A batch in which a command failed ends with exit code 1.
     if args.cmd:
         if not entry_cmd(args.cmd, yaml_out=args.out, reader_name=reader_name):

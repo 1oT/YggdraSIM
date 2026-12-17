@@ -44,6 +44,7 @@ NotificationConfigurationInformation ::= SEQUENCE {
 """
 import json
 from typing import Any
+from SCP11.shared.ber_tlv import encode_ber_length, read_single_ber_tlv
 from SCP11.shared.iccid import encode_ef_iccid
 
 try:
@@ -124,6 +125,61 @@ ENTERPRISE_RULE_ORDER = [
     "priority_enterprise_profile",
     "only_enterprise_profiles_can_be_installed",
 ]
+
+
+# SGP.32 v1.3 §5.5 (p.118-119) has ES8+.StoreMetadata carry three members after
+# serviceSpecificDataNotStoredInEuicc, in this order:
+#   ecallIndication [123] BOOLEAN OPTIONAL, -- Tag '9F7B'
+#   fallbackAllowed [103] BOOLEAN OPTIONAL, -- Tag '9F67'
+#   iotSpecificMetadata [100] SEQUENCE { -- Data objects and their tags } OPTIONAL -- Tag 'BF64'
+# The JSON key of each BOOLEAN under ``profile``; iotSpecificMetadata defines no
+# data object in v1.3 and is not written. ES6.UpdateMetadata (§5.4.2, p.117) adds
+# fallbackAllowed only: "it is not possible to update the eCallIndication".
+SGP32_STORE_METADATA_BOOLEANS: tuple[tuple[str, bytes, str], ...] = (
+    ("ecall_indication", bytes.fromhex("9F7B"), "ecallIndication"),
+    ("fallback_allowed", bytes.fromhex("9F67"), "fallbackAllowed"),
+)
+SGP32_UPDATE_METADATA_BOOLEANS: tuple[tuple[str, bytes, str], ...] = (
+    ("fallback_allowed", bytes.fromhex("9F67"), "fallbackAllowed"),
+)
+SGP32_NOT_SUPPORTED_STORE_METADATA_MEMBERS = frozenset({"iotSpecificMetadata"})
+
+
+def sgp32_metadata_members(document: dict[str, Any], *, update: bool = False) -> bytes:
+    """The SGP.32 v1.3 Profile Metadata members ``profile`` asks for, as DER TLVs in ASN.1 order.
+
+    ``profile.fallback_allowed`` writes fallbackAllowed '9F67' (SGP.32 v1.3
+    §4.4 (p.108-109): only a Profile whose flag is TRUE can become the
+    Fallback Profile) and ``profile.ecall_indication`` writes ecallIndication
+    '9F7B'. A key that is absent or null leaves its member out; a BOOLEAN is
+    written TRUE 'FF' or FALSE '00' (ITU-T X.690 (02/2021) §11.1).
+    """
+    profile = _optional_mapping(document.get("profile"))
+    rows = SGP32_UPDATE_METADATA_BOOLEANS if update else SGP32_STORE_METADATA_BOOLEANS
+    out = b""
+    for key, tag, member in rows:
+        value = profile.get(key)
+        if value is None:
+            continue
+        try:
+            flag = _bool_value(value)
+        except ValueError as error:
+            raise ValueError(f"Metadata field profile.{key} ({member}) takes true or false: {error}") from None
+        out += tag + b"\x01" + (b"\xFF" if flag else b"\x00")
+    return out
+
+
+def append_metadata_members(encoded: bytes, members: bytes) -> bytes:
+    """*encoded* (one DER SEQUENCE: 'BF25', 'BF2A') with *members* appended to its contents.
+
+    pySim's RSP module stops at SGP.22's members, so the SGP.32 v1.3 members,
+    which follow all of them in the SEQUENCE, are written after its encoding.
+    """
+    if len(members) == 0:
+        return bytes(encoded)
+    tag, value, _raw = read_single_ber_tlv(bytes(encoded))
+    contents = bytes(value) + bytes(members)
+    return bytes(tag) + encode_ber_length(len(contents)) + contents
 
 
 def load_metadata_json_document(path: str) -> dict[str, Any]:
@@ -217,6 +273,14 @@ def encode_store_metadata_request_from_file(path: str) -> bytes:
 def encode_store_metadata_request(document: dict[str, Any]) -> bytes:
     payload = build_store_metadata_request_payload(document)
     v3 = any(key in V31_STORE_METADATA_MEMBERS for key in payload)
+    sgp32 = sgp32_metadata_members(document)
+    if v3 and len(sgp32) > 0:
+        # SGP.32 v1.3 §5.5 builds on SGP.22 v2: its StoreMetadataRequest has no v3.1 member, and
+        # neither specification orders the two sets against each other.
+        raise ValueError(
+            "The document asks for SGP.22 v3.1 members (its v3 block) and SGP.32 v1.3 members "
+            "(profile.fallback_allowed, profile.ecall_indication); no StoreMetadataRequest defines both."
+        )
     if v3 and payload.get("profileClass") == PROFILE_CLASS_MAP["OPERATIONAL"]:
         # SGP.22 v3.1 §5.5.3 makes profileClass DEFAULT operational, and DER leaves
         # out a component equal to its default (ITU-T X.690 (02/2021) §11.5).
@@ -231,7 +295,7 @@ def encode_store_metadata_request(document: dict[str, Any]) -> bytes:
                 "(hampushellsberg-dev/pysim) or remove the v3 block from the document."
             )
         raise RuntimeError("pySIM ASN.1 encoder is not available for StoreMetadataRequest.")
-    return encoded
+    return append_metadata_members(encoded, sgp32)
 
 
 def encode_update_metadata_request_from_file(path: str) -> bytes:
@@ -240,12 +304,14 @@ def encode_update_metadata_request_from_file(path: str) -> bytes:
 
 
 def encode_update_metadata_request(document: dict[str, Any]) -> bytes:
-    payload = build_update_metadata_request_payload(document)
+    sgp32 = sgp32_metadata_members(document, update=True)
+    # SGP.32 v1.3 §5.4.2 (p.117): fallbackAllowed alone is a complete UpdateMetadataRequest.
+    payload = build_update_metadata_request_payload(document, allow_empty=len(sgp32) > 0)
     _reject_members_the_schema_lacks("UpdateMetadataRequest", payload)
     encoded = encode_rsp_type("UpdateMetadataRequest", payload)
     if len(encoded) == 0:
         raise RuntimeError("pySIM ASN.1 encoder is not available for UpdateMetadataRequest.")
-    return encoded
+    return append_metadata_members(encoded, sgp32)
 
 
 def build_store_metadata_request_payload(document: dict[str, Any]) -> dict[str, Any]:
@@ -264,15 +330,9 @@ def build_store_metadata_request_payload(document: dict[str, Any]) -> dict[str, 
             f"serviceProviderName exceeds SIZE(0..{SERVICE_PROVIDER_NAME_MAX}): {len(service_provider_name)}"
         )
 
-    profile_name = _string_value(profile.get("name"))
-    if len(profile_name) == 0:
-        profile_name = _string_value(profile.get("profile_type"))
+    profile_name = _profile_name(profile)
     if len(profile_name) == 0:
         raise ValueError("Metadata field profile.name or profile.profile_type must not be empty.")
-    if len(profile_name) > PROFILE_NAME_MAX:
-        raise ValueError(
-            f"profileName exceeds SIZE(0..{PROFILE_NAME_MAX}): {len(profile_name)}"
-        )
 
     notification_address = _string_value(notification_events.get("address"))
     notification_bits = _bitstring_from_named_flags(notification_events, NOTIFICATION_EVENT_ORDER)
@@ -292,7 +352,14 @@ def build_store_metadata_request_payload(document: dict[str, Any]) -> dict[str, 
     gid2 = _encode_octet_string(operator.get("gid2"))
     owner = None
     if len(mcc_mnc) > 0:
-        owner = {"mccMnc": mcc_mnc, "gid1": gid1, "gid2": gid2}
+        # gid1 and gid2 are OPTIONAL and refer to the content of EF GID1 / EF GID2 (SGP.22 v2.7
+        # §2.4a.1.2, OperatorId): a document without one leaves the member out rather than
+        # writing an empty OCTET STRING.
+        owner = {"mccMnc": mcc_mnc}
+        if len(gid1) > 0:
+            owner["gid1"] = gid1
+        if len(gid2) > 0:
+            owner["gid2"] = gid2
     elif len(gid1) > 0 or len(gid2) > 0:
         raise ValueError(
             "Metadata operator.gid1 / operator.gid2 require operator.mcc and operator.mnc."
@@ -314,11 +381,12 @@ def build_store_metadata_request_payload(document: dict[str, Any]) -> dict[str, 
         "profileClass": _encode_profile_class(profile.get("profile_class")),
         "notificationConfigurationInfo": notification_configuration,
         "profileOwner": owner,
-        "profilePolicyRules": _bitstring_from_named_flags(
-            policy_rules,
-            PROFILE_POLICY_RULE_ORDER,
-        ),
     }
+    # profilePolicyRules is OPTIONAL: a Profile without PPRs carries none rather than a
+    # PprIds with no bit set.
+    policy_bits = _bitstring_from_named_flags(policy_rules, PROFILE_POLICY_RULE_ORDER)
+    if _bitstring_has_payload(policy_bits):
+        payload["profilePolicyRules"] = policy_bits
     if icon_type is not None:
         payload["iconType"] = icon_type
         payload["icon"] = icon_bytes
@@ -328,8 +396,12 @@ def build_store_metadata_request_payload(document: dict[str, Any]) -> dict[str, 
     return payload
 
 
-def build_update_metadata_request_payload(document: dict[str, Any]) -> dict[str, Any]:
-    """Build an UpdateMetadata ES2+ request payload from a partial metadata JSON document."""
+def build_update_metadata_request_payload(document: dict[str, Any], *, allow_empty: bool = False) -> dict[str, Any]:
+    """Build an UpdateMetadata ES2+ request payload from a partial metadata JSON document.
+
+    *allow_empty* is for a caller that adds a member pySim's module lacks
+    (SGP.32 v1.3 fallbackAllowed), so the request has one field after all.
+    """
     profile = _optional_mapping(document.get("profile"))
     operator = _optional_mapping(document.get("operator"))
     policy_rules = _optional_mapping(document.get("policy_rules"))
@@ -346,14 +418,7 @@ def build_update_metadata_request_payload(document: dict[str, Any]) -> dict[str,
         payload["serviceProviderName"] = service_provider_name
 
     if "name" in profile or "profile_type" in profile:
-        profile_name = _string_value(profile.get("name"))
-        if len(profile_name) == 0 and "profile_type" in profile:
-            profile_name = _string_value(profile.get("profile_type"))
-        if len(profile_name) > PROFILE_NAME_MAX:
-            raise ValueError(
-                f"profileName exceeds SIZE(0..{PROFILE_NAME_MAX}): {len(profile_name)}"
-            )
-        payload["profileName"] = profile_name
+        payload["profileName"] = _profile_name(profile)
 
     if "type" in icon:
         update_icon_type = _encode_icon_type(icon.get("type"))
@@ -374,14 +439,36 @@ def build_update_metadata_request_payload(document: dict[str, Any]) -> dict[str,
             PROFILE_POLICY_RULE_ORDER,
         )
 
-    if len(payload) == 0:
+    if len(payload) == 0 and not allow_empty:
         raise ValueError(
             "UpdateMetadata JSON did not project any ASN.1 fields. "
             "Provide at least one of operator.name, profile.name/profile.profile_type, "
-            "profile.icon.type, profile.icon.data_hex, or policy_rules."
+            "profile.icon.type, profile.icon.data_hex, profile.fallback_allowed, or policy_rules."
         )
 
     return payload
+
+
+def _profile_name(profile: dict[str, Any]) -> str:
+    """profileName: ``profile.name``, else ``profile.profile_type``, within UTF8String (SIZE(0..64)).
+
+    SGP.22 v2.7 §5.5.3 bounds profileName to 64 characters. The refusal names
+    the field the name came from: a profileType (a TCA test package's holds
+    100 characters) is no name the document gave, and ``profile.name`` is
+    where one goes.
+    """
+    profile_name = _string_value(profile.get("name"))
+    source = "profile.name"
+    if len(profile_name) == 0:
+        profile_name = _string_value(profile.get("profile_type"))
+        source = "profile.profile_type"
+    if len(profile_name) > PROFILE_NAME_MAX:
+        hint = " (used because profile.name is empty); set profile.name" if source == "profile.profile_type" else ""
+        raise ValueError(
+            f"profileName exceeds SIZE(0..{PROFILE_NAME_MAX}): {len(profile_name)} characters from "
+            f"{source}{hint}"
+        )
+    return profile_name
 
 
 def build_v3_metadata_members(document: dict[str, Any]) -> dict[str, Any]:
@@ -745,26 +832,22 @@ def _bitstring_from_named_flags(source: dict[str, Any], ordered_names: list[str]
 
 
 def _pack_bitstring(flag_values: list[bool]) -> tuple[bytes, int]:
-    if len(flag_values) == 0:
-        return b"", 0
+    """A named BIT STRING as asn1tools takes it: (payload, number of bits).
 
-    byte_count = (len(flag_values) + 7) // 8
-    encoded = bytearray(byte_count)
-    index = 0
-    while index < len(flag_values):
-        if flag_values[index]:
-            byte_index = index // 8
-            bit_index = index % 8
-            encoded[byte_index] |= 1 << (7 - bit_index)
-        index += 1
-
-    # asn1tools spells a BIT STRING as (payload, number-of-significant-bits),
-    # not (payload, unused-bits) -- it derives the DER unused-bits octet from
-    # the former. Returning the latter understated every named bit string:
-    # PprIds went out claiming five bits where the type defines three, and a
-    # NotificationEvent with all eight flags set collapsed to a zero-length
-    # BIT STRING, so the card received no notification configuration at all.
-    return bytes(encoded), len(flag_values)
+    The count ends at the highest bit set: every type packed here has a
+    NamedBitList, so DER removes the trailing 0 bits (X.690 (02/2021) §11.2.2,
+    SGP.22 v2.7 §2.4a NOTE 2), and a value with none set is the initial octet
+    '00' alone (§11.2.2 NOTE 2). asn1tools' DER encoder writes the count it is
+    given and removes nothing (``upstream_patches/eerimoq-asn1tools-der-named-bits/``),
+    so the count is the encoding: NotificationEvent {enable, disable, delete}
+    is '04 70', where the full width gave '00 70'.
+    """
+    set_bits = [index for index, flag in enumerate(flag_values) if flag]
+    count = set_bits[-1] + 1 if set_bits else 0
+    encoded = bytearray((count + 7) // 8)
+    for index in set_bits:
+        encoded[index // 8] |= 0x80 >> (index % 8)
+    return bytes(encoded), count
 
 
 def _bitstring_has_payload(value: tuple[bytes, int]) -> bool:

@@ -48,7 +48,7 @@ _FUNCTIONS = (
     "saipContentResetLabel",
 )
 _TABLES = ("_SAIP_FD_STRUCTURE", "_SAIP_FD_FILETYPE")
-_CONSTANTS = ("_SAIP_INLINE_PLACEHOLDER_SOURCE",)
+_CONSTANTS = ("_SAIP_INLINE_PLACEHOLDER_SOURCE", "_saipMutationSeq", "_saipPendingEditScopes")
 
 _SESSION_MUTATIONS = (
     "apply_decoded_edit",
@@ -291,14 +291,23 @@ class SourceWiringTests(unittest.TestCase):
         # The rows that resize a file say so before Apply.
         self.assertEqual(self.source.count("resets the content to the fill pattern, or to FF without one."), 2)
 
-    def test_a_pattern_conflict_is_named_only_when_both_are_set(self) -> None:
+    def test_the_two_patterns_share_one_editable_row(self) -> None:
+        # ETSI TS 102 222 V17.1.0 Table 4a note 1: 'C1' and 'C2' are never
+        # both present. An editable file gets one row whose choice names the
+        # member Apply writes (the server removes the other); a link's
+        # read-only rows stay two and name a conflict the source carries.
         general = _function(self.source, "saipFileRenderGeneral")
+        self.assertIn('var mergedPattern = spec.sub === "proprietaryEFInfo.fillPattern" && !fromLink;', general)
+        self.assertIn(
+            'if (spec.sub === "proprietaryEFInfo.repeatPattern" && !fromLink && patternRowDone) return;',
+            general,
+        )
+        self.assertIn("var patternEditor = saipBuildFcpPatternEditor(patternState);", general)
+        self.assertIn("getSubKey = patternEditor.getSubKey;", general)
+        self.assertIn("getSubKey(),", general)
         both = general.index('"conflict -- fillPattern and repeatPattern are both declared; clear one."')
-        # The conflict needs this row's own pattern; the other pattern alone
-        # only asks for it to be cleared first.
-        self.assertLess(general.rindex("if (compact) {", 0, both), both)
-        self.assertIn('" pattern; clear it before setting this one."', general)
-        self.assertNotIn("clear the other before applying", general)
+        self.assertLess(general.rindex("&& compact) {", 0, both), both)
+        self.assertNotIn("clear it before setting this one.", general)
 
     def test_fcp_rows_of_a_link_come_from_the_source(self) -> None:
         general = _function(self.source, "saipFileRenderGeneral")
@@ -314,13 +323,20 @@ class SourceWiringTests(unittest.TestCase):
         self.assertIn(
             'spec, rowKind, String((fromLink ? linkSource.source : fcp.source) || ""),', general,
         )
-        # An editable EF size carries the decimal chip.
-        self.assertIn('sizeChip.className = "saip-edit-readonly saip-fcp-size-chip";', general)
-        self.assertIn("saipEfFileSizeChip(input.value)", general)
+        # An editable EF size carries its decimal twin, editable both ways
+        # (tests/test_gui_saip_sd_key_decode_and_ef_size_decimal.py).
+        self.assertIn("td2.appendChild(saipBuildEfSizeDecimalInput(input));", general)
 
     def test_an_empty_link_path_is_sent_and_other_rows_still_refuse_empty(self) -> None:
         apply = _function(self.source, "saipApplyFieldEdit")
-        self.assertIn('var removesLink = hex.length === 0 && subKey === "linkPath";', apply)
+        # Link path and the two patterns take an empty value (it removes
+        # them); every other row still refuses one.
+        self.assertIn('var removesLink = hex.length === 0 && (subKey === "linkPath"', apply)
+        empties = apply[apply.index("var removesLink"): apply.index("if (hex.length === 0 && !removesLink) {")]
+        self.assertEqual(
+            sorted(re.findall(r'subKey === "([^"]+)"', empties)),
+            ["linkPath", "proprietaryEFInfo.fillPattern", "proprietaryEFInfo.repeatPattern"],
+        )
         self.assertIn("if (hex.length === 0 && !removesLink) {", apply)
         self.assertIn('data.content_reset.reason === "linked"', apply)
         self.assertIn("var linkChange = data.link_change;", apply)

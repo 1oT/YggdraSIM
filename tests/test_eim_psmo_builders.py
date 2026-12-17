@@ -163,6 +163,15 @@ class PsmoValidationTests(unittest.TestCase):
         with self.assertRaises(PsmoBuildError):
             build_psmo({"operation": "set_default_dp_address", "default_dp_address": "a" * 129})
 
+    def test_default_dp_address_removal_is_the_empty_address(self) -> None:
+        # SGP.32 v1.3 §5.9.25: an empty defaultDpAddress removes the default SM-DP+ address.
+        removal = build_psmo({"operation": "set_default_dp_address", "remove": True})
+        self.assertEqual(removal.hex().upper(), "BF65028000")
+        # An empty address without the removal named, or both, is refused.
+        for spec in ({"default_dp_address": ""}, {"default_dp_address": "smdpp.example.test", "remove": True}):
+            with self.subTest(spec=spec), self.assertRaises(PsmoBuildError):
+                build_psmo({"operation": "set_default_dp_address", **spec})
+
     def test_non_mapping_spec_is_rejected(self) -> None:
         with self.assertRaises(PsmoBuildError):
             build_psmo("enable")  # type: ignore[arg-type]

@@ -12,7 +12,12 @@ from __future__ import annotations
 
 import unittest
 
-from SCP80.builder import OtaPacketBuilder
+from SCP80.builder import (
+    OtaPacketBuilder,
+    secured_short_message_tp_ud,
+    sms_deliver_tpdu,
+    sms_pp_download_apdu,
+)
 
 #: Offset of TP-UDL in an SMS-DELIVER whose TP-OA is five semi-octets:
 #: one octet of TP-MTI, five of address, TP-PID, TP-DCS, seven of TP-SCTS.
@@ -100,6 +105,46 @@ class EnvelopeDeviceIdentities(unittest.TestCase):
         prefix = _builder()._envelope_prefix()
         self.assertEqual(prefix[4], 0x06, "address tag")
         self.assertEqual(prefix[5], len(prefix) - 6)
+
+
+#: A secured packet as an SM-SR would hand it over: UDH '02 70 00', CPL 40,
+#: CHL 21, SPI '16 21', KIc and KID '15', TAR 'B0 00 00', then 32 octets that
+#: stand in for the ciphered part. Nothing here reads them.
+_SECURED_TP_UD = bytes.fromhex("02700000281516211515B00000") + bytes(range(32))
+
+
+class AlreadySecuredShortMessage(unittest.TestCase):
+    """A packet secured elsewhere is framed, never secured again."""
+
+    def test_the_envelope_carries_the_packet_as_given(self) -> None:
+        apdu = sms_pp_download_apdu(sms_deliver_tpdu(secured_short_message_tp_ud(_SECURED_TP_UD)))
+        self.assertEqual(
+            apdu.hex().upper(),
+            "80C2000049D14702028381060280018B3D4005811250F37FF6222222222222222D"
+            + _SECURED_TP_UD.hex().upper(),
+        )
+
+    def test_the_builder_and_the_shared_functions_frame_alike(self) -> None:
+        builder = _builder("83")
+        tpdu, _ = builder._build_single_sms_tpdu(_SECURED_TP_UD[3:])
+        self.assertEqual(tpdu, sms_deliver_tpdu(_SECURED_TP_UD))
+        self.assertEqual(bytes.fromhex(builder._wrap_sms_tpdu(tpdu)), sms_pp_download_apdu(tpdu))
+
+    def test_a_bare_command_packet_gets_the_single_message_header(self) -> None:
+        self.assertEqual(secured_short_message_tp_ud(_SECURED_TP_UD[3:]), _SECURED_TP_UD)
+
+    def test_what_is_not_one_secured_short_message_is_refused(self) -> None:
+        for name, payload in (
+            ("empty", b""),
+            ("length disagrees", _SECURED_TP_UD + b"\x00"),
+            ("no command packet identifier", bytes.fromhex("027100") + _SECURED_TP_UD[3:]),
+            ("header cut short", _SECURED_TP_UD[:12]),
+            ("one octet", b"\x02"),
+            ("over 140 octets", bytes.fromhex("0270000089") + bytes(137)),
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    secured_short_message_tp_ud(payload)
 
 
 if __name__ == "__main__":

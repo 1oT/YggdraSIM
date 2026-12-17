@@ -43,6 +43,10 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHin
 READS_FILES = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 #: Touches hardware or a network peer without changing it.
 PROBES_WORLD = ToolAnnotations(readOnlyHint=True, idempotentHint=False, openWorldHint=True)
+#: Moves the selection state of the shared simulated card; stored data is unchanged.
+SELECTS_ON_SIMULATOR = ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+)
 #: Drives a real card. Not read-only, not idempotent, not undoable.
 TOUCHES_CARD = ToolAnnotations(
     readOnlyHint=False,
@@ -529,7 +533,11 @@ def _library_prefixes(spec_id: str) -> tuple[list[str], tuple[int, ...]]:
     if upper in {"GP", "GPC", "GP CS"}:
         return ["GPC_CardSpecification_v"], wanted
     if upper in {"SAIP", "TCA SAIP"}:
-        return ["Profile_interoperability_technical_specification_V"], wanted
+        # v2.3.1 was packed under the title its cover page carries.
+        return [
+            "Profile_interoperability_technical_specification_V",
+            "eUICC_Profile_Package_Interoperable_Format_Technical_Specification_v",
+        ], wanted
     rfc = re.fullmatch(r"RFC\s*(\d+)", text, re.IGNORECASE)
     if rfc:
         return [f"rfc{int(rfc.group(1))}"], wanted
@@ -581,7 +589,10 @@ def _citation_label(slug: str) -> str:
         return f"{name} v{version}"
     if slug.startswith("GPC_CardSpecification"):
         return f"GPC v{version}"
-    if slug.startswith("Profile_interoperability_technical_specification"):
+    if slug.startswith(
+        ("Profile_interoperability_technical_specification",
+         "eUICC_Profile_Package_Interoperable_Format_Technical_Specification")
+    ):
         return f"TCA SAIP V{version}"
     gsma = re.match(r"((?:SGP|TS|FS)\.\d+(?:-\d)?)-v", slug)
     if gsma:
@@ -1900,9 +1911,11 @@ _CARD_REACHING_VERBS = frozenset({"SEND", "SENDRAW", "OTA"})
 #: to the underlying tool as a subcommand.
 _COMMAND_FILE_VERBS = frozenset({"RUN", "SCRIPT", "RAW"})
 
-#: Refused in every shell: a tool argument reaches the model provider, so a
-#: verb taking key material would put a Ki (or a TUAK K) in a transcript.
-_SECRET_ARGUMENT_VERBS = frozenset({"DERIVE-OPC", "DERIVE-TOPC"})
+#: Write access in every shell, whatever tier the shell gives the verb: a tool
+#: argument reaches the model provider, so a verb taking key material puts a Ki
+#: (or a TUAK K) in a transcript, and a read-only server refuses it. KEYSET (the
+#: Local OTA platform's) takes KIc, KID and PSK values on its line.
+_SECRET_ARGUMENT_VERBS = frozenset({"DERIVE-OPC", "DERIVE-TOPC", "KEYSET"})
 
 
 @dataclass(frozen=True)
@@ -1928,6 +1941,7 @@ _SCP11_LIVE_SHELL = _ShellSpec(
     # Startup preflight enumerates PC/SC readers before any verb runs.
     card=True,
     read=frozenset({
+        "PORTS",
         "?", "AIDS", "DISCOVER", "EIM-DISCOVER", "ES9-CERT-INFO",
         "GET-ALL-DATA", "GET-CERTS", "GET-EID", "GET-EIM-CONFIG",
         "GET-ES9", "GET-EUICC-INFO1", "GET-EUICC-INFO2", "GET-METADATA",
@@ -1936,6 +1950,8 @@ _SCP11_LIVE_SHELL = _ShellSpec(
         "READ-METADATA", "SCAN", "STATUS", "EXIT", "QUIT",
     }),
     write=frozenset({
+        # Moves the shell to another eSIM port, or resets one LSE (MANAGE LSI).
+        "PORT",
         "CLEAR-NOTIFICATIONS", "DISABLE-PROFILE", "EIM-AUTHENTICATE",
         "ENABLE-PROFILE", "REMOVE-NOTIFICATION", "SET-ES9", "SET-ES9-CA",
         "SET-ES9-TLS", "SET-POL", "SET-SMDP", "STORE-METADATA",
@@ -1954,6 +1970,9 @@ _SCP11_LIVE_SHELL = _ShellSpec(
         "EIM-LISTEN",
         # Writes a certificate and a private key to the host.
         "EIM-LISTEN-CERT",
+        # Switches the Enabled Profile (rollback, fallback) and then polls
+        # the eIM, which may send whatever it has queued.
+        "DEVICE-FUNCTION",
     }),
     interactive=frozenset({
         # A wizard prompts for each EimConfigurationData member and for the
@@ -1990,6 +2009,8 @@ _SHELLS: dict[str, _ShellSpec] = {
             "NEW-PROFILE", "NEW-TEMPLATE",
             "RENAME-TOKEN", "RETOKENISE-LENGTHS", "RETOKENIZE-LENGTHS",
             "SET-TOKEN", "SPLIT", "TOKENS", "TOOL", "TRANSCODE-DIR",            "APPLY-UNIVERSAL-TOKENS",
+            # AUTOLINT ON / OFF saves a setting, as TRANSCODE-DIR does.
+            "AUTOLINT",
         }),
         destructive=frozenset({
             "REMOVE-NAA", "REMOVE-TOKEN", "PROVISION-AKA", "RANDOMIZE-AKA",
@@ -2004,6 +2025,7 @@ _SHELLS: dict[str, _ShellSpec] = {
         summary="Card admin: filesystem, registry, GlobalPlatform (DRIVES A CARD)",
         card=True,
         read=frozenset({
+            "PORTS",
             "AIDS", "APPS", "ARR", "ATR", "BINDS", "CERT-INFO", "CLS",
             "GET-IOT", "GUIDE", "HELP", "INFO", "KEYS", "LIST", "LIST-IOT",
             "OTA", "PKGS", "PROFILE-DIFF", "Q", "READ", "RECORD", "SCAN",
@@ -2011,6 +2033,8 @@ _SHELLS: dict[str, _ShellSpec] = {
             "VERBOSE",
         }),
         write=frozenset({
+            # Moves the shell to another eSIM port, or resets one LSE (MANAGE LSI).
+            "PORT",
             "AUTH-SD", "CLEAR-GOLD-PROFILE", "DUMP-FS", "EXPORT-EUICC",
             "GOLD-PROFILE", "LOGOUT", "RESET", "RUN-AUTH-TEST", "SCP02-SD",
             "SCP03-SD", "SET-AID-ALIAS", "SET-DEFAULT", "SET-GOLD-PROFILE",
@@ -2041,9 +2065,15 @@ _SHELLS: dict[str, _ShellSpec] = {
         # Opens no reader at startup, but SEND, SENDRAW and OTA put commands
         # on a card, so those verbs carry their own card check.
         card=False,
-        read=frozenset({"HELP", "HISTORY", "SHOW", "EXIT", "QUIT", "Q", "QA"}),
+        read=frozenset({"PORTS", "HELP", "HISTORY", "SHOW", "EXIT", "QUIT", "Q", "QA"}),
         write=frozenset({
+            # Moves the shell to another eSIM port, or resets one LSE (MANAGE LSI).
+            "PORT",
             "BUILD", "ICCID", "SET", "RESET", "OTA", "SEND", "SENDRAW",
+            # Bare, COUNTERS lists the counter store; COUNTERS IMPORT logs a
+            # package's TARs into the counter file. The leading-verb gate
+            # cannot see the subcommand, so the verb takes its higher tier.
+            "COUNTERS",
         }),
         destructive=frozenset(),
         interactive=frozenset({
@@ -2052,17 +2082,40 @@ _SHELLS: dict[str, _ShellSpec] = {
             "ADMIN",
         }),
     ),
+    "ota_local": _ShellSpec(
+        module="SCP80.ota_local",
+        summary="Local OTA platform: SCP80 and SCP81 operation queues per card, PoRs and counters",
+        # Opens no reader at startup; SEND puts a queued Command Packet on the card's reader.
+        card=False,
+        read=frozenset({"HELP", "OPS", "OP", "PREVIEW", "SESSIONS", "EXIT", "QUIT", "Q"}),
+        write=frozenset({
+            # QUEUE, TRIGGER and PARAMS write the platform's store only; EXPORT hands out a Command Packet
+            # and spends its counter; POR reads a PoR back. SERVE starts or stops the Remote
+            # Administration Server, which serves only what is queued (as SERVE of the Local eIM).
+            # COUNTERS dispatches SET, which writes the counter file.
+            "QUEUE", "TRIGGER", "PARAMS", "CANCEL", "EXPORT", "POR", "SERVE", "SEND", "COUNTERS",
+        }),
+        destructive=frozenset({
+            # Dispatches ADD / LIST / SHOW / SET / REMOVE itself; REMOVE deletes a card's key sets and
+            # operations, so the leading verb takes the highest tier of its subcommands.
+            "CARD",
+        }),
+        card_verbs=frozenset({"SEND"}),
+    ),
     "scp11_local_access": _ShellSpec(
         module="SCP11.local_access.main",
         summary="Local eUICC profile management over ES10 (DRIVES A CARD)",
         card=True,
         read=frozenset({
+            "PORTS",
             "?", "CERTS", "DISCOVER", "EIM-DISCOVER", "EXPLAIN-LAST",
             "GET-METADATA", "HELP", "INFO", "LIST", "METADATA",
             "METADATA-LINT", "PROFILE", "Q", "SCAN", "SMDP-CERTS", "STATUS",
             "EXIT", "QUIT", "QA",
         }),
         write=frozenset({
+            # Moves the ISD-R under MEP-B, or resets one LSE (MANAGE LSI).
+            "PORT",
             # RECORD dispatches START / STOP / CANCEL itself; all three are
             # write-tier, so the leading verb carries the right class.
             "DISABLE", "DISABLE-PROFILE", "ENABLE", "ENABLE-PROFILE",
@@ -2083,6 +2136,7 @@ _SHELLS: dict[str, _ShellSpec] = {
         # The card-facing subset carries its own check through card_verbs.
         card=False,
         read=frozenset({
+            "PORTS",
             "?", "COUNTERS", "DISCOVER", "EIM-CERTS", "EIM-DISCOVER",
             "EIM-PACKAGE", "EIM-PACKAGE-EXPLAIN", "EIM-PACKAGE-LINT",
             "ERROR-CODES", "GET-EIM-CONFIG", "GET-METADATA", "HANDOVER-STATUS",
@@ -2095,6 +2149,8 @@ _SHELLS: dict[str, _ShellSpec] = {
             "OPS", "OP", "TRAFFIC",
         }),
         write=frozenset({
+            # Moves the shell to another eSIM port, or resets one LSE (MANAGE LSI).
+            "PORT",
             "ADD-EIM", "ADD-INITIAL-EIM", "COUNTER", "DISABLE",
             "DISABLE-PROFILE", "EIM-ACK", "EIM-ACKNOWLEDGE", "ENABLE",
             "ENABLE-PROFILE", "ERROR-CODE-SET", "HANDOVER-SET",
@@ -2221,6 +2277,27 @@ def _classify_shell_verb(command: str, shell: str) -> dict[str, Any]:
     return {"verb": verb, "risk": "unknown"}
 
 
+def _shell_can_reach_a_card(spec: _ShellSpec) -> bool:
+    verbs = spec.read | spec.write | spec.destructive
+    return spec.card or bool(spec.card_verbs) or bool(verbs & _CARD_REACHING_VERBS)
+
+
+def _line_reaches_a_card(shell: str, command: str) -> bool:
+    """A line whose verb reaches a card only with some arguments or a saved setting.
+
+    SCP80: ``SET transport ...`` connects to the reader when the transport is a
+    reader and saves it, a bare ``ICCID`` then reads the card, and ``RESET``
+    reconnects whatever the transport.
+    """
+    if shell != "scp80":
+        return False
+    words = str(command or "").split()
+    verb = words[0].upper() if words else ""
+    if verb in ("ICCID", "RESET"):
+        return verb == "RESET" or len(words) == 1
+    return verb == "SET" and len(words) > 1 and words[1].lower() == "transport"
+
+
 def _shell_batch_refusal(commands: list[str], shell: str = "profile_package") -> str | None:
     """Return a refusal for the first command that may not run, else None."""
 
@@ -2253,6 +2330,29 @@ def _shell_batch_refusal(commands: list[str], shell: str = "profile_package") ->
                 "verb": verb,
                 "risk": "command_file",
             })
+        if risk == "command_file":
+            # What the file carries is never classified, so it may hold any verb
+            # of the shell: it takes every gate such a verb could need.
+            if _shell_can_reach_a_card(spec) and not card_access_allowed():
+                return json.dumps({
+                    "error": (
+                        f"Refused: {verb} can carry commands that reach a card in the "
+                        f"{shell} shell, so it needs {CARD_ACCESS_ENV}=1 as well."
+                    ),
+                    "verb": verb,
+                    "reaches_a_card": True,
+                })
+            if not write_allowed():
+                return json.dumps({
+                    "error": (
+                        f"Refused: {verb} can carry commands that change state, and "
+                        f"this server is read-only. Set {ACCESS_ENV}={ACCESS_WRITE} to permit it."
+                    ),
+                    "verb": verb,
+                    "risk": risk,
+                    "access_mode": access_mode(),
+                })
+            continue
         if risk == "interactive":
             return json.dumps({
                 "error": (
@@ -2273,7 +2373,11 @@ def _shell_batch_refusal(commands: list[str], shell: str = "profile_package") ->
             })
         # A verb that reaches a card from a shell that opens no reader at
         # startup, so the shell-level card check above did not cover it.
-        reaches_card = verb in _CARD_REACHING_VERBS or verb in spec.card_verbs
+        reaches_card = (
+            verb in _CARD_REACHING_VERBS
+            or verb in spec.card_verbs
+            or _line_reaches_a_card(shell, command)
+        )
         if reaches_card and not card_access_allowed():
             return json.dumps({
                 "error": (
@@ -2318,7 +2422,9 @@ def shell_run(
     credentials.
 
     shell: one of profile_package (SAIP authoring, files only), scp80
-        (builds OTA offline; SEND/SENDRAW/OTA reach a card), scp11_eim
+        (builds OTA offline; SEND/SENDRAW/OTA, SET transport, a bare ICCID
+        and RESET reach a card), ota_local (Local OTA platform queues and
+        store; SEND reaches a card), scp11_eim
         (authors and lints SGP.32 eIM packages offline; the issue and
         ISDR verbs reach a card), suci_tool (SUCI key generation, files
         only), scp03 (DRIVES A CARD), scp11_live (DRIVES A CARD),
@@ -2336,7 +2442,8 @@ def shell_run(
     card -- needs YGGDRASIM_MCP_ACCESS=write, as does a verb that takes key
     material as an argument, because that argument reaches the model
     provider. RUN, SCRIPT, and RAW need YGGDRASIM_MCP_ALLOW_SCRIPT_FILES,
-    separately, because what they carry is never classified. Unknown verbs
+    separately, because what they carry is never classified, and with it
+    write access, plus card access in a shell that can reach a card. Unknown verbs
     and interactive verbs are refused at every access level.
     """
     shell = str(shell or "").strip().lower()
@@ -2804,16 +2911,23 @@ def card_backend_select(backend: str, persist: bool = False) -> str:
     # normalize_card_backend folds anything unrecognised to its default, so
     # a typo would quietly select the reader. Check the raw value first.
     wanted = str(backend or "").strip().lower()
-    if wanted not in (module.CARD_BACKEND_READER, module.CARD_BACKEND_SIM):
+    known = [module.CARD_BACKEND_READER, module.CARD_BACKEND_SIM]
+    # A plugin's card backend (``CardBackendRegistry``) is known by its own name.
+    plugin_backends = getattr(module, "plugin_card_backends", None)
+    if callable(plugin_backends):
+        known += [entry.name for entry in plugin_backends().backends()]
+    if wanted not in known:
         return json.dumps({
             "error": f"Unknown backend {backend!r}.",
-            "known": [module.CARD_BACKEND_READER, module.CARD_BACKEND_SIM],
+            "known": known,
         })
-    if wanted == module.CARD_BACKEND_READER and not card_access_allowed():
+    if wanted != module.CARD_BACKEND_SIM and not card_access_allowed():
+        # A plugin's backend may drive a board or a reader of its own, so it
+        # is held to the reader backend's rule; only the simulator is exempt.
         return json.dumps({
             "error": (
-                "Refused: selecting the reader backend points the card stack "
-                f"at real hardware, so it needs {CARD_ACCESS_ENV}=1. The sim "
+                f"Refused: selecting the {wanted} backend points the card stack "
+                f"at a card, so it needs {CARD_ACCESS_ENV}=1. The sim "
                 "backend needs no card."
             ),
             "requested": wanted,
@@ -3117,12 +3231,15 @@ def sim_card_status() -> str:
     )
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=SELECTS_ON_SIMULATOR)
 def sim_filesystem_select(path: str) -> str:
     """SELECT a file on the simulated card and return the FCP response.
 
     path: a hex file id or path, e.g. '3F00', '2FE2', or '3F007FFF6F07'.
-    Read-only: SELECT does not change stored data.
+    SELECT changes no stored data, but it moves the current file of the basic
+    channel of the one shared simulated card, which a session in this process
+    may be using; it takes turns with such sessions and is refused while a
+    validation session holds the card.
     """
     cleaned = str(path or "").strip().replace(" ", "").upper()
     if len(cleaned) == 0 or len(cleaned) % 2 != 0:
@@ -3132,15 +3249,13 @@ def sim_filesystem_select(path: str) -> str:
     except ValueError:
         return json.dumps({"error": f"path {path!r} is not valid hex."})
     try:
-        from SIMCARD.connection import get_shared_engine
-
-        engine = get_shared_engine()
+        from SIMCARD.connection import transmit_shared
     except Exception as error:  # noqa: BLE001
         return json.dumps({"error": f"simulator unavailable: {error}"})
 
     apdu = bytes([0x00, 0xA4, 0x00, 0x04, len(body)]) + body
     try:
-        data, sw1, sw2 = engine.transmit(apdu)
+        data, sw1, sw2 = transmit_shared(apdu)
     except Exception as error:  # noqa: BLE001
         return json.dumps({"error": f"transmit failed: {error}"})
     return json.dumps(
@@ -3286,10 +3401,10 @@ def sim_execute_psmo(operation: str, iccid: str = "", aid: str = "", rollback: b
         return json.dumps({"error": str(error)})
 
     try:
-        from SIMCARD.connection import get_shared_engine
+        from SIMCARD.connection import shared_engine_locked
 
-        handler = get_shared_engine().sgp
-        result = handler._execute_psmo(command)
+        with shared_engine_locked() as engine:
+            result = engine.sgp._execute_psmo(command)
     except Exception as error:  # noqa: BLE001
         return json.dumps({"error": f"simulator execution failed: {error}"})
 

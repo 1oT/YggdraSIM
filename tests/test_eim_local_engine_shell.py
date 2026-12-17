@@ -105,11 +105,11 @@ class EngineShellTests(unittest.TestCase):
         self.assertIn("[!]", refused)
         self.assertNotIn("Queued", refused)
 
-    def test_the_card_session_gets_the_ipad_declaration_once_and_again_after_a_reset(self) -> None:
+    def test_the_card_session_gets_the_device_declaration_once_and_again_after_a_reset(self) -> None:
         from SCP11.eim_local.config import EimLocalConfig
         from SCP11.eim_local.engine_shell import EngineVerbs
         from SCP11.eim_local.session import EimLocalSession
-        from SCP11.shared.eim_configuration_data import TERMINAL_CAPABILITY_IPAD
+        from SCP11.shared.eim_configuration_data import TERMINAL_CAPABILITY_LPAD_IPAD
 
         class Channel:
             def __init__(self) -> None:
@@ -135,12 +135,12 @@ class EngineShellTests(unittest.TestCase):
         self.assertEqual(verbs._card_eid(), EID)
         verbs._exchange(bytes.fromhex("BF3E035C015A"), "GetEID again")
         # TS 102 221 v18.4 §11.1.19 TERMINAL CAPABILITY first, once, before the ISD-R SELECT and the STORE DATA.
-        self.assertEqual(channel.sent[0], TERMINAL_CAPABILITY_IPAD)
-        self.assertEqual(channel.sent.count(TERMINAL_CAPABILITY_IPAD), 1)
+        self.assertEqual(channel.sent[0], TERMINAL_CAPABILITY_LPAD_IPAD)
+        self.assertEqual(channel.sent.count(TERMINAL_CAPABILITY_LPAD_IPAD), 1)
         self.assertTrue(verbs._reset_card())
         verbs._exchange(bytes.fromhex("BF3E035C015A"), "GetEID after the reset")
-        self.assertEqual(channel.sent.count(TERMINAL_CAPABILITY_IPAD), 2)
-        self.assertEqual(channel.sent[-3], TERMINAL_CAPABILITY_IPAD)
+        self.assertEqual(channel.sent.count(TERMINAL_CAPABILITY_LPAD_IPAD), 2)
+        self.assertEqual(channel.sent[-3], TERMINAL_CAPABILITY_LPAD_IPAD)
 
     def test_traffic_lists_the_exchanges_and_op_describes_the_package(self) -> None:
         self.assertIn("No exchanges recorded", self.run_line("TRAFFIC"))

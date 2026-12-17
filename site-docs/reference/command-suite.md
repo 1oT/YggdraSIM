@@ -137,6 +137,7 @@ options are consumed by `argparse` before the menu is drawn.
 | --- | --- | --- |
 | `1` | Admin Shell -- Local Management | SCP03 Admin Shell |
 | `2` | OTA Simulator -- Remote Management | SCP80 OTA Shell |
+| `2B` | Local OTA Platform -- SCP80 / SCP81 queues | Local OTA platform shell (§3.4) |
 | `3A` | eSIM Management Relay | SCP11 Relay console |
 | `3C` | Local SMDPP | SCP11 Local Access shell |
 | `3D` | Local eIM | SCP11 Local eIM shell |
@@ -271,6 +272,7 @@ Defined in `pyproject.toml`/`yggdrasim_common/console_scripts.py`:
 | `yggdrasim-web-server` | the launcher in `--web-server` mode, no webview |
 | `yggdrasim-scp03` | `SCP03.main.run_standalone` |
 | `yggdrasim-scp80` | `SCP80.main.run_standalone` |
+| `yggdrasim-ota-local` | `SCP80.ota_local.shell.run_standalone` |
 | `yggdrasim-scp11` | `SCP11.main.entry` → `SCP11.live.main.entry` |
 | `yggdrasim-scp11-live` | `SCP11.live.main.entry` |
 | `yggdrasim-scp11-relay` | `SCP11.relay.main.entry` |
@@ -682,6 +684,31 @@ Strict validation in `ConfigManager.set`. Keys not in the table below are silent
 
 Per-ICCID persistence covers `cntr, header, spi, kic, kid, tar, key_enc, key_mac, cla, sender, concat_sms, tp_ud_max`. `payload`, `transport`, `reader_idx` are module-level only.
 
+### 3.4 Local OTA platform (`python -m SCP80.ota_local`)
+
+`python -m SCP80.ota_local` / `yggdrasim-ota-local` / launcher `[2B]`.
+Dispatcher: `SCP80.ota_local.shell.OtaLocalShell`; every surface (this
+shell, the Command Center leaf Local OTA, the MCP shell gate `ota_local`)
+calls `SCP80.ota_local.service.OtaPlatform`. The module README
+(`SCP80/ota_local/README.md`) describes the platform. Launcher flags:
+`--cmd "<c1; c2; ...>"`, `--stdin`, and `--reader <name>` (the reader a new
+card record takes by default). A failed batch exits 1.
+
+| Command | Usage | Purpose |
+| --- | --- | --- |
+| `CARD` | `CARD ADD <name> [eid=] [iccid=] [route=reader\|bridge\|export] [reader=]`, `LIST`, `SHOW`, `SET`, `REMOVE <card> --yes` | Card records; EID and ICCID key the counters. |
+| `KEYSET` | `KEYSET ADD <card> <name> scp80 ...` / `... scp81 ...`, `LIST`, `REMOVE` | SCP80 key sets (TAR, KIc, KID, SPI) and SCP81 PSK TLS key sets; a key may be read from `@file`. |
+| `QUEUE` | `QUEUE <card> <keyset> rfm\|ram <format> <apdu>... [--file] [--aid] [--note]` | Queue an RFM or RAM script. |
+| `TRIGGER` | `TRIGGER <card> <scp80 keyset> [<scp81 keyset>] [host=] [port=] ...` | Queue the Administration Session Triggering Message as an SCP80 operation. |
+| `PARAMS` | `PARAMS <card> <scp80 keyset> <scp81 keyset> ...` | Queue the STORE DATA of the Administration Session Parameters. |
+| `OPS` / `OP` / `PREVIEW` / `CANCEL` | `OPS [<card>] [all\|pending\|done] [--json]`, `OP <id>`, `PREVIEW <id>`, `CANCEL <id>` | Read and cancel operations. |
+| `SEND` | `SEND <id>` / `SEND NEXT <card>` | Deliver an SCP80 operation over the card's reader and read its PoR; the reader is held against other processes for the send. A card on `route=bridge` gets its ENVELOPEs through a live HIL bridge's `POST /envelope` instead, and no reader is held. |
+| `EXPORT` / `POR` | `EXPORT <id>`, `POR <id> <hex>...` | Hand the Command Packet out for another route, then read the PoR that came back. |
+| `COUNTERS` | `COUNTERS <card>`, `COUNTERS SET <card> <keyset> <next>` | The counters per key set and TAR; set the next one after a counter-low PoR. |
+| `SERVE` | `SERVE start [host=] [port=] [tls=]`, `SERVE stop`, `SERVE info` | Start or stop the SCP81 Remote Administration Server (a background process). |
+| `SESSIONS` | `SESSIONS [<card>] [--json]` | SCP81 sessions and the domains' polling state. |
+| `HELP` / `EXIT` | -- | Help; leave the shell. |
+
 ---
 
 ## 4. SCP11 eSIM Management Relay Console
@@ -734,7 +761,7 @@ Exact section titles emitted by the consoles:
 
 | Command | Aliases | Usage | Purpose |
 | --- | --- | --- | --- |
-| `DOWNLOAD-PROFILE` | `DOWNLOAD-AC` | `DOWNLOAD-PROFILE <activation>` | LPAd profile download via activation code (`LPA:1$smdp$mid$...`). Triggers notification sync. |
+| `DOWNLOAD-PROFILE` | `DOWNLOAD-AC` | `DOWNLOAD-PROFILE <activation>` | LPAd profile download via activation code (`LPA:1$smdp$mid$...`). A line that starts with an activation code runs this verb without its name. Triggers notification sync. |
 | `ENABLE-PROFILE` | -- | `ENABLE-PROFILE <iccid-or-aid>` | ES10c.EnableProfile. Triggers notification sync. |
 | `DISABLE-PROFILE` | -- | `DISABLE-PROFILE <iccid-or-aid>` | ES10c.DisableProfile. Triggers notification sync. |
 | `DELETE-PROFILE` | -- | `DELETE-PROFILE <iccid-or-aid>` | ES10c.DeleteProfile. Triggers notification sync. |
@@ -745,6 +772,7 @@ Exact section titles emitted by the consoles:
 | --- | --- | --- | --- |
 | `DISCOVER` | `EIM-DISCOVER` | `DISCOVER` | IPAd consolidated eUICC + eIM discovery (SGP.32 get_all_data compact). |
 | `DOWNLOAD` | `EIM-DOWNLOAD` | `DOWNLOAD` | IPAd eIM package request + relay flow. If the argument parses as an LPA activation code, falls through to `DOWNLOAD-PROFILE`. Triggers notification sync. |
+| `DEVICE-FUNCTION` | -- | `DEVICE-FUNCTION rollback\|fallback\|return [refresh=yes\|no] [report=yes\|no]` | IPAd device-side ES10b ProfileRollback, ExecuteFallbackMechanism or ReturnFromFallback (SGP.32 v1.2 §5.9.16, §5.9.20, §5.9.21); after an ok the card is reset and the eIM is told: the rollback's eUICC Package Result in an eIM Package Result (§3.3.2), a fallback or a return by GetEimPackage with notifyStateChange (§6.3.2.6). |
 | `EIM-LISTEN` | -- | `EIM-LISTEN [port=<n>] [calls=<n>] [idle=<seconds>] [notifications=deliver|keep] [host=<address> cert=<pem> key=<pem> client-ca=<pem>]` | IPAd eIM Package Injection (SGP.32 v1.3 §3.1.1.2): answers ESipa.TransferEimPackage on `127.0.0.1:8746` until Ctrl-C, `calls` calls or `idle` seconds without one. Plain HTTP on the loopback, or HTTPS on `host` with a required client certificate that verifies against `client-ca`; `notifications=keep` leaves pending Notifications on the eUICC; no profile download. |
 | `EIM-LISTEN-CERT` | -- | `EIM-LISTEN-CERT <host name or address>... [out=<directory>]` | Makes the self-signed certificate and key an HTTPS `EIM-LISTEN` serves with; a file that exists is never replaced. |
 
@@ -1047,6 +1075,7 @@ Preferences persisted in `Workspace/SAIP/saip_tool_config.json`.
 | `TOOL` | -- | `[command]` | -- | Show / override `saip-tool` executable (shlex-split). |
 | `PROFILE-DIR` | -- | `[dir]` | -- | Show / set default profile directory; auto-selects the sole profile on reload. |
 | `TRANSCODE-DIR` | -- | `[dir]` | -- | Show / set default INSPECT save directory. |
+| `AUTOLINT` | -- | `[ON\|OFF]` | -- | Show / set (saved) whether `USE` prints a one-line lint summary (score and counts per severity); off by default. `OPEN <file>` leaves the lint to the editor, which lints on open and on every save. |
 | `USE` | -- | `<file>` | -- | Select active DER input. `.txt` / `.hex` auto-decoded and cached as `.profilepackage-cache/<stem>-<digest>.der`. |
 | `OPEN` | -- | `[file]` | -- | With arg: `USE` then `INSPECT`. Without: launches the `SaipOpenPickerApp` Textual TUI (see §8.4). |
 | `INSPECT` | `TUI`, `TRANSCODE-TUI` | -- | -- | Launch the split-pane Textual TUI (see §8.5). |

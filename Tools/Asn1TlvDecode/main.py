@@ -1623,7 +1623,7 @@ def _decode_primitive(item: dict[str, Any], value: bytes, registry: TagRegistry)
     if tag_hex == "93" and len(value) == 1:
         return {"iconType": value[0], "name": {0: "JPG", 1: "PNG"}.get(value[0], "unknown")}
     if tag_hex == "95" and len(value) == 1:
-        return {"profileClass": value[0], "name": {0: "operational", 1: "test", 2: "provisioning"}.get(value[0], "unknown")}
+        return {"profileClass": value[0], "name": {0: "test", 1: "provisioning", 2: "operational"}.get(value[0], "unknown")}
     if tag_hex == "9F70" and len(value) == 1:
         return {"profileState": value[0], "name": {0: "disabled", 1: "enabled", 2: "deleted"}.get(value[0], "unknown")}
     if tag_hex in {"5A", "9F26", "9F67", "9F7B"} and len(value) > 0:
@@ -1685,25 +1685,31 @@ def _decode_universal_value(tag_number: int, value: bytes, registry: TagRegistry
 
 
 def _decode_oid(value: bytes) -> str | None:
+    # The rules of SCP11.shared.ber_tlv.decode_object_identifier, kept here because this module is
+    # vendored stdlib-only into the standalone MCP build. ITU-T X.690 (02/2021) §8.19.2: base 128,
+    # no leading '80' octet; §8.19.4: the first subidentifier is (X*40)+Y and spans several octets
+    # for X = 2 (2.999.10 is '88 37 0A').
     if len(value) == 0:
         return None
-    first = value[0]
-    first_arc = min(first // 40, 2)
-    second_arc = first - (first_arc * 40)
-    arcs = [str(first_arc), str(second_arc)]
+    subidentifiers: list[int] = []
     accumulator = 0
     pending = False
-    for byte_value in value[1:]:
+    for byte_value in value:
+        if pending is False and byte_value == 0x80:
+            return None
         pending = True
         accumulator = (accumulator << 7) | (byte_value & 0x7F)
         if byte_value & 0x80:
             continue
-        arcs.append(str(accumulator))
+        subidentifiers.append(accumulator)
         accumulator = 0
         pending = False
     if pending:
         return None
-    return ".".join(arcs)
+    first = subidentifiers[0]
+    first_arc = 0 if first < 40 else 1 if first < 80 else 2
+    arcs = [first_arc, first - first_arc * 40, *subidentifiers[1:]]
+    return ".".join(str(arc) for arc in arcs)
 
 
 def _decode_utf8_or_ascii(value: bytes) -> str | None:

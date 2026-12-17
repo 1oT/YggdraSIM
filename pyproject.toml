@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "yggdrasim"
-version = "2.3.0"
+version = "3.0.0"
 description = "YggdraSIM secure-element, eUICC, OTA, and SAIP toolkit."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -103,7 +103,7 @@ dependencies = [
     # one commit each, until osmocom merges them. The ``saip`` extra below
     # adds the optional, hardened spreadsheet stack used by drop-in SAIP
     # extensions.
-    "pySim @ git+https://github.com/hampushellsberg-dev/pysim.git@3322531ecb506956dbbb13bb9122152fac7db47e",
+    "pySim @ git+https://github.com/hampushellsberg-dev/pysim.git@8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9",
 ]
 
 [project.optional-dependencies]
@@ -215,6 +215,7 @@ yggdrasim-gui = "yggdrasim_common.console_scripts:gui"
 yggdrasim-web-server = "yggdrasim_common.console_scripts:web_server"
 yggdrasim-scp03 = "yggdrasim_common.console_scripts:scp03"
 yggdrasim-scp80 = "yggdrasim_common.console_scripts:scp80"
+yggdrasim-ota-local = "yggdrasim_common.console_scripts:ota_local"
 yggdrasim-scp11 = "yggdrasim_common.console_scripts:scp11"
 yggdrasim-scp11-live = "yggdrasim_common.console_scripts:scp11_live"
 yggdrasim-scp11-relay = "yggdrasim_common.console_scripts:scp11_relay"
@@ -427,6 +428,7 @@ include = [
     "SCP03.logic",
     "SCP03.transport",
     "SCP80",
+    "SCP80.ota_local",
     "SCP11",
     "SCP11.eim_local",
     "SCP11.eim_local.engine",

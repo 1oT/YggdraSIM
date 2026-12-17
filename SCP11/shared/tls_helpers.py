@@ -14,7 +14,7 @@ Two distinct trust-posture needs exist in the SCP11 tree:
 2. **Chain introspection** (read-only TOFU bootstrap). Used when the
    client needs to fetch the server's certificate chain so it can
    auto-learn a trust anchor for a freshly-seen FQDN and persist it
-   under ``SCP11/<tree>/dynamic_ca/``. No request body is ever sent
+   under ``Workspace/SCP11/live/dynamic_ca/``. No request body is ever sent
    over this context -- only the TLS handshake runs, and the socket is
    closed immediately after the peer cert is read. Because an active
    attacker can control the first contact, this path is disabled by

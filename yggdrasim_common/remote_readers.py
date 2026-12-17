@@ -166,9 +166,13 @@ def resolve_reader_name(name: Any) -> tuple[int, str]:
     The one rule every surface shares, so a name means the same thing in the
     GUI, the shells and the MCP server: a registered remote reader resolves
     first, to ``REMOTE_READER_INDEX`` and its canonical name; an empty name is
-    the first PC/SC reader; anything else must match a PC/SC reader name
-    exactly. A name that matches nothing raises rather than falling back to
-    index 0, so a typo can never land a command on the wrong card.
+    the first PC/SC reader; with a virtual card backend (the simulator or a
+    plugin's card) any other name is that backend's one reader, since
+    ``create_card_connection`` hands it the connection whatever reader is
+    named, so a rehearsal on the simulator runs the real card's command lines
+    unchanged; anything else must match a PC/SC reader name exactly. A name
+    that matches nothing raises rather than falling back to index 0, so a typo
+    can never land a command on the wrong card.
     """
     cleaned = canonical_reader_name(name)
     binding = lookup_remote_reader(cleaned)
@@ -176,6 +180,12 @@ def resolve_reader_name(name: Any) -> tuple[int, str]:
         return REMOTE_READER_INDEX, binding.name
     if len(cleaned) == 0:
         return 0, ""
+    # card_backend imports this module inside create_card_connection; imported here for the same reason.
+    from .card_backend import virtual_reader_name
+
+    virtual_name = virtual_reader_name()
+    if len(virtual_name) > 0:
+        return 0, virtual_name
     try:
         from smartcard.System import readers as list_pcsc_readers
     except ImportError as error:

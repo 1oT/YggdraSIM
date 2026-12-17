@@ -517,5 +517,308 @@ class CardBoundaryTraceTests(unittest.TestCase):
         self.assertIn("Card boundary <- card [relay] APDU AA9000", rendered)
 
 
+# -- eSIM ports on the HIL bridge (yggdrasim-mep design 6.7) ------------------------------
+
+from Tools.HilBridge.apdu_relay import RelayPortRefused  # noqa: E402
+from Tools.HilBridge.esim_link import ModemLsiTracker  # noqa: E402
+from Tools.HilBridge.pcsc import PcscBridgeError  # noqa: E402
+from Tools.HilBridge.router import MODEM_NOT_CONFIGURED_REFUSAL  # noqa: E402
+from tests.esim_fake_channel import (  # noqa: E402
+    READ_BINARY,
+    SINGLE_ATR,
+    FakeLsiChannel,
+    configure_apdu,
+    lse_atr,
+    reset_lse_apdu,
+    select_apdu,
+)
+from yggdrasim_common.esim_ports import RAW_MANAGE_LSI_REFUSAL  # noqa: E402
+
+_CONFIGURE_HEADER = bytes.fromhex("807C04")
+
+
+def _make_esim_server(test: unittest.TestCase, channel: FakeLsiChannel, *, esim_port: int | None = None) -> HilBridgeServer:
+    """A bridge on *channel* with a real card worker (its own thread; no socket, no board)."""
+    config = BridgeConfig(esim_port=esim_port)
+    server = object.__new__(HilBridgeServer)
+    server._config = config
+    server._card = channel
+    server._card_lock = threading.Lock()
+    server._proactive_lock = threading.Lock()
+    server._session = BridgeSession(config=config, card=channel, gsmtap=MagicMock())
+    server._queue_rspro_pdu = MagicMock()
+    server._relay_session_id = ""
+    server._relay_session_lock = threading.Lock()
+    server._lsi_tracker = ModemLsiTracker()
+    if esim_port is not None:
+        server._bind_esim_port(esim_port)
+    server._card_worker = CardWorker(
+        server._esim_bound if server._esim_bound is not None else channel,
+        server._card_lock,
+        modem_exchange_hook=server._lsi_tracker.note_exchange if server._esim_bound is None else None,
+    )
+    test.addCleanup(server._card_worker.shutdown)
+    server._session.atr_bytes = server._modem_card_atr()
+    return server
+
+
+def _modem(server: HilBridgeServer, apdu: bytes) -> bytes:
+    """One modem TPDU through the worker, as the bankd link submits it; the card's answer."""
+    server._card_worker.submit_async(
+        bytes(apdu), context=MagicMock(closed=False), tag=1, bank_slot={}, client_slot={}
+    )
+    server._card_worker.drain(timeout=5.0)
+    completed = server._card_worker.poll_responses()
+    assert len(completed) == 1 and completed[0].error is None, completed
+    return completed[0].response
+
+
+class PassThroughTrackingTests(unittest.TestCase):
+    """The modem is the LSI terminal; the bridge follows its MANAGE LSI and inserts between whole exchanges."""
+
+    def _configured_on_lsi_1(self, **kwargs: object) -> tuple[HilBridgeServer, FakeLsiChannel]:
+        channel = FakeLsiChannel(**kwargs)
+        server = _make_esim_server(self, channel)
+        answer = _modem(server, configure_apdu())
+        if answer[-2] == 0x61:
+            _modem(server, bytes([0x00, 0xC0, 0x00, 0x00, answer[-1]]))
+        self.assertEqual(_modem(server, select_apdu(1))[-2:], b"\x90\x00")
+        return server, channel
+
+    def test_relayed_apdu_for_port_2_between_modem_apdus_ends_with_lsi_1_selected(self) -> None:
+        server, channel = self._configured_on_lsi_1()
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("E19000"))
+        before = len(channel.record)
+
+        data, sw1, sw2 = server._handle_relay_apdu(READ_BINARY, session_id="", port=2)
+
+        self.assertEqual((data, sw1, sw2), (bytes([0xE2]), 0x90, 0x00))
+        self.assertEqual(
+            channel.record[before:],
+            [(1, select_apdu(2)), (2, READ_BINARY), (2, select_apdu(1))],
+        )
+        self.assertEqual(channel.selected, 1)
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("E19000"))
+        self.assertEqual(channel.record[-1], (1, READ_BINARY))
+        # The bridge never sends configure LSIs: the one on the wire is the modem's.
+        self.assertEqual(sum(1 for command in channel.commands() if command[:3] == _CONFIGURE_HEADER), 1)
+
+    def test_tracker_follows_select_and_reset_lse(self) -> None:
+        server, _channel = self._configured_on_lsi_1()
+        snapshot = server._lsi_tracker.snapshot()
+        self.assertTrue(snapshot["modemConfigured"])
+        self.assertEqual(snapshot["modemSelectedLsi"], 1)
+        self.assertEqual(snapshot["highestLsi"], 2)
+        self.assertEqual(snapshot["mode"], "MEP-A1")
+        _modem(server, reset_lse_apdu(2))
+        self.assertEqual(server._lsi_tracker.selected_lsi, 2)
+
+    def test_port_other_than_0_is_refused_before_the_modem_configured(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel)
+        _modem(server, READ_BINARY)
+        before = list(channel.record)
+
+        with self.assertRaises(RelayPortRefused) as caught:
+            server._handle_relay_apdu(READ_BINARY, port=2)
+
+        self.assertEqual(str(caught.exception), MODEM_NOT_CONFIGURED_REFUSAL)
+        self.assertEqual(channel.record, before)
+        self.assertFalse(any(command[:3] == _CONFIGURE_HEADER for command in channel.commands()))
+
+    def test_port_0_before_the_modem_configured_needs_no_select(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel)
+        self.assertEqual(server._handle_relay_apdu(READ_BINARY, port=0)[0], bytes([0xE0]))
+        self.assertEqual(channel.commands(), [READ_BINARY])
+
+    def test_no_port_before_the_modem_configured_is_today(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel)
+        self.assertEqual(server._handle_relay_apdu(READ_BINARY)[0], bytes([0xE0]))
+        self.assertEqual(channel.commands(), [READ_BINARY])
+
+    def test_no_port_after_the_modem_configured_is_port_0(self) -> None:
+        server, channel = self._configured_on_lsi_1()
+        before = len(channel.record)
+        self.assertEqual(server._handle_relay_apdu(READ_BINARY)[0], bytes([0xE0]))
+        self.assertEqual(channel.record[before:], [(1, select_apdu(0)), (0, READ_BINARY), (0, select_apdu(1))])
+
+    def test_raw_manage_lsi_from_a_relay_client_is_refused(self) -> None:
+        server, channel = self._configured_on_lsi_1()
+        before = list(channel.record)
+        for port in (None, 2):
+            with self.assertRaises(RelayPortRefused) as caught:
+                server._handle_relay_apdu(select_apdu(2), port=port)
+            self.assertEqual(str(caught.exception), RAW_MANAGE_LSI_REFUSAL)
+        self.assertEqual(channel.record, before)
+
+    def test_a_port_above_the_modems_highest_lsi_is_refused(self) -> None:
+        server, _channel = self._configured_on_lsi_1()
+        with self.assertRaises(RelayPortRefused) as caught:
+            server._handle_relay_apdu(READ_BINARY, port=3)
+        self.assertIn("highest LSI the modem configured (2)", str(caught.exception))
+
+    def test_t0_answers_are_collected_inside_the_unit(self) -> None:
+        server, channel = self._configured_on_lsi_1(t0_answers=True)
+        self.assertEqual(server._lsi_tracker.highest_lsi, 2)
+        before = len(channel.record)
+        data, sw1, sw2 = server._handle_relay_apdu(READ_BINARY, port=2)
+        self.assertEqual((data, sw1, sw2), (bytes([0xE2]), 0x90, 0x00))
+        self.assertEqual(
+            [command for _lsi, command in channel.record[before:]],
+            [select_apdu(2), READ_BINARY, bytes.fromhex("00C0000001"), select_apdu(1)],
+        )
+
+    def test_refused_while_the_modems_answer_waits_for_its_get_response(self) -> None:
+        server, channel = self._configured_on_lsi_1(t0_answers=True)
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("6101"))
+        before = list(channel.record)
+        with self.assertRaises(RelayPortRefused) as caught:
+            server._handle_relay_apdu(READ_BINARY, port=2)
+        self.assertIn("'61xx'", str(caught.exception))
+        self.assertEqual(channel.record, before)
+
+    def test_port_reset_is_reset_lse_then_the_modems_lsi_again(self) -> None:
+        server, channel = self._configured_on_lsi_1()
+        before = len(channel.record)
+        payload = server._handle_relay_card_reset(session_id="s", port=2)
+        self.assertEqual(payload["atr"], lse_atr(2).hex().upper())
+        self.assertEqual(channel.record[before:], [(1, reset_lse_apdu(2)), (2, select_apdu(1))])
+        self.assertEqual(channel.physical_resets, 0)
+
+    def test_port_reset_of_the_modems_lsi_is_refused(self) -> None:
+        server, channel = self._configured_on_lsi_1()
+        with self.assertRaises(RelayPortRefused):
+            server._handle_relay_card_reset(port=1)
+        ended = server._handle_relay_card_reset(session_id="s", boundary="end", port=1)
+        self.assertEqual(ended["status"], "ignored")
+        self.assertEqual(channel.selected, 1)
+
+    def test_a_modem_reset_starts_a_new_card_session_for_the_tracker(self) -> None:
+        server, channel = self._configured_on_lsi_1()
+        server._reset_card_for_modem_reset(MagicMock(), MODEM_RESET_EDGE_RST_ASSERTED)
+        self.assertEqual(channel.physical_resets, 1)
+        self.assertFalse(server._lsi_tracker.configured)
+        self.assertEqual(server._lsi_tracker.selected_lsi, 0)
+        with self.assertRaises(RelayPortRefused):
+            server._handle_relay_apdu(READ_BINARY, port=2)
+
+    def test_status_reports_the_modems_lsis(self) -> None:
+        server, _channel = self._configured_on_lsi_1()
+        esim = server._esim_status_payload()
+        self.assertEqual(esim["binding"], "pass-through")
+        self.assertTrue(esim["modemConfigured"])
+        self.assertEqual(esim["modemSelectedLsi"], 1)
+        self.assertIn("generation", esim)
+
+
+class PortBindingTests(unittest.TestCase):
+    """--esim-port N: the bridge is the LSI terminal and the modem sees port N."""
+
+    def test_atr_handed_to_the_modem_comes_from_reset_lse(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        self.assertEqual([command[:3] for command in channel.commands()], [_CONFIGURE_HEADER, reset_lse_apdu(2)[:3]])
+        self.assertEqual(channel.commands()[-1], reset_lse_apdu(2))
+        self.assertEqual(server._session.atr_bytes, lse_atr(2))
+
+    def test_every_modem_apdu_goes_to_the_bound_port(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("E29000"))
+        self.assertEqual(server._handle_relay_apdu(READ_BINARY, port=1)[0], bytes([0xE1]))
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("E29000"))
+        self.assertEqual(channel.record[-2:], [(1, select_apdu(2)), (2, READ_BINARY)])
+
+    def test_a_modem_reset_becomes_reset_lse_on_the_bound_port(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        _modem(server, READ_BINARY)
+        server._reset_card_for_modem_reset(MagicMock(), MODEM_RESET_EDGE_RST_ASSERTED)
+        self.assertEqual(channel.physical_resets, 0)
+        self.assertEqual(channel.lsi_of(reset_lse_apdu(2)), [0, 2])
+        self.assertEqual(server._session.atr_bytes, lse_atr(2))
+        server._reset_card_for_modem_session()
+        self.assertEqual(len(channel.lsi_of(reset_lse_apdu(2))), 3)
+        self.assertEqual(channel.physical_resets, 0)
+
+    def test_the_modems_manage_lsi_never_reaches_the_card(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        before = list(channel.record)
+        self.assertEqual(_modem(server, select_apdu(0)), bytes.fromhex("6D00"))
+        self.assertEqual(channel.record, before)
+
+    def test_a_relay_reset_of_the_bound_port_is_refused_and_another_is_reset_lse(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        with self.assertRaises(RelayPortRefused):
+            server._handle_relay_card_reset(port=2)
+        payload = server._handle_relay_card_reset(session_id="s", port=1)
+        self.assertEqual(payload["atr"], lse_atr(1).hex().upper())
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("E29000"))
+
+    def test_a_physical_reset_begins_a_new_card_session_and_rebinds(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        server._handle_relay_card_reset(session_id="")
+        self.assertEqual(channel.physical_resets, 1)
+        self.assertEqual(sum(1 for command in channel.commands() if command[:3] == _CONFIGURE_HEADER), 2)
+        self.assertEqual(channel.commands()[-1], reset_lse_apdu(2))
+        self.assertEqual(_modem(server, READ_BINARY), bytes.fromhex("E29000"))
+
+    def test_status_reports_the_bridges_card_session(self) -> None:
+        channel = FakeLsiChannel()
+        server = _make_esim_server(self, channel, esim_port=2)
+        esim = server._esim_status_payload()
+        self.assertEqual(esim["binding"], "port")
+        self.assertEqual(esim["boundPort"], 2)
+        self.assertEqual(esim["lsi"], "agreed")
+        self.assertEqual(esim["atrs"]["2"], lse_atr(2).hex().upper())
+
+    def test_a_card_without_lsis_refuses_to_bind(self) -> None:
+        channel = FakeLsiChannel(atr=SINGLE_ATR)
+        with self.assertRaises(PcscBridgeError) as caught:
+            _make_esim_server(self, channel, esim_port=1)
+        self.assertIn("--esim-port 1", str(caught.exception))
+
+    def test_main_parses_and_the_supervisor_passes_esim_port(self) -> None:
+        import argparse
+
+        from Tools.HilBridge.main import add_bridge_runtime_arguments, build_bridge_config_from_args
+        from Tools.HilBridge.supervisor import (
+            HilBridgeSupervisor,
+            HilBridgeSupervisorConfig,
+            RemsimClientConfig,
+        )
+
+        parser = argparse.ArgumentParser()
+        add_bridge_runtime_arguments(parser, include_list_readers=False)
+        self.assertIsNone(build_bridge_config_from_args(parser.parse_args([])).esim_port)
+        bridge = build_bridge_config_from_args(parser.parse_args(["--esim-port", "2"]))
+        self.assertEqual(bridge.esim_port, 2)
+        with self.assertRaises(SystemExit), _quiet_stderr():
+            parser.parse_args(["--esim-port", "isdr"])
+        monitor = MagicMock()
+        supervisor = HilBridgeSupervisor(
+            config=HilBridgeSupervisorConfig(
+                bridge=bridge, remsim_client=RemsimClientConfig(enabled=False), bridge_python="python3"
+            ),
+            usb_monitor=monitor,
+        )
+        command = supervisor._build_bridge_command()
+        self.assertEqual(command[command.index("--esim-port") + 1], "2")
+        bridge.esim_port = None
+        self.assertNotIn("--esim-port", supervisor._build_bridge_command())
+
+
+def _quiet_stderr():
+    import contextlib
+    import io
+
+    return contextlib.redirect_stderr(io.StringIO())
+
+
 if __name__ == "__main__":
     unittest.main()

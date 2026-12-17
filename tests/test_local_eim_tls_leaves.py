@@ -22,6 +22,7 @@ import socket
 import sqlite3
 import ssl
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -33,9 +34,11 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.x509.oid import NameOID
 
 from SCP11.eim_local.engine import codec, tls_results, tls_setup
+from SCP11.eim_local.engine import store as store_module
 from SCP11.eim_local.engine.delivery import deliver
 from SCP11.eim_local.engine.esipa import (
     ASN1_PATH,
+    STORE_BUSY_RETRY_AFTER_SECONDS,
     LocalEimCardTlsServer,
     card_tls_contexts,
     classify_handshake_end,
@@ -605,6 +608,80 @@ class HandshakeEndTests(unittest.TestCase):
                 outcome, alert, reason = classify_handshake_end(error)
                 self.assertEqual((outcome, alert), (HANDSHAKE_LOST, ""))
                 self.assertTrue(reason)
+
+
+class StoreStallTests(_Listening):
+    """The card-facing listener while another writer holds the store's write lock past the busy timeout.
+
+    A writer whose commit waits for the file system's journal holds the lock; under other processes'
+    writes that took 10-148 s, past the 15 s busy timeout (patched to 0.1 s here).
+    """
+
+    HOLD_SECONDS = 2.0
+
+    def setUp(self) -> None:
+        super().setUp()
+        busy = mock.patch.object(store_module, "BUSY_TIMEOUT_SECONDS", 0.1)
+        busy.start()
+        self.addCleanup(busy.stop)
+
+    def hold_the_write_lock(self) -> threading.Thread:
+        taken = threading.Event()
+
+        def hold() -> None:
+            other = sqlite3.connect(str(self.engine.store.path), timeout=5.0, isolation_level=None)
+            try:
+                other.execute("BEGIN IMMEDIATE")
+                taken.set()
+                time.sleep(self.HOLD_SECONDS)
+                other.execute("COMMIT")
+            finally:
+                other.close()
+
+        holder = threading.Thread(target=hold, daemon=True)
+        holder.start()
+        self.assertTrue(taken.wait(5.0), "the holder never took the lock")
+        self.addCleanup(holder.join, 10.0)
+        return holder
+
+    def test_a_completed_handshake_is_recorded_through_a_stall_no_client_waits_for(self) -> None:
+        server = self.listen()
+        holder = self.hold_the_write_lock()
+        with self.connect(server) as tls:
+            self.assertEqual(tls.version(), "TLSv1.2")
+        # The client is done while the lock is still held: nothing on its path waited for the store.
+        self.assertTrue(holder.is_alive())
+        self.assertEqual(self.engine.store.handshakes(), [])
+        row = self.rows(lambda rows: len(rows) == 1)[0]
+        self.assertFalse(holder.is_alive())
+        self.assertEqual((row.outcome, row.requests, row.tls_setup), (HANDSHAKE_COMPLETED, 0, "ca"))
+
+    def test_a_store_locked_past_the_busy_timeout_is_answered_503_with_retry_after(self) -> None:
+        server = self.listen()
+        lines: list[str] = []
+        server.log = lines.append  # type: ignore[method-assign]
+        with self.connect(server) as tls:
+            holder = self.hold_the_write_lock()
+            body = codec.tlv(b"\xBF\x4F", codec.tlv(b"\x5A", bytes.fromhex(EID)))
+            tls.sendall((f"POST {ASN1_PATH} HTTP/1.1\r\nHost: {FQDN}\r\nContent-Type: application/x-gsma-rsp-asn1"
+                         f"\r\nContent-Length: {len(body)}\r\n\r\n").encode("ascii") + body)
+            reader = tls.makefile("rb")
+            status_line = reader.readline()
+            headers: dict[str, str] = {}
+            for _ in range(32):
+                line = reader.readline().strip()
+                if not line:
+                    break
+                name, _sep, value = line.decode("latin-1").partition(":")
+                headers[name.strip().lower()] = value.strip()
+            self.assertTrue(holder.is_alive())
+        self.assertEqual(status_line.split()[1:2], [b"503"], status_line)
+        self.assertEqual(headers.get("retry-after"), str(STORE_BUSY_RETRY_AFTER_SECONDS))
+        self.assertEqual(headers.get("content-length"), "0")
+        busy = [line for line in lines if "stayed locked" in line]
+        self.assertEqual(len(busy), 1, lines)
+        self.assertIn("ESipa BF4F", busy[0])
+        self.assertIn("HTTP 503", busy[0])
 
 
 class LeafResultTests(unittest.TestCase):

@@ -155,6 +155,7 @@ class SaipProfileLinter:
         self._check_ef_length_fields(section_items)
         self._check_ef_suci_calc_info(section_items)
         self._check_profile_header_core_fields(sections)
+        self._check_saip_version_grammar(sections)
         self._check_connectivity_parameters(sections)
         self._check_identification_uniqueness(section_items)
         self._check_security_domain_integrity(sections)
@@ -1249,82 +1250,191 @@ class SaipProfileLinter:
                 },
             )
 
+    _PNN_FILES = ("ef-pnn", "6FC5")
+    _OPL_FILES = ("ef-opl", "6FC6")
+
     def _check_ef_pnn_opl_encoding(self, section_items: list[tuple[str, Any]]) -> None:
-        """YRL-PNN-* / YRL-OPL-*: EF.PNN and EF.OPL shape checks.
+        """YRL-PNN-* / YRL-OPL-*: EF.PNN and EF.OPL content checks.
 
-        EF.PNN (6FC5) stores PLMN Network Name records as BER-TLV with a
-        mandatory tag 0x80 (full name) and optional 0x43 (short name)
-        (3GPP TS 31.102 §4.2.58).
+        Reads every EF.PNN and EF.OPL body the document carries, as a
+        template entry (``usim.ef-pnn``) or as a generic-file-management
+        file (fileID '6FC5' / '6FC6'), through ``iter_document_files``.
+        An EF.PNN record (3GPP TS 31.102 v19.5 §4.2.58) holds '43' full name
+        (mandatory), '45' short name and '80' PLMN Additional Information,
+        unused bytes 'FF'; each name is TS 24.008 v19.5 §10.5.3.5a Network
+        Name contents. One finding per file and rule names the records.
 
-        EF.OPL (6FC6) stores 8-byte records mapping PLMN + LAC range to a PNN
-        record number (3GPP TS 31.102 §4.2.59).
-
-        - ``YRL-PNN-001`` (FAIL): tag 0x80 (full name) absent in a PNN record.
-        - ``YRL-OPL-001`` (WARN): EF.OPL content length not a multiple of 8.
+        - ``YRL-PNN-001`` (FAIL): a record in use has no '43' object.
+        - ``YRL-PNN-002`` (WARN): a record is not well-formed BER-TLV, or a
+          name is no readable Network Name (b8 of octet 3 clear, a reserved
+          coding scheme, a GSM 7-bit or UCS2 payload that does not decode).
+        - ``YRL-PNN-003`` (WARN): a GSM 7-bit name that declares no spare
+          bits, leaves bits over and holds printable ASCII octets only: the
+          shape of a name written one ASCII byte per character, which a
+          handset unpacks into other characters ("1oT" shows as "1ÜQ").
+        - ``YRL-OPL-001`` (WARN): EF.OPL created with a record length below
+          8 bytes (3GPP TS 31.102 v19.5 §4.2.59: X >= 8).
         """
-        for _pe_type, pe in section_items:
-            if not isinstance(pe, dict):
-                continue
-            file_obj = pe.get("file")
-            if not isinstance(file_obj, dict):
-                continue
-            cmds = file_obj.get("fileManagementCMD", [])
-            for cmd in cmds:
-                block = cmd.get("@") if isinstance(cmd, dict) else None
-                if not isinstance(block, list) or len(block) < 2:
-                    continue
-                params = block[1] if isinstance(block[1], dict) else {}
-                fid_raw = params.get("fileID")
-                fid_hex = self._coerce_hex_string(fid_raw)
-                if fid_hex is None:
-                    continue
-                fid_upper = fid_hex.upper()
-                fill_raw = params.get("fillFileContent")
-                fill_hex = self._coerce_hex_string(fill_raw)
-                if fill_hex is None:
-                    continue
-                fill_hex = fill_hex.upper()
+        from Tools.ProfilePackage.saip_asn1_decode import _decode_pnn_record
+        from Tools.ProfilePackage.saip_ef_length_fields import iter_document_files
+        from yggdrasim_common.gsm_alphabet import (
+            ENCODING_GSM7_PACKED,
+            ENCODING_UCS2_BE,
+            decode_network_name_ie,
+        )
 
-                if fid_upper == "6FC5":
-                    # EF.PNN: scan for mandatory tag 80.
-                    tag80_found = False
-                    i = 0
-                    while i + 4 <= len(fill_hex):
-                        tag = fill_hex[i: i + 2]
-                        tlen = int(fill_hex[i + 2: i + 4], 16)
-                        if tag == "80":
-                            tag80_found = True
-                            break
-                        i += 4 + tlen * 2
-                    if not tag80_found:
-                        self._add(
-                            code="YRL-PNN-001",
-                            severity="FAIL",
-                            spec="3GPP TS 31.102 §4.2.58",
-                            path="genericFileManagement.EF.PNN.fillFileContent",
-                            message=(
-                                "EF.PNN record is missing mandatory tag 0x80 "
-                                "(full network name)."
-                            ),
-                            recommendation="Include a 0x80 TLV carrying the full PLMN network name.",
-                            evidence={"fid": fid_upper, "hex_preview": fill_hex[:20]},
-                        )
+        document = {"sections": dict(section_items)}
+        for entry in iter_document_files(document, record_sizes=self._record_sizes):
+            name = entry.path if entry.parent_fid == "" else entry.fid.upper()
+            if name not in self._PNN_FILES and name not in self._OPL_FILES:
+                continue
+            path = f"{entry.section_key}.{entry.path}.fillFileContent"
+            if name in self._OPL_FILES:
+                # Record length X >= 8: PLMN 3B + LAC/TAC range start 2B + end 2B
+                # + PNN record identifier 1B. The fill holds only what the
+                # profile writes, so its length says nothing about the file.
+                if entry.record_size is not None and entry.record_size < 8:
+                    self._add(
+                        code="YRL-OPL-001",
+                        severity="WARN",
+                        spec="3GPP TS 31.102 §4.2.59",
+                        path=path,
+                        message=(
+                            f"EF.OPL record length is {entry.record_size} bytes; the "
+                            "clause requires at least 8 (PLMN 3B + LAC range start 2B "
+                            "+ end 2B + PNN record identifier 1B)."
+                        ),
+                        recommendation="Create EF.OPL with a record length of 8 bytes or more.",
+                        evidence={"fid": "6FC6", "record_size": entry.record_size},
+                    )
+                continue
+            image = entry.image
+            if len(image) == 0:
+                continue
 
-                elif fid_upper == "6FC6":
-                    byte_len = len(fill_hex) // 2
-                    if byte_len % 8 != 0:
-                        self._add(
-                            code="YRL-OPL-001",
-                            severity="WARN",
-                            spec="3GPP TS 31.102 §4.2.59",
-                            path="genericFileManagement.EF.OPL.fillFileContent",
-                            message=(
-                                f"EF.OPL is {byte_len} bytes; must be a multiple "
-                                f"of 8 (PLMN 3B + LAC-start 2B + LAC-end 2B + PNN-rec 1B)."
-                            ),
-                            recommendation="Pad or trim EF.OPL to a multiple of 8 bytes.",
-                            evidence={"fid": fid_upper, "byte_length": byte_len},
+            size = entry.record_size if entry.record_size else len(image)
+            missing_full: list[int] = []
+            unreadable: list[dict[str, Any]] = []
+            unpacked: list[dict[str, Any]] = []
+            for offset in range(0, len(image), size):
+                record = image[offset: offset + size]
+                number = offset // size + 1
+                if all(b == 0xFF for b in record):
+                    continue
+                record_hex = record.hex().upper()
+                if any(sentinel in record_hex for sentinel in self._inline_sentinel_hexes):
+                    continue
+                # One record read strictly: unused 'FF' bytes come after the
+                # objects (TS 31.102 v19.5 §4.2.58), so an 'FF' in front of
+                # an object is read into its tag, as a parser on the device
+                # would.
+                decoded = _decode_pnn_record(record_hex, skip_ff_gaps=False) or {}
+                items = decoded.get("items") or []
+                if not any(item.get("tag") == "43" for item in items):
+                    missing_full.append(number)
+                for item in items:
+                    if "parseErrorOffset" in item:
+                        unreadable.append({
+                            "record": number,
+                            "reason": f"no TLV object at byte {item['parseErrorOffset']}",
+                        })
+                        continue
+                    tag = item.get("tag")
+                    if str(tag or "").startswith("FF"):
+                        unreadable.append({
+                            "record": number,
+                            "reason": f"'FF' bytes in front of an object (read as tag {tag})",
+                        })
+                        continue
+                    if tag not in ("43", "45"):
+                        continue
+                    value = bytes.fromhex(str(item.get("raw") or ""))
+                    ie = decode_network_name_ie(value)
+                    if ie is None:
+                        reason = "octet 3 b8 (ext) is clear" if value else "empty value"
+                    elif ie.encoding not in (ENCODING_GSM7_PACKED, ENCODING_UCS2_BE):
+                        reason = f"reserved coding scheme {ie.coding_scheme}"
+                    elif ie.error is not None:
+                        reason = ie.error
+                    else:
+                        reason = ""
+                    if reason:
+                        unreadable.append({"record": number, "tag": tag, "reason": reason})
+                        continue
+                    body = value[1:]
+                    if (
+                        ie.encoding == ENCODING_GSM7_PACKED
+                        and ie.spare_bits == 0
+                        and (len(body) * 8) % 7 != 0
+                        and all(0x20 <= b < 0x7F for b in body)
+                    ):
+                        unpacked.append({
+                            "record": number,
+                            "tag": tag,
+                            "handset": ie.text,
+                            "ascii": body.decode("ascii"),
+                        })
+
+            if missing_full:
+                self._add(
+                    code="YRL-PNN-001",
+                    severity="FAIL",
+                    spec="3GPP TS 31.102 §4.2.58",
+                    path=path,
+                    message=(
+                        "EF.PNN record(s) "
+                        + ", ".join(str(n) for n in missing_full)
+                        + " have no '43' object (full name for network, mandatory)."
+                    ),
+                    recommendation=(
+                        "Give every record in use a '43' TLV with the full network name "
+                        "as TS 24.008 Network Name contents, or leave the record all 'FF'."
+                    ),
+                    evidence={"records": missing_full, "record_size": size},
+                )
+            if unreadable:
+                self._add(
+                    code="YRL-PNN-002",
+                    severity="WARN",
+                    spec="3GPP TS 31.102 §4.2.58 / 3GPP TS 24.008 §10.5.3.5a",
+                    path=path,
+                    message=(
+                        "EF.PNN holds content a handset cannot read as a network name: "
+                        + "; ".join(
+                            f"record {u['record']}"
+                            + (f" tag {u['tag']}" if "tag" in u else "")
+                            + f": {u['reason']}"
+                            for u in unreadable[:4]
                         )
+                        + (f" (and {len(unreadable) - 4} more)" if len(unreadable) > 4 else "")
+                        + "."
+                    ),
+                    recommendation=(
+                        "Write each name as Network Name contents: octet 3 with b8 = 1 and "
+                        "coding scheme 000 (GSM 7-bit packed) or 001 (UCS2), then the text."
+                    ),
+                    evidence={"findings": unreadable},
+                )
+            if unpacked:
+                first = unpacked[0]
+                self._add(
+                    code="YRL-PNN-003",
+                    severity="WARN",
+                    spec="3GPP TS 24.008 §10.5.3.5a",
+                    path=path,
+                    message=(
+                        "EF.PNN name(s) in record(s) "
+                        + ", ".join(sorted({str(u["record"]) for u in unpacked}, key=int))
+                        + f" read as \"{first['handset']}\" on a handset but look like "
+                        f"\"{first['ascii']}\" written one ASCII byte per character; "
+                        "coding scheme 000 is GSM 7-bit packed."
+                    ),
+                    recommendation=(
+                        "Re-encode the name packed (the SAIP Tool EF.PNN wizard does), "
+                        "with the spare-bit count of the last octet in octet 3."
+                    ),
+                    evidence={"names": unpacked},
+                )
 
     def _check_ef_msisdn_fplmn_ecc_encoding(self, section_items: list[tuple[str, Any]]) -> None:
         """YRL-MSISDN-* / YRL-FPLMN-* / YRL-ECC-* / YRL-EHPLMN-* / YRL-GID-*:
@@ -2102,63 +2212,146 @@ class SaipProfileLinter:
         self._check_profile_header_profile_type(header)
         self._check_mandatory_gfste_list(header)
 
-    # TCA Profile Package TS versions published as of writing. The
-    # SAIP grammar bound to each (major, minor) version differs in the
-    # set of permitted PEs (e.g. IoT-options, SSIM-EAPTLS, df-5gprose);
-    # an unknown version pair will not parse against any shipped pySim
-    # ASN.1 schema.
-    _SAIP_VERSIONS_SUPPORTED: tuple[tuple[int, int], ...] = (
-        (2, 0), (2, 1), (2, 2), (2, 3),
-        (3, 0), (3, 1), (3, 2), (3, 3),
-    )
-
     def _check_profile_version_coherence(self, header: dict[str, Any]) -> None:
-        """YRL-HDR-006: profile-version pair + version-gated feature presence.
+        """YRL-HDR-006: the PE-Header version pair names a published TCA SAIP version.
 
-        Validates ``(major-version, minor-version)`` against the TCA PP TS
-        published version set and flags features that only exist in newer
-        SAIP grammars when they appear under an older version. ``iotOptions``
-        is the only such gating field at the moment -- it is grammar-defined
-        only from TCA SAIP 3.3 onward.
+        The pairs and their documents are ``saip_versions`` (read from each
+        version's ASN.1 module). Every version's §8.2 has the eUICC refuse a
+        major version it does not support and treat the minor version as
+        informative, so an unknown major version fails and a known major with
+        a minor no text prescribes is a warning. Elements the declared version
+        does not define are ``_check_saip_version_grammar``.
         """
+        from Tools.ProfilePackage.saip_versions import published_pairs, resolve_header_version
+
         major = header.get("major-version")
         minor = header.get("minor-version")
         if isinstance(major, int) is False or isinstance(minor, int) is False:
             return
-        version_pair = (int(major), int(minor))
-        if version_pair not in self._SAIP_VERSIONS_SUPPORTED:
+        declared = resolve_header_version(int(major), int(minor))
+        if declared.documents:
+            return
+        pairs = ", ".join(f"{m}.{n}" for m, n in published_pairs())
+        newest = resolve_header_version(*published_pairs()[-1]).grammar
+        if declared.withdrawn:
             self._add(
                 code="YRL-HDR-006",
-                severity="FAIL",
-                spec="TCA SAIP v3.4.1 §8.2.1 / §14 (Annex F)",
+                severity="INFO",
+                spec="TCA SAIP v3.4.1 §16 (Annex H)",
                 path="header.major-version / header.minor-version",
                 message=(
-                    f"SAIP version {version_pair[0]}.{version_pair[1]} is not in the "
-                    "set of TCA-published Profile Package TS versions."
+                    f"SAIP version {declared.text}: {declared.withdrawn}, so the profile "
+                    "is not checked against a version grammar."
                 ),
-                recommendation=(
-                    "Set major/minor-version to one of "
-                    + ", ".join(f"{m}.{n}" for m, n in self._SAIP_VERSIONS_SUPPORTED)
-                    + "."
-                ),
-                evidence={"version": f"{version_pair[0]}.{version_pair[1]}"},
+                recommendation=f"Declare one of {pairs} to have the profile checked.",
+                evidence={"version": declared.text},
             )
             return
-        if "iotOptions" in header and version_pair < (3, 3):
+        severity = "WARN" if declared.known_major else "FAIL"
+        effect = (
+            "an eUICC of that major version accepts it and reads the minor version as "
+            "informative"
+            if declared.known_major
+            else "an eUICC refuses a major version it does not support "
+            "(unsupported-profile-version)"
+        )
+        self._add(
+            code="YRL-HDR-006",
+            severity=severity,
+            spec=newest.cite("profile_header") if newest else "TCA SAIP",
+            path="header.major-version / header.minor-version",
+            message=(
+                f"SAIP version {declared.text} is not prescribed by any published TCA SAIP "
+                f"version; {effect}. The profile is not checked against a version grammar."
+            ),
+            recommendation=f"Set major/minor-version to one of {pairs}.",
+            evidence={"version": declared.text, "published": pairs},
+        )
+
+    # Finding code per kind of version mismatch (saip_versions.VersionFinding).
+    _VERSION_FINDING_CODES: dict[str, tuple[str, str]] = {
+        "newer_major": ("YRL-VER-001", "FAIL"),
+        "newer_minor": ("YRL-VER-002", "WARN"),
+        "newer_text": ("YRL-VER-003", "INFO"),
+        "removed": ("YRL-VER-004", "WARN"),
+        "undefined": ("YRL-VER-005", "INFO"),
+    }
+
+    def _check_saip_version_grammar(self, sections: dict[str, Any]) -> None:
+        """YRL-VER-001..005: elements the declared SAIP version does not define.
+
+        Walks every PE against the grammar of the version the PE-Header
+        names (``saip_versions.check_sections``) and reports each element,
+        template OID or named bit that version lacks, once per element and
+        PE, with every version that defines it.
+        """
+        from Tools.ProfilePackage.saip_versions import check_sections, header_version
+
+        declared = header_version(sections)
+        if declared is None or declared.grammar is None:
+            return
+        grammar = declared.grammar
+        groups: dict[tuple[str, str, str], list[Any]] = {}
+        for finding in check_sections(sections, declared):
+            section = finding.path.split(".", 1)[0].split("[", 1)[0]
+            groups.setdefault((finding.kind, finding.element, section), []).append(finding)
+        for (kind, element, section), items in groups.items():
+            code, severity = self._VERSION_FINDING_CODES[kind]
+            first = items[0]
+            defined = ", ".join(doc.label for doc in first.defined_in) or "no TCA SAIP version"
+            what = "template OID" if first.template else "element"
+            where = f"{len(items)} places in {section}" if len(items) > 1 else first.path
+            if kind in ("newer_major", "newer_minor"):
+                message = (
+                    f"The header declares SAIP {declared.text} ({grammar.label}), which does not "
+                    f"define the {what} '{element}' ({where}); {first.first.label} introduces it."
+                )
+                effect = (
+                    "A profile that relies on it should declare that version: an eUICC of "
+                    f"SAIP {declared.major} reads the profile by the major version it declares."
+                    if kind == "newer_major"
+                    else "An eUICC that implements only the declared minor version ignores "
+                    f"it ({grammar.cite('profile_header')})."
+                )
+            elif kind == "newer_text":
+                newer = ", ".join(doc.label for doc in first.defined_in)
+                message = (
+                    f"SAIP {declared.text} is prescribed by {grammar.label} and by {newer}; only "
+                    f"{newer} defines the {what} '{element}' ({where})."
+                )
+                effect = f"An eUICC built to {grammar.label} ignores it."
+            elif kind == "removed":
+                message = (
+                    f"{grammar.label} no longer defines the {what} '{element}' ({where}); "
+                    f"defined in {defined}."
+                )
+                effect = "Check whether the profile was built for an earlier version."
+            else:
+                message = (
+                    f"The {what} '{element}' ({where}) is not defined by any TCA SAIP "
+                    "version in the library."
+                )
+                effect = "It comes from the decoder or a vendor extension."
             self._add(
-                code="YRL-HDR-006",
-                severity="WARN",
-                spec="TCA SAIP v3.4.1 §8.2.1 (iotOptions)",
-                path="header.iotOptions",
-                message=(
-                    f"iotOptions is set on a SAIP {version_pair[0]}.{version_pair[1]} "
-                    "profile; iotOptions is grammar-defined only from SAIP 3.3."
+                code=code,
+                severity=severity,
+                spec=(
+                    f"{grammar.cite('profile_header')} / "
+                    + (
+                        grammar.cite("file_system_templates")
+                        if first.template
+                        else grammar.cite("asn1_module")
+                    )
                 ),
-                recommendation=(
-                    "Bump major/minor-version to 3.3, or drop iotOptions if the "
-                    "profile must remain compatible with older eUICCs."
-                ),
-                evidence={"version": f"{version_pair[0]}.{version_pair[1]}"},
+                path=first.path,
+                message=message,
+                recommendation=effect,
+                evidence={
+                    "declared": declared.text,
+                    "checked_against": grammar.label,
+                    "defined_in": [doc.document for doc in first.defined_in],
+                    "paths": [item.path for item in items],
+                },
             )
 
     def _check_profile_header_profile_type(self, header: dict[str, Any]) -> None:

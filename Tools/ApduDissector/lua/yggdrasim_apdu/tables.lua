@@ -25,7 +25,7 @@
 
 local M = {}
 
-M.SOURCE_DIGEST = "6532463a068fb14dd3fc9458bd60080a33287534d22a488cdbf8eae1c5b3f82e"
+M.SOURCE_DIGEST = "31490107c262cf6df6d7a8477cc4f7e91f21c88b96f4294aa32a801e7435d2ea"
 
 M.INS_NAMES = {
     [0x04] = "DEACTIVATE_FILE",
@@ -607,6 +607,14 @@ M.REFRESH_QUALIFIERS = {
     [0x08] = "Steering of Roaming for I-WLAN",
     [0x09] = "eUICC Profile State Change",
     [0x0A] = "Application Update",
+}
+
+M.MANAGE_LSI_OPERATIONS = {
+    [0x00] = "select LSI",
+    [0x01] = "reset LSE",
+    [0x02] = "assign SWP",
+    [0x03] = "retrieve SWP",
+    [0x04] = "configure LSIs",
 }
 
 M.TLS_CONTENT_TYPES = {

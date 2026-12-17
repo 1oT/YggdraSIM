@@ -1,0 +1,148 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 1oT OÜ. Authored by Hampus Hellsberg.
+ */
+
+/* --- eSIM Port strip --------------------------------------------------
+   Under the reader bar, for the active reader's card when its ATR offers
+   LSIs (TS 102 221 v18.4 Table 6.7): an ISD-R tab, then one tab per eSIM
+   Port (SGP.22 v3.1 clause 2.12). command-center.js builds it
+   (esimStripRender); a single-interface card shows none. */
+
+.esim-port-strip {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 6px 12px 0;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-size: 12.5px;
+}
+
+.esim-port-strip[hidden] {
+  display: none;
+}
+
+.esim-port-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 96px;
+  max-width: 300px;
+  padding: 5px 12px 6px;
+  margin-bottom: -1px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--fg-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.esim-port-tab:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.esim-port-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.esim-port-tab[aria-selected="true"] {
+  color: var(--fg);
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.esim-port-tab-label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.esim-port-tab-sub {
+  font-size: 11px;
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.esim-port-mode {
+  margin-left: auto;
+  padding: 0 4px 6px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+
+.esim-port-note {
+  padding: 0 0 6px;
+  color: var(--fg-dim);
+  white-space: normal;
+}
+
+.esim-port-open {
+  margin: 0 0 6px 8px;
+  padding: 2px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.esim-port-open:hover {
+  border-color: var(--accent-soft);
+  background: var(--bg-hover);
+}
+
+.esim-port-open:disabled {
+  cursor: progress;
+  color: var(--fg-dim);
+}
+
+/* --- APDU dock: the port a row went to, and the filter -------------- */
+
+.log-dock-row-port {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--fg-dim);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.log-dock-row-port[data-port="LSI"] {
+  color: var(--accent);
+  border-color: var(--accent-soft);
+}
+
+.log-dock-port-filter {
+  flex: 0 0 auto;
+  margin: 0 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 11px;
+}
+
+.log-dock-port-filter[hidden] {
+  display: none;
+}

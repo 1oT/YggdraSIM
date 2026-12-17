@@ -231,13 +231,15 @@ def test_pin_and_puk_panels_keep_the_placeholder_model() -> None:
 
 
 def test_generic_file_management_data_tab_merges_the_server_file_view() -> None:
-    """The GFM card renders bytes from client-side ops; in a template
-    session the server locates the placeholders, so the tab merges the
-    file view's image and ranges first."""
+    """The GFM card's ops know only the fill commands; the server's file
+    view adds the fill or repeat pattern a file is created with and, in a
+    template session, the placeholders, so the tab merges the file view's
+    image and ranges first in every session."""
     js = _read("app.js")
     start = js.index("var gfmData = {")
     window = js[start : start + 1400]
-    assert "saipInlineTemplateActive(pkg) && pkg.sessionId && v.fieldPath" in window
+    assert "if (pkg.sessionId && v.fieldPath) {" in window
+    assert "saipInlineTemplateActive(pkg) && pkg.sessionId" not in window
     assert "saipLoadShowFile(pkg, sectionKey, v.fieldPath).then(renderDetail);" in window
     assert '"body_hex", "body_size", "body_record_size", "body_record_count",' in window
     assert '"body_declared_size", "inline_placeholders", "decoded",' in window

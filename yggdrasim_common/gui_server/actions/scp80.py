@@ -89,12 +89,12 @@ def _with_reader_override(reader_index: Any, config: Any) -> None:
 
 
 def _resolve_reader_index_from_name(reader_name: str) -> int:
-    from yggdrasim_common.card_backend import is_simulated_reader_name
+    from yggdrasim_common.card_backend import is_virtual_reader_name
 
     cleaned = str(reader_name or "").strip()
     if len(cleaned) == 0:
         return -1
-    if is_simulated_reader_name(cleaned):
+    if is_virtual_reader_name(cleaned):
         return 0
     try:
         from smartcard.System import readers as list_pcsc_readers
@@ -334,6 +334,33 @@ def _dispatch_build_plan(
     }
 
 
+def _bind_counter(config: Any, transport: Any) -> str:
+    """Load the counter of the next packet by EID, ICCID and TAR; return a note, or ""."""
+    if not hasattr(config, "bind_counter"):
+        return ""
+    from SCP80.counters import CounterIdentityUnknown
+
+    identities: dict[str, str] = {}
+    notes: list[str] = []
+    if config.get("transport") == "reader" and hasattr(transport, "card_identities"):
+        identities = transport.card_identities()
+        line = config.counter_store().check_pair(identities.get("eid", ""), identities.get("iccid", ""))
+        if line:
+            notes.append(line)
+    try:
+        config.bind_counter(identities)
+    except CounterIdentityUnknown as error:
+        config.counter_binding = None
+        notes.append(f"{error} The configuration's single counter is used.")
+    return " ".join(notes)
+
+
+def _record_response(config: Any, plan: Any, result: dict[str, Any]) -> str:
+    if not hasattr(config, "record_response"):
+        return ""
+    return config.record_response(str(getattr(plan, "cntr_hex", "")), result.get("por_decoded")) or ""
+
+
 def _plan_apdu_list_for_transport(plan: Any, config: Any) -> list[str]:
     is_reader = config.get("transport") == "reader"
     if is_reader and getattr(plan, "is_concatenated", False) and len(plan.reader_apdus) > 0:
@@ -363,6 +390,9 @@ def _dispatch_send(
     note_parts: list[str] = []
     try:
         with contextlib.redirect_stdout(trace_sink), contextlib.redirect_stderr(trace_sink):
+            counter_note = _bind_counter(config, transport)
+            if counter_note:
+                print(f"[CNTR] {counter_note}")
             plan = builder.build_plan(
                 verbose=verbose_b,
                 override_payload=payload_hex if len(payload_hex) > 0 else None,
@@ -371,7 +401,11 @@ def _dispatch_send(
             result = transport.send_ota_sequence(
                 _plan_apdu_list_for_transport(plan, config),
                 verbose=verbose_b,
+                payload_hex=str(plan.payload_hex or ""),
             )
+            counter_note = _record_response(config, plan, result)
+            if counter_note:
+                print(f"[CNTR] {counter_note}")
         por_hex = str(result.get("por") or "")
         if len(por_hex) > 0:
             decoded_por = _try_decode_por(
@@ -546,6 +580,9 @@ def _dispatch_ota_smart(
 
     try:
         with contextlib.redirect_stdout(trace_sink), contextlib.redirect_stderr(trace_sink):
+            counter_note = _bind_counter(config, transport)
+            if counter_note:
+                print(f"[CNTR] {counter_note}")
             plan = builder.build_plan(
                 verbose=verbose_b,
                 override_payload=apdu_s,
@@ -554,7 +591,11 @@ def _dispatch_ota_smart(
             result = transport.send_ota_sequence(
                 _plan_apdu_list_for_transport(plan, config),
                 verbose=verbose_b,
+                payload_hex=apdu_s,
             )
+            counter_note = _record_response(config, plan, result)
+            if counter_note:
+                print(f"[CNTR] {counter_note}")
         por_hex = str(result.get("por") or "")
         if len(por_hex) > 0:
             decoded_por = _try_decode_por(apdu_s, por_hex, result.get("por_decoded"))
@@ -646,6 +687,9 @@ def _dispatch_run_script(
                 if len(payload_hex) == 0:
                     continue
                 try:
+                    counter_note = _bind_counter(config, transport)
+                    if counter_note:
+                        print(f"[CNTR] {counter_note}")
                     plan = builder.build_plan(
                         verbose=False,
                         override_payload=payload_hex,
@@ -653,7 +697,11 @@ def _dispatch_run_script(
                     result = transport.send_ota_sequence(
                         _plan_apdu_list_for_transport(plan, config),
                         verbose=False,
+                        payload_hex=payload_hex,
                     )
+                    counter_note = _record_response(config, plan, result)
+                    if counter_note:
+                        print(f"[CNTR] {counter_note}")
                     delivered = bool(result.get("delivered", False))
                     por = str(result.get("por") or "")
                     results.append({
@@ -752,6 +800,10 @@ SET_CONFIG_SPEC = ActionSpec(
                 "sender",
                 "concat_sms",
                 "tp_ud_max",
+                "reader_concat",
+                "card_iccid",
+                "card_eid",
+                "card_port",
             ],
             help="Config key to write (see SCP80/config.py::DEFAULTS for the full matrix).",
         ),

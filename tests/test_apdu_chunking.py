@@ -324,5 +324,7 @@ def test_scp11_console_chains_an_over_long_es10x_payload() -> None:
     )
 
     assert [line[:10] for line in console.apdu_channel.sent] == EXPECTED_HEADERS
-    assert "".join(line[10:] for line in console.apdu_channel.sent) == PAYLOAD.hex().upper()
+    # SGP.22 v3.1 clause 5.7.2 Table 47: each block ends in Le '00'.
+    assert all(line.endswith("00") for line in console.apdu_channel.sent)
+    assert "".join(line[10:-2] for line in console.apdu_channel.sent) == PAYLOAD.hex().upper()
     assert response == bytes.fromhex("BF5705A003840178")

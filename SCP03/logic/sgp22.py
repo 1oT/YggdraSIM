@@ -23,6 +23,7 @@ import shutil
 import textwrap
 from datetime import datetime
 from typing import List, Dict, Optional, Tuple, Any
+from yggdrasim_common.apdu_chunking import cla_for_logical_channel
 from yggdrasim_common.stk_terminal import drain_proactive_commands, terminal_profile_apdu
 from SCP03.config import Config
 from SCP03.core.utils import HexUtils, TlvParser
@@ -39,6 +40,7 @@ from SCP03.logic.sgp32_decode import PPR_FLAGS
 from SCP11.shared.ber_tlv import encode_ber_length
 from SCP11.shared.certificate_view import format_certificate_rows
 from SCP11.shared.certificate_view import get_certs_rows
+from SCP11.shared.eim_configuration_data import TERMINAL_CAPABILITY_LPAD_IPAD
 from SCP11.shared.gsma_error_codes import SGP22_DELETE_PROFILE_RESULT
 from SCP11.shared.gsma_error_codes import SGP22_DISABLE_PROFILE_RESULT
 from SCP11.shared.gsma_error_codes import SGP22_ENABLE_PROFILE_RESULT
@@ -122,10 +124,10 @@ class Sgp22Manager:
         ("01A4040010A0000005591010FFFFFFFF8900000200", "Select ECASD"),
         ("01CA005A00", "EID"),
         ("01A4040010A0000005591010FFFFFFFF8900000100", "Select ISDR"),
-        ("81E2910003BF2D00", "List Profiles"),
-        ("81E2910003BF3C00", "EuiccConfiguredData"),
-        ("81E2910003BF2000", "EuiccInfo1"),
-        ("81E2910003BF2200", "EuiccInfo2"),
+        ("81E2910003BF2D0000", "List Profiles"),
+        ("81E2910003BF3C0000", "EuiccConfiguredData"),
+        ("81E2910003BF200000", "EuiccInfo1"),
+        ("81E2910003BF220000", "EuiccInfo2"),
         ("81CA00E000", "Key Information Template"),
         ("81CA006600", "Security Domain Mgmt Data"),
         ("0070800100", "CLOSE CHANNEL"),
@@ -136,8 +138,8 @@ class Sgp22Manager:
         ("01A4040010A0000005591010FFFFFFFF8900000200", "Select eCASD"),
         ("01CA005A00", "EID (SGP.02)"),
         ("01A4040010A0000005591010FFFFFFFF8900000100", "Select ISDR"),
-        ("81CABF30035C0166", "ECASD Recognition Data"),
-        ("81CABF30045C027F21", "ECASD Certificate Store"),
+        ("81CABF30035C016600", "ECASD Recognition Data"),
+        ("81CABF30045C027F2100", "ECASD Certificate Store"),
         ("81F2400000", "List Profiles (SGP.02)"),
         ("81CA00E000", "Key Information Template"),
         ("81CA006600", "Security Domain Mgmt Data"),
@@ -723,8 +725,9 @@ class Sgp22Manager:
         return [0xCB, 0xCA]
 
     def _probe_get_data_with_cla_candidates(
-        self, cla_values: List[int], p1: int, p2: int
+        self, cla_values: List[int], p1: int, p2: int, sender=None
     ) -> Dict[str, Any]:
+        send = sender if callable(sender) else self.tp.transmit
         attempts: List[Dict[str, Any]] = []
         selected_entry: Dict[str, Any] = {}
         has_selected = False
@@ -733,7 +736,7 @@ class Sgp22Manager:
         ]
         for cla, ins in instruction_pairs:
             apdu = f"{cla:02X}{ins:02X}{p1:02X}{p2:02X}00"
-            data, sw1, sw2 = self.tp.transmit(apdu, silent=True)
+            data, sw1, sw2 = send(apdu, silent=True)
             entry: Dict[str, Any] = {
                 "apdu": apdu,
                 "status": f"{sw1:02X}{sw2:02X}",
@@ -774,14 +777,44 @@ class Sgp22Manager:
         Security Domain has to answer (GPC v2.3.1 §11.3.2.1): '42' Issuer
         Identification Number, '45' Card Image Number, '66' Card Data and
         'E0' Key Information Template, plus '67' Card Capability Information.
+
+        While a secure session is open the probe runs on a logical channel of
+        its own in either mode, every command plain beside the session: a
+        SELECT on the session's channel would end it (GPC v2.3.1 clause
+        10.2.3), and a GET DATA there would go wrapped to the session's
+        domain. The report names the session's channel and the channel used.
+        A transport that cannot send beside the session gets nothing sent.
         """
         mode_report: Dict[str, Any] = {}
         mode_report["mode"] = mode_name
+        send = self.tp.transmit
+        session_channel = self._session_channel()
+        if session_channel is not None:
+            mode_report["secure_session_channel"] = session_channel
+            sender = getattr(self.tp, "transmit_beside_session", None)
+            if not callable(sender):
+                mode_report["uses_logical_channel"] = use_logical_channel
+                mode_report["open_channel_status"] = "SKIPPED"
+                mode_report["channel_id"] = None
+                mode_report["domains"] = {}
+                mode_report["close_channel_status"] = "SKIPPED"
+                mode_report["refused"] = (
+                    f"A secure session is open on channel {session_channel} and this transport cannot "
+                    f"reach the domains beside it; nothing was sent. LOGOUT first."
+                )
+                return mode_report
+            send = sender
+            if not use_logical_channel:
+                mode_report["basic_channel_skipped"] = (
+                    "a logical channel of its own instead: the secure session stays open "
+                    "(GPC v2.3.1 clause 10.2.3)"
+                )
+            use_logical_channel = True
         mode_report["uses_logical_channel"] = use_logical_channel
         channel_id = 0
         open_status = "SKIPPED"
         if use_logical_channel:
-            open_resp, open_sw1, open_sw2 = self.tp.transmit("0070000001", silent=True)
+            open_resp, open_sw1, open_sw2 = send("0070000001", silent=True)
             open_status = f"{open_sw1:02X}{open_sw2:02X}"
             is_open_ok = False
             if self._is_success_sw(open_sw1):
@@ -827,11 +860,11 @@ class Sgp22Manager:
 
         domain_report: Dict[str, Any] = {}
         for domain_name, aid_hex, tags in domains:
-            select_cla = 0x00
-            if use_logical_channel:
-                select_cla = channel_id
+            # TS 102 221 v18.4 clause 10.1.1: channels 4 to 19 are coded
+            # '4X'/'CX'; the channel number in the low bits is right for 1-3 only.
+            select_cla = cla_for_logical_channel(channel_id, base=0x00)
             select_apdu = f"{select_cla:02X}A40400{len(aid_hex) // 2:02X}{aid_hex}"
-            select_data, sel_sw1, sel_sw2 = self.tp.transmit(select_apdu, silent=True)
+            select_data, sel_sw1, sel_sw2 = send(select_apdu, silent=True)
             entry: Dict[str, Any] = {}
             entry["aid"] = aid_hex
             entry["select_apdu"] = select_apdu
@@ -840,14 +873,11 @@ class Sgp22Manager:
             entry["tags"] = {}
             if self._is_success_sw(sel_sw1):
                 for tag_name, p1, p2 in tags:
-                    cla_values: List[int] = []
-                    if use_logical_channel:
-                        cla_values.append(channel_id)
-                        cla_values.append(0x80 | channel_id)
-                    else:
-                        cla_values.append(0x00)
-                        cla_values.append(0x80)
-                    probe = self._probe_get_data_with_cla_candidates(cla_values, p1, p2)
+                    cla_values = [
+                        cla_for_logical_channel(channel_id, base=0x00),
+                        cla_for_logical_channel(channel_id, base=0x80),
+                    ]
+                    probe = self._probe_get_data_with_cla_candidates(cla_values, p1, p2, send)
                     tag_entry: Dict[str, Any] = {}
                     tag_entry["tag"] = f"{p1:02X}{p2:02X}"
                     tag_entry["attempts"] = probe.get("attempts", [])
@@ -859,9 +889,7 @@ class Sgp22Manager:
         close_status = "SKIPPED"
         if use_logical_channel:
             close_apdu = f"007080{channel_id:02X}00"
-            _close_data, close_sw1, close_sw2 = self.tp.transmit(
-                close_apdu, silent=True
-            )
+            _close_data, close_sw1, close_sw2 = send(close_apdu, silent=True)
             close_status = f"{close_sw1:02X}{close_sw2:02X}"
         mode_report["close_channel_status"] = close_status
         return mode_report
@@ -1034,11 +1062,12 @@ class Sgp22Manager:
 
     def _run_sequence_collect(self, sequence: List[Tuple[str, str]]) -> Dict[str, str]:
         """Run sequence and return dict of description -> response hex (successful only)."""
+        send = self._sequence_sender()
         channel_id = 0
         result = {}
         for apdu_hex, desc in sequence:
             if desc == "OPEN CHANNEL":
-                resp, sw1, sw2 = self.tp.transmit(apdu_hex, silent=True)
+                resp, sw1, sw2 = send(apdu_hex, silent=True)
                 if sw1 == 0x90 and len(resp) >= 1:
                     channel_id = resp[0]
                 else:
@@ -1050,8 +1079,8 @@ class Sgp22Manager:
                     cmd_bytes[3] = channel_id
             elif channel_id > 0:
                 if not (cmd_bytes[0] == 0x00 and cmd_bytes[1] == 0x70):
-                    cmd_bytes[0] = (cmd_bytes[0] & 0xF0) | channel_id
-            resp, sw1, sw2 = self.tp.transmit(cmd_bytes.hex().upper(), silent=True)
+                    cmd_bytes[0] = cla_for_logical_channel(channel_id, base=cmd_bytes[0] & 0xF0)
+            resp, sw1, sw2 = send(cmd_bytes.hex().upper(), silent=True)
             if sw1 == 0x90 or sw1 == 0x61:
                 if resp:
                     result[desc] = resp.hex().upper()
@@ -1059,6 +1088,7 @@ class Sgp22Manager:
 
     def _execute_sequence(self, sequence, title):
         print(f"\n{Config.Colors.HEADER}=== Running {title} ==={Config.Colors.ENDC}")
+        send = self._sequence_sender()
         channel_id = 0
 
         for i, (apdu_hex, desc) in enumerate(sequence):
@@ -1067,7 +1097,7 @@ class Sgp22Manager:
             )
 
             if desc == "OPEN CHANNEL":
-                resp, sw1, sw2 = self.tp.transmit(apdu_hex, silent=True)
+                resp, sw1, sw2 = send(apdu_hex, silent=True)
                 if sw1 == 0x90 and len(resp) >= 1:
                     channel_id = resp[0]
                 else:
@@ -1083,9 +1113,9 @@ class Sgp22Manager:
                     cmd_bytes[3] = channel_id
             elif channel_id > 0:
                 if not (cmd_bytes[0] == 0x00 and cmd_bytes[1] == 0x70):
-                    cmd_bytes[0] = (cmd_bytes[0] & 0xF0) | channel_id
+                    cmd_bytes[0] = cla_for_logical_channel(channel_id, base=cmd_bytes[0] & 0xF0)
 
-            resp, sw1, sw2 = self.tp.transmit(cmd_bytes.hex().upper(), silent=True)
+            resp, sw1, sw2 = send(cmd_bytes.hex().upper(), silent=True)
 
             if is_admin:
                 if sw1 != 0x90 and sw1 != 0x61:
@@ -1843,8 +1873,84 @@ class Sgp22Manager:
         return True
 
     def _select_isd_r(self):
+        if self._session_channel() is not None:
+            # A SELECT on the session's channel would end the session (GPC
+            # v2.3.1 clause 10.2.3); ES10 goes to the ISD-R on a channel of
+            # its own instead (_send_store_data_beside_session).
+            return
         cmd = f"00A40400{len(self.AID_ISD_R) // 2:02X}{self.AID_ISD_R}"
         self.tp.transmit(cmd, silent=True)
+
+    def _session_channel(self) -> Optional[int]:
+        """The logical channel of the transport's open secure session, or None."""
+        session = getattr(self.tp, "session", None)
+        if session is None or not getattr(session, "is_authenticated", False):
+            return None
+        channel = getattr(session, "authenticated_channel", None)
+        return 0 if channel is None else int(channel)
+
+    def _sequence_sender(self):
+        """How a scan sequence sends: beside an open secure session, else as always.
+
+        The sequences open a logical channel of their own and address the
+        ECASD and the ISD-R on it, so every command is MANAGE CHANNEL or on
+        that channel, and none belongs to the session.
+        """
+        if self._session_channel() is not None:
+            sender = getattr(self.tp, "transmit_beside_session", None)
+            if callable(sender):
+                return sender
+        return self.tp.transmit
+
+    def _send_store_data_beside_session(self, payload: str) -> Tuple[bytes, int, int]:
+        """ES10 to the ISD-R plain on a logical channel of its own, the open secure session left alone.
+
+        The session to another domain stays on its channel: SGP.22 v3.1
+        clause 5.7.2 sends ES10 to the ISD-R without secure messaging, and a
+        STORE DATA inside the session goes to the domain selected there.
+        MANAGE CHANNEL is processed by the OPEN (GPC v2.3.1 clauses 6.4.2.3
+        and 11.7.1), so opening and closing the channel does not touch the
+        session. The retry ladder's card reset and its basic-channel rungs
+        would end the session (clause 10.2.3) and are not used.
+        """
+        session_channel = self._session_channel()
+        sender = getattr(self.tp, "transmit_beside_session", None)
+        if not callable(sender):
+            print(
+                f"{Config.Colors.FAIL}[-] A secure session is open on channel {session_channel} and this "
+                f"transport cannot reach the ISD-R beside it; ES10 is not sent inside the session. "
+                f"LOGOUT first.{Config.Colors.ENDC}"
+            )
+            return b"", 0x69, 0x85
+        if getattr(self, "_beside_notice_session", None) is not getattr(self.tp, "session", None):
+            self._beside_notice_session = getattr(self.tp, "session", None)
+            print(
+                f"{Config.Colors.CYAN}[*] Secure session open on channel {session_channel}: ES10 goes to the "
+                f"ISD-R plain on a logical channel of its own; the session stays open.{Config.Colors.ENDC}"
+            )
+        open_resp, open_sw1, open_sw2 = sender("0070000001", silent=True)
+        if open_sw1 != 0x90 or len(open_resp) < 1:
+            print(
+                f"{Config.Colors.FAIL}[-] The card opened no logical channel for the ISD-R "
+                f"({open_sw1:02X}{open_sw2:02X}); ES10 is not sent inside the secure session on channel "
+                f"{session_channel}. LOGOUT first.{Config.Colors.ENDC}"
+            )
+            return b"", open_sw1, open_sw2
+        channel_id = open_resp[0]
+        try:
+            select_apdu = (
+                f"{cla_for_logical_channel(channel_id, base=0x00):02X}A40400"
+                f"{len(self.AID_ISD_R) // 2:02X}{self.AID_ISD_R}"
+            )
+            _sel_data, sel_sw1, sel_sw2 = sender(select_apdu, silent=True)
+            if sel_sw1 not in (0x90, 0x61):
+                return b"", sel_sw1, sel_sw2
+            return sender(
+                self._store_data_apdu(cla_for_logical_channel(channel_id, base=0x80), payload),
+                silent=True,
+            )
+        finally:
+            sender(f"007080{channel_id:02X}00", silent=True)
 
     def _reset_before_retry(self) -> None:
         reset_method = getattr(self.tp, "reset", None)
@@ -1864,10 +1970,26 @@ class Sgp22Manager:
                     f"card transport reset failed before retry: {error}"
                 ) from error
 
+    @staticmethod
+    def _store_data_apdu(cla: int, payload: str) -> str:
+        """ES10 STORE DATA as the case 4 command it is: Lc, the request, Le '00'.
+
+        SGP.22 v3.1 clause 5.7.2 Table 47 codes Le '00' for every ES10
+        function (P1 b1 '1': a case 4 command). Without Le the command is
+        case 3 (TS 102 221 v18.4 Table 10.2), and over T=1 a card is right
+        to return its status alone (clause 7.3.2). Over T=0 the reader maps the case 4 command to
+        a TPDU without Le and the data comes by '61xx' and GET RESPONSE
+        (clause 7.3.1.1.4), as before.
+        """
+        length = len(bytes.fromhex(payload))
+        return f"{cla:02X}E29100{length:02X}{payload}00"
+
     def _send_store_data_with_retry_ladder(
         self, payload: str
     ) -> Tuple[bytes, int, int]:
-        base_cmd = f"80E29100{len(bytes.fromhex(payload)):02X}{payload}"
+        if self._session_channel() is not None:
+            return self._send_store_data_beside_session(payload)
+        base_cmd = self._store_data_apdu(0x80, payload)
         data, sw1, sw2 = self.tp.transmit(base_cmd, silent=True)
         if sw1 == 0x90:
             return data, sw1, sw2
@@ -1886,6 +2008,11 @@ class Sgp22Manager:
     def _send_store_data_on_logical_channel(
         self, payload: str
     ) -> Tuple[bytes, int, int]:
+        # The rung runs after the ladder's card reset, so this is a new card session: TS 102 221 v18.4
+        # §11.1.19 has the terminal declare before the first application selection, SGP.32 v1.3 §3.8.2
+        # enables ES10 only for a declared IPAd, and '81' lets the card give a channel above 3. A card
+        # that refuses the command is still asked.
+        self.tp.transmit(TERMINAL_CAPABILITY_LPAD_IPAD.hex().upper(), silent=True)
         open_resp, open_sw1, open_sw2 = self.tp.transmit("0070000001", silent=True)
         has_channel = False
         if open_sw1 == 0x90:
@@ -1897,12 +2024,13 @@ class Sgp22Manager:
         channel_id = open_resp[0]
         try:
             select_apdu = (
-                f"{channel_id:02X}A40400{len(self.AID_ISD_R) // 2:02X}{self.AID_ISD_R}"
+                f"{cla_for_logical_channel(channel_id, base=0x00):02X}A40400"
+                f"{len(self.AID_ISD_R) // 2:02X}{self.AID_ISD_R}"
             )
             _sel_data, sel_sw1, sel_sw2 = self.tp.transmit(select_apdu, silent=True)
             if sel_sw1 != 0x90:
                 return b"", sel_sw1, sel_sw2
-            cmd = f"{0x80 | channel_id:02X}E29100{len(bytes.fromhex(payload)):02X}{payload}"
+            cmd = self._store_data_apdu(cla_for_logical_channel(channel_id, base=0x80), payload)
             return self.tp.transmit(cmd, silent=True)
         finally:
             self.tp.transmit(f"007080{channel_id:02X}00", silent=True)
@@ -1911,22 +2039,30 @@ class Sgp22Manager:
         return self.tp.transmit(bytes(apdu).hex().upper(), silent=True)
 
     def _send_store_data_with_stk_mode(self, payload: str) -> Tuple[bytes, int, int]:
-        self.tp.transmit("80AA000005A903840101", silent=True)
+        self.tp.transmit(TERMINAL_CAPABILITY_LPAD_IPAD.hex().upper(), silent=True)
         self._select_isd_r()
         # The toolchain's one TERMINAL PROFILE claims every facility, so a
         # toolkit card opens a proactive cycle with it; the eUICC refuses
         # STORE DATA with '69 85' until that cycle is drained.
         _data, sw1, sw2 = self._exchange_bytes(terminal_profile_apdu(), "STK MODE TERMINAL PROFILE")
-        drain_proactive_commands(self._exchange_bytes, sw1, sw2, "STK MODE TERMINAL PROFILE")
-        last_data, last_sw1, last_sw2 = b"", 0x6F, 0x00
-        for cla in [0x81, 0x80]:
-            if cla == 0x80:
-                self._select_isd_r()
-            cmd = f"{cla:02X}E29100{len(bytes.fromhex(payload)):02X}{payload}"
-            last_data, last_sw1, last_sw2 = self.tp.transmit(cmd, silent=True)
-            if self._is_success_sw(last_sw1):
-                return last_data, last_sw1, last_sw2
-        return last_data, last_sw1, last_sw2
+        reset_owed: list[bool] = []
+        drain_proactive_commands(
+            self._exchange_bytes, sw1, sw2, "STK MODE TERMINAL PROFILE", on_uicc_reset=lambda: reset_owed.append(True)
+        )
+        if reset_owed:
+            # TS 102 223 v18.3 §6.4.7: a REFRESH in UICC Reset mode is answered by a reset
+            # and a new card session. The bring-up runs once more; a second such REFRESH
+            # is not followed, so a card that asks for it every time cannot loop here.
+            self.tp.reset()
+            self.tp.transmit(TERMINAL_CAPABILITY_LPAD_IPAD.hex().upper(), silent=True)
+            self._select_isd_r()
+            _data, sw1, sw2 = self._exchange_bytes(terminal_profile_apdu(), "STK MODE TERMINAL PROFILE")
+            drain_proactive_commands(self._exchange_bytes, sw1, sw2, "STK MODE TERMINAL PROFILE")
+        # The basic channel only: no channel is open in this card session (the logical channel rung closed its
+        # own, and a reset came between), and a command on a channel that is not open is refused ('6881', ETSI
+        # TS 102 221 v18.4 Table 10.12) or, worse, run with no ISD-R selected there.
+        self._select_isd_r()
+        return self.tp.transmit(self._store_data_apdu(0x80, payload), silent=True)
 
     def _retrieve_eid_response(self) -> Tuple[bytes, int, int]:
         # SGP.22 v3.1 §5.7.20 GetEuiccDataRequest carries a mandatory

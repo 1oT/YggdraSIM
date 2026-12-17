@@ -45,7 +45,7 @@ except Exception:
     class SmartcardException(Exception):
         """Stand-in when pyscard is absent; nothing raises it then."""
 from yggdrasim_common import reader_locks
-from yggdrasim_common.apdu_chunking import MAX_SHORT_APDU_DATA, plan_chunked_apdus
+from yggdrasim_common.apdu_chunking import MAX_SHORT_APDU_DATA, cla_for_logical_channel, plan_chunked_apdus
 from yggdrasim_common.reader_locks import ReaderBusyError
 from yggdrasim_common.batch_outcome import RULE_STREAM, BatchOutcome
 from yggdrasim_common.command_log import (
@@ -68,6 +68,7 @@ from yggdrasim_common.euicc_issuer import (
     infer_ecasd_issuer_from_eid,
 )
 from SCP11.shared.certificate_view import format_certificate_rows
+from SCP11.shared.eim_configuration_data import TERMINAL_CAPABILITY_LPAD_IPAD
 from SCP11.shared.certificate_view import get_certs_rows
 from SCP11.shared.gsma_error_codes import describe_sgp22_notification_sent_result
 from SCP11.shared.gsma_error_codes import describe_sgp22_profile_state_result
@@ -206,11 +207,28 @@ class _SCP03RelayTransportAdapter:
 # The list names exactly what this console renders; icon '94' alone would add
 # up to 1024 bytes per Profile that nothing here displays.
 PROFILE_INFO_TAG_LIST = bytes.fromhex("5A4F9F7090919295999F269F679F7B")
+DEVICE_FUNCTION_USAGE = "DEVICE-FUNCTION rollback|fallback|return [refresh=yes|no] [report=yes|no]"
+DEVICE_FUNCTIONS = ("rollback", "fallback", "return")
 EIM_LISTEN_USAGE = (
     "EIM-LISTEN [port=<n>] [calls=<n>] [idle=<seconds>] [notifications=deliver|keep] "
     "[host=<address> cert=<pem> key=<pem> client-ca=<pem>]"
 )
 EIM_LISTEN_CERT_USAGE = "EIM-LISTEN-CERT <host name or address>... [out=<directory>]"
+
+
+def _profile_esim_port(value: Any) -> Optional[int]:
+    """enabledOnEsimPort ('9F24') as a port number; None when absent or malformed."""
+    if not isinstance(value, bytes) or len(value) == 0 or len(value) > 2:
+        return None
+    return int.from_bytes(value, "big")
+
+
+def _on_esim_port(channel: Any) -> bool:
+    """True when the channel's connection is a port of a card session with LSIs in use."""
+    from yggdrasim_common.esim_ports import port_view_of
+
+    view = port_view_of(getattr(channel, "_conn", None))
+    return view is not None and view.esim_session.lsi_usable()
 
 
 @dataclass
@@ -232,6 +250,9 @@ class ProfileRow:
     # when the flag is absent *or* FALSE -- so a tag that was never asked for
     # and a withheld authorisation are different answers and render differently.
     fallback_allowed: Optional[bool] = None
+    # SGP.22 v3.1 §5.7.15 enabledOnEsimPort, tag '9F24': the eSIM Port of a Profile enabled
+    # under MEP; asked for only on a port of a card session (yggdrasim_common/esim_ports.py).
+    esim_port: Optional[int] = None
 
 
 @dataclass
@@ -245,6 +266,8 @@ class ProfileMetadataView:
     profile_name: str
     profile_policy_rules_hex: str
     additional_fields: List[Tuple[str, str]] = field(default_factory=list)
+    # enabledOnEsimPort, tag '9F24' (SGP.22 v3.1 §5.7.15).
+    esim_port: Optional[int] = None
 
 
 class SessionPolicy:
@@ -521,6 +544,17 @@ class SCP11Console:
             return True
         command, argument = self._split_command(raw_line)
         command_upper = command.upper()
+        if command_upper not in self._commands and self._is_bare_activation_code(command):
+            # A line that starts with an Activation Code is DOWNLOAD-PROFILE
+            # <code>. The shape is the trigger (no verb holds a '$'), so a
+            # mistyped verb never becomes a download. The original case is
+            # kept: a MatchingID is case-sensitive.
+            print(f"{self._style.cyan}[*] Activation code: running DOWNLOAD-PROFILE.{self._style.end}")
+            try:
+                return self._execute_command("DOWNLOAD-PROFILE", str(raw_line).strip())
+            except _COMMAND_RUNTIME_ERRORS as error:
+                self._report_command_failure("DOWNLOAD-PROFILE", error)
+                return True
         if command_upper not in self._commands:
             print(f"[!] Unknown command: {command}")
             if show_help_on_unknown:
@@ -535,6 +569,12 @@ class SCP11Console:
         except _COMMAND_RUNTIME_ERRORS as error:
             self._report_command_failure(command_upper, error)
             return True
+
+    def _is_bare_activation_code(self, word: str) -> bool:
+        """True when ``word`` reads as an Activation Code and DOWNLOAD-PROFILE exists here."""
+        if "DOWNLOAD-PROFILE" not in self._commands:
+            return False
+        return self._parse_activation_code(str(word or "")) is not None
 
     @staticmethod
     def _report_command_failure(command_upper: str, error: BaseException) -> None:
@@ -722,11 +762,11 @@ class SCP11Console:
     def _local_reader_name(self) -> str:
         """The PC/SC name of the reader the next transport opens; "" for none.
 
-        The simulated card and a Remote Lab reader are no local reader.
+        The simulated card, a plugin's card backend and a Remote Lab reader are no local reader.
         """
-        from yggdrasim_common.card_backend import is_simulated_card_backend
+        from yggdrasim_common.card_backend import is_virtual_card_backend
 
-        if is_simulated_card_backend():
+        if is_virtual_card_backend():
             return ""
         cfg = getattr(getattr(self, "client", None), "cfg", None)
         if cfg is None or len(str(getattr(cfg, "READER_NAME", "") or "").strip()) > 0:
@@ -1476,7 +1516,7 @@ class SCP11Console:
 
         try:
             self.apdu_channel.send(
-                bytes.fromhex("80AA000005A903840101"),
+                TERMINAL_CAPABILITY_LPAD_IPAD,
                 "INIT-BANNER: TERMINAL CAPABILITY",
             )
         except Exception as error:
@@ -1652,6 +1692,22 @@ class SCP11Console:
             session_policy=SessionPolicy.SOFT_RESET,
         )
         self._add_command(
+            "PORTS",
+            "PORTS",
+            "List the eSIM ports of the card session (one LSI per port; SGP.22 MEP)",
+            self._cmd_ports,
+            section=self.HELP_SECTION_UTILITIES,
+            session_policy=SessionPolicy.SHARED,
+        )
+        self._add_command(
+            "PORT",
+            "PORT <n>|RESET",
+            "Under MEP-B move the ISD-R to eSIM port n between RSP sessions; PORT RESET resets the current port's LSE",
+            self._cmd_port,
+            section=self.HELP_SECTION_UTILITIES,
+            session_policy=SessionPolicy.SHARED,
+        )
+        self._add_command(
             "LIST",
             "LIST",
             "List profile metadata",
@@ -1748,7 +1804,7 @@ class SCP11Console:
         self._add_command(
             "DOWNLOAD-PROFILE",
             "DOWNLOAD-PROFILE <activation>",
-            "LPAd profile download via activation code",
+            "LPAd profile download via activation code (a bare code on the line runs it too)",
             self._cmd_download_activation_code,
             aliases=["DOWNLOAD-AC"],
             section=self.HELP_SECTION_LPAD,
@@ -1829,7 +1885,7 @@ class SCP11Console:
         )
         self._add_command(
             "ENABLE-PROFILE",
-            "ENABLE-PROFILE <iccid-or-aid>",
+            "ENABLE-PROFILE <iccid-or-aid> [port=N] [refresh=yes|no]",
             "ES10c.EnableProfile",
             self._cmd_enable_profile,
             section=self.HELP_SECTION_LPAD,
@@ -1838,7 +1894,7 @@ class SCP11Console:
         )
         self._add_command(
             "DISABLE-PROFILE",
-            "DISABLE-PROFILE <iccid-or-aid>",
+            "DISABLE-PROFILE <iccid-or-aid> [refresh=yes|no]",
             "ES10c.DisableProfile",
             self._cmd_disable_profile,
             section=self.HELP_SECTION_LPAD,
@@ -1984,6 +2040,16 @@ class SCP11Console:
             session_policy=SessionPolicy.HARD_RESET,
         )
         self._add_command(
+            "DEVICE-FUNCTION",
+            DEVICE_FUNCTION_USAGE,
+            "IPAd ES10b.ProfileRollback / ExecuteFallbackMechanism / ReturnFromFallback, then tell the eIM "
+            "(report=no: the next poll of this session reports it; a --cmd batch loses it at exit)",
+            self._cmd_device_function,
+            section=self.HELP_SECTION_IPAD,
+            trigger_notification_sync=True,
+            session_policy=SessionPolicy.HARD_RESET,
+        )
+        self._add_command(
             "EIM-LISTEN",
             EIM_LISTEN_USAGE,
             "IPAd eIM package injection: answer ESipa.TransferEimPackage until Ctrl-C (loopback HTTP, or HTTPS)",
@@ -2086,6 +2152,26 @@ class SCP11Console:
 
     def _cmd_status(self, _: str) -> bool:
         self._print_configured_status()
+        return True
+
+    def _cmd_ports(self, argument: str) -> bool:
+        return self._run_port_verb("PORTS", argument)
+
+    def _cmd_port(self, argument: str) -> bool:
+        return self._run_port_verb("PORT", argument)
+
+    def _run_port_verb(self, command: str, argument: str) -> bool:
+        from yggdrasim_common.esim_port_args import FAMILY_ESIM, shell_port_verb
+
+        cfg = getattr(getattr(self, "client", None), "cfg", None)
+        shell_port_verb(
+            command,
+            argument,
+            family=FAMILY_ESIM,
+            connection=getattr(getattr(self, "apdu_channel", None), "_conn", None),
+            reader_index=int(getattr(cfg, "READER_INDEX", 0) or 0),
+            reader_name=str(getattr(cfg, "READER_NAME", "") or ""),
+        )
         return True
 
     def _cmd_list(self, _: str) -> bool:
@@ -2281,21 +2367,38 @@ class SCP11Console:
         return True
 
     def _cmd_enable_profile(self, argument: str) -> bool:
-        self._run_profile_state_command(
-            identifier=argument.strip(),
-            func_tag=self.TAG_ENABLE_PROFILE,
-            action_label="EnableProfile",
-            command_name="ENABLE-PROFILE",
+        return self._run_profile_state_with_port_options(
+            argument, self.TAG_ENABLE_PROFILE, "EnableProfile", "ENABLE-PROFILE"
         )
-        return True
 
     def _cmd_disable_profile(self, argument: str) -> bool:
-        self._run_profile_state_command(
-            identifier=argument.strip(),
-            func_tag=self.TAG_DISABLE_PROFILE,
-            action_label="DisableProfile",
-            command_name="DISABLE-PROFILE",
+        return self._run_profile_state_with_port_options(
+            argument, self.TAG_DISABLE_PROFILE, "DisableProfile", "DISABLE-PROFILE"
         )
+
+    def _run_profile_state_with_port_options(
+        self, argument: str, func_tag: int, action_label: str, command_name: str
+    ) -> bool:
+        """``port=N`` (targetEsimPort, Enable only) and ``refresh=yes|no`` (refreshFlag) for this command."""
+        from yggdrasim_common.esim_port_args import split_profile_state_options
+
+        try:
+            words, target_port, refresh = split_profile_state_options(argument.split())
+        except ValueError as error:
+            print(f"{self._style.red}[!] {command_name}: {error}{self._style.end}")
+            return True
+        if func_tag == self.TAG_DISABLE_PROFILE:
+            target_port = None
+        self.esim_target_port, self.esim_refresh = target_port, refresh
+        try:
+            self._run_profile_state_command(
+                identifier=" ".join(words).strip(),
+                func_tag=func_tag,
+                action_label=action_label,
+                command_name=command_name,
+            )
+        finally:
+            self.esim_target_port, self.esim_refresh = None, None
         return True
 
     def _cmd_delete_profile(self, argument: str) -> bool:
@@ -3000,6 +3103,33 @@ class SCP11Console:
               "client-ca=<the eIM's certificate or its CA>")
         return True
 
+    def _cmd_device_function(self, argument: str) -> bool:
+        """DEVICE-FUNCTION: a device-side ES10b function, reported to the eIM (SGP.32 v1.2 §3.3.2, §6.3.2.6)."""
+        words = argument.split()
+        options: dict[str, bool] = {}
+        valid = len(words) > 0 and words[0].lower() in DEVICE_FUNCTIONS
+        for word in words[1:] if valid else []:
+            key, separator, value = word.partition("=")
+            if separator == "" or key.lower() not in ("refresh", "report") or value.lower() not in ("yes", "no"):
+                valid = False
+                break
+            options[key.lower()] = value.lower() == "yes"
+        if valid is False:
+            print(f"{self._style.yellow}[!] Usage: {DEVICE_FUNCTION_USAGE}{self._style.end}")
+            self._notification_sync_attempted = True
+            return True
+        try:
+            self.orchestrator.run_device_function(
+                words[0],
+                refresh=options.get("refresh", False),
+                report=options.get("report", True),
+            )
+        except Exception as error:
+            print(f"{self._style.red}[!] DEVICE-FUNCTION failed: {error}{self._style.end}")
+        # The function's own eIM poll, or its sync when not reporting, handled the Notifications.
+        self._notification_sync_attempted = True
+        return True
+
     def _cmd_eim_download(self, argument: str) -> bool:
         remaining, entry_indices, selection_error = self._extract_eim_entry_selection(argument)
         if len(selection_error) > 0:
@@ -3055,7 +3185,14 @@ class SCP11Console:
             getattr(self.orchestrator, "_last_eim_poll_reached_server", False)
         )
         self._last_eim_download_reached_server = reached_server
-        if reached_server:
+        failures = int(getattr(self.orchestrator, "_eim_poll_download_failures", 0) or 0)
+        if failures > 0:
+            last = str(getattr(self.orchestrator, "_eim_poll_last_download_failure", "") or "")
+            print(
+                f"{self._style.red}[!] EIM-DOWNLOAD: {failures} download(s) an eIM package started failed; "
+                f"the eIM was sent the error result. Last: {last}{self._style.end}"
+            )
+        elif reached_server:
             print(f"{self._style.green}[+] eIM poll flow completed.{self._style.end}")
         else:
             print(
@@ -3763,9 +3900,13 @@ class SCP11Console:
             return []
 
     def _fetch_profiles_raw(self) -> bytes:
+        tag_list = PROFILE_INFO_TAG_LIST
+        if _on_esim_port(getattr(self, "apdu_channel", None)):
+            # enabledOnEsimPort is not in the default set (SGP.22 v3.1 §5.7.15); asked for under MEP only.
+            tag_list = tag_list + bytes.fromhex("9F24")
         tagged = _build_tlv(
             bytes.fromhex("BF2D"),
-            _build_tlv(bytes.fromhex("5C"), PROFILE_INFO_TAG_LIST),
+            _build_tlv(bytes.fromhex("5C"), tag_list),
         )
         try:
             response = self._send_store_data_with_logical_fallback(
@@ -3791,12 +3932,17 @@ class SCP11Console:
             print("[*] No profile metadata decoded from response.")
             return
 
+        with_ports = any(row.esim_port is not None for row in rows)
         print(
-            "State     Class  FB  FBA ICCID                 Nickname                  "
+            ("Port " if with_ports else "")
+            + "State     Class  FB  FBA ICCID                 Nickname                  "
             "AID / Alias"
         )
         print("-" * 120)
         for row in rows:
+            port_display = ""
+            if with_ports:
+                port_display = f"{row.esim_port if row.esim_port is not None else '-':<4} "
             aid_alias = self._resolve_display_alias_for_aid(row.aid)
             aid_display = row.aid
             if aid_alias is not None:
@@ -3814,7 +3960,7 @@ class SCP11Console:
             else:
                 allowed_display = "no"
             print(
-                f"{self._format_profile_state(row.state, 9)} {row.profile_class:<6} "
+                f"{port_display}{self._format_profile_state(row.state, 9)} {row.profile_class:<6} "
                 f"{fallback_display:<3} {allowed_display:<3} {row.iccid:<20} "
                 f"{row.nickname[:24]:<24} {aid_display[:44]}"
             )
@@ -4084,12 +4230,101 @@ class SCP11Console:
         if tag_type == self.TAG_AID:
             target_type = "AID"
         print(f"{self._style.cyan}[*] {action_label}: {target_type}={value_hex}{self._style.end}")
-        payload = self._build_profile_command_payload(func_tag, tag_type, value_hex)
-        return self._execute_result_command(
-            title=action_label,
-            payload=payload,
-            result_outer_tag=func_tag,
+        try:
+            self._prepare_esim_profile_state(resolved, func_tag)
+        except (ValueError, RuntimeError) as error:
+            print(f"{self._style.red}[!] {action_label}: {error}{self._style.end}")
+            return False
+        try:
+            payload = self._build_profile_command_payload(func_tag, tag_type, value_hex)
+            accepted = self._execute_result_command(
+                title=action_label,
+                payload=payload,
+                result_outer_tag=func_tag,
+            )
+        finally:
+            fields, self._esim_fields = self._esim_fields, None
+        if accepted and (fields is not None or (func_tag == self.TAG_DELETE_PROFILE and self._esim_mode() is not None)):
+            self._refresh_esim_ports()
+        return accepted
+
+    # -- eSIM Ports (yggdrasim_common/esim_ports.py) ----------------------------------
+
+    esim_target_port: Optional[int] = None
+    esim_refresh: Optional[bool] = None
+    _esim_fields: Any = None
+
+    def _esim_view(self) -> Any:
+        from yggdrasim_common.esim_ports import port_view_of
+
+        return port_view_of(getattr(getattr(self, "apdu_channel", None), "_conn", None))
+
+    def _esim_mode(self) -> Optional[int]:
+        """The agreed MEP mode of the card session under this console; None for SEP."""
+        view = self._esim_view()
+        if view is None or view.esim_session.lsi_usable() is False:
+            return None
+        return view.esim_session.config.mode
+
+    def _prepare_esim_profile_state(self, resolved: Tuple[int, str], func_tag: int) -> None:
+        """The fields of the mode, CAT where a REFRESH will arrive, the MEP-B move (SGP.22 v3.1 §3.2.1, §3.2.2)."""
+        from yggdrasim_common.esim_ports import (
+            ES10C_DISABLE,
+            ES10C_ENABLE,
+            MEP_B,
+            IsdrView,
+            es10c_port_fields,
         )
+
+        self._esim_fields = None
+        mode = self._esim_mode()
+        if mode is None or func_tag not in (self.TAG_ENABLE_PROFILE, self.TAG_DISABLE_PROFILE):
+            return
+        view = self._esim_view()
+        session = view.esim_session
+        operation = ES10C_ENABLE if func_tag == self.TAG_ENABLE_PROFILE else ES10C_DISABLE
+        target_port = self.esim_target_port
+        if operation == ES10C_DISABLE:
+            tag_type, value_hex = resolved
+            target_port = None
+            for entry in self._collect_profile_metadata():
+                if tag_type == self.TAG_AID:
+                    same = entry.aid.upper() == value_hex.upper()
+                else:
+                    same = self._encode_iccid_for_command(entry.iccid).upper() == value_hex.upper()
+                if same:
+                    target_port = entry.esim_port
+                    break
+        current = view.command_port if isinstance(view, IsdrView) else None
+        cat_on_target = bool(
+            target_port is not None and target_port in session.ports and session.ports[target_port].cat_initialised
+        )
+        fields = es10c_port_fields(
+            mode, operation, target_port, self.esim_refresh, cat_on_target=cat_on_target, current_port=current
+        )
+        if mode == MEP_B and fields.command_port is not None and isinstance(view, IsdrView):
+            view.move_to(fields.command_port)
+        if fields.refresh:
+            for port in fields.cat_ports:
+                session.initialise_cat(port)
+        self._esim_fields = fields
+
+    def _refresh_esim_ports(self) -> None:
+        """The card session's port list from GetProfilesInfo with '9F24' (SGP.22 v3.1 §5.7.15)."""
+        view = self._esim_view()
+        if view is None:
+            return
+        try:
+            entries = self._collect_profile_metadata()
+        except Exception as error:
+            print(f"[*] eSIM ports: profile list not read again ({error}).")
+            return
+        listing = {
+            int(entry.esim_port): (entry.iccid, entry.profile_name or entry.nickname)
+            for entry in entries
+            if entry.esim_port is not None and entry.state.upper() == "ENABLED"
+        }
+        view.esim_session.set_port_list(listing)
 
     def _run_enable_profile_state_command(
         self,
@@ -4105,7 +4340,7 @@ class SCP11Console:
             return
 
         profiles = self._collect_profile_metadata()
-        active_profile = self._find_enabled_profile(profiles, exclude_profile=target_metadata)
+        active_profile = self._active_profile_for_enable(profiles, target_metadata)
         if active_profile is not None:
             if self._allow_auto_disable_for_enable(active_profile, target_metadata) is False:
                 return
@@ -4176,7 +4411,7 @@ class SCP11Console:
             return True
 
         profiles = self._collect_profile_metadata()
-        active_profile = self._find_enabled_profile(profiles, exclude_profile=target_metadata)
+        active_profile = self._active_profile_for_enable(profiles, target_metadata)
         if active_profile is not None:
             if self._allow_auto_disable_for_enable(active_profile, target_metadata) is False:
                 return False
@@ -4191,6 +4426,20 @@ class SCP11Console:
             ) is False:
                 return False
         return self._execute_profile_state_command(resolved, self.TAG_ENABLE_PROFILE, "EnableProfile")
+
+    def _active_profile_for_enable(
+        self, profiles: List[ProfileMetadataView], target_metadata: Optional[ProfileMetadataView]
+    ) -> Optional[ProfileMetadataView]:
+        """The profile an Enable disables first: any enabled one under SEP; under MEP only the
+        Target Port's (SGP.22 v3.1 §5.7.16), none under MEP-A2 (the eUICC picks the port, §3.2.1 step 9)."""
+        mode = self._esim_mode()
+        if mode is None:
+            return self._find_enabled_profile(profiles, exclude_profile=target_metadata)
+        if mode == 0x02 or self.esim_target_port is None:
+            return None
+        from SCP11.shared.profile_actions import find_profile_on_port
+
+        return find_profile_on_port(profiles, int(self.esim_target_port), exclude=target_metadata)
 
     def _allow_auto_disable_for_enable(
         self,
@@ -4301,6 +4550,11 @@ class SCP11Console:
         id_tlv = _build_tlv(bytes([tag_type]), value_bytes)
         if func_tag == self.TAG_DELETE_PROFILE:
             return _build_tlv(func_tag.to_bytes(2, "big"), id_tlv)
+        if self._esim_fields is not None:
+            from yggdrasim_common.esim_ports import ES10C_DISABLE, ES10C_ENABLE, profile_state_request
+
+            operation = ES10C_ENABLE if func_tag == self.TAG_ENABLE_PROFILE else ES10C_DISABLE
+            return profile_state_request(operation, id_tlv, self._esim_fields)
         ctx_tlv = _build_tlv(bytes([self.TAG_CTX_0]), id_tlv)
         refresh_required_tlv = _build_tlv(bytes.fromhex("81"), bytes.fromhex("00"))
         inner = ctx_tlv + refresh_required_tlv
@@ -4854,7 +5108,13 @@ class SCP11Console:
     def _build_store_data_apdu(self, payload: bytes, p1: int = 0x91, p2: int = 0x00, cla: int = 0x80) -> bytes:
         if len(payload) > MAX_SHORT_APDU_DATA:
             raise ValueError("Payload too long for single APDU. Use chunking path for large payloads.")
-        return bytes([cla, 0xE2, p1, p2, len(payload)]) + payload
+        # GSMA SGP.22 v3.1 clause 5.7.2 Table 47: an ES10x STORE DATA (P1 b1
+        # set, case 4) carries Le '00'; as case 3 a T=1 card may answer with
+        # its status alone.
+        apdu = bytes([cla, 0xE2, p1, p2, len(payload)]) + payload
+        if p1 & 0x01:
+            apdu += b"\x00"
+        return apdu
 
     def _store_data_cla(self) -> int:
         """Return the CLA the active ES10b logical channel needs (TS 102 221 v18.4 §10.1.1)."""
@@ -4876,7 +5136,7 @@ class SCP11Console:
         here on purpose: its rungs power-cycle the card, which would abandon a
         sequence the eUICC has already begun reassembling.
         """
-        plan = plan_chunked_apdus(payload, cla=self._store_data_cla(), ins=0xE2, p1_last=0x91)
+        plan = plan_chunked_apdus(payload, cla=self._store_data_cla(), ins=0xE2, p1_last=0x91, le=0x00)
         print(
             f"{self._style.cyan}[*] {log_name}: {len(payload)} bytes exceed a short "
             f"APDU; chaining {len(plan)} STORE DATA blocks.{self._style.end}"
@@ -4990,15 +5250,19 @@ class SCP11Console:
         if len(open_response) == 0:
             raise RuntimeError("Logical channel open did not return a channel number.")
         active_channel = int(open_response[0])
-        if active_channel <= 0 or active_channel > 3:
+        if active_channel <= 0 or active_channel > 19:
             raise RuntimeError(f"Unsupported logical channel returned by card: {active_channel}")
 
         try:
-            select_cla = active_channel & 0x03
+            # TS 102 221 v18.4 clause 10.1.1: '0X'/'8X' for channels 1 to 3,
+            # '4X'/'CX' for 4 to 19.
+            select_cla = cla_for_logical_channel(active_channel, base=0x00)
             aid = self.cfg.AID_ISD_R
             select_apdu = bytes([select_cla, 0xA4, 0x04, 0x00, len(aid)]) + aid
             self.apdu_channel.send(select_apdu, f"{log_name} [SELECT ISD-R CH{active_channel}]")
-            logical_apdu = self._build_store_data_apdu(payload, cla=(0x80 | active_channel))
+            logical_apdu = self._build_store_data_apdu(
+                payload, cla=cla_for_logical_channel(active_channel, base=0x80)
+            )
             return self.apdu_channel.send(logical_apdu, f"{log_name} [CH{active_channel}]")
         finally:
             try:
@@ -5016,7 +5280,7 @@ class SCP11Console:
         print(f"{self._style.yellow}[*] {log_name}: entering STK mode bootstrap.{self._style.end}")
         with redirect_stdout(io.StringIO()):
             self.apdu_channel.send(
-                bytes.fromhex("80AA000005A903840101"),
+                TERMINAL_CAPABILITY_LPAD_IPAD,
                 f"{log_name} [STK MODE TERMINAL CAPABILITY]",
             )
             aid = self.cfg.AID_ISD_R
@@ -5048,7 +5312,14 @@ class SCP11Console:
             self.apdu_channel.send(terminal_profile_apdu(), log_name)
             return
         _, sw1, sw2 = exchange(terminal_profile_apdu(), log_name)
-        drain_proactive_commands(exchange, sw1, sw2, log_name)
+        channel = self.apdu_channel
+
+        def owe_reset() -> None:
+            # The transport gives the reset before the next command (TS 102 223 V18.3 §6.4.7).
+            if hasattr(type(channel), "card_restart_owed"):
+                channel.card_restart_owed = "UICC Reset"
+
+        drain_proactive_commands(exchange, sw1, sw2, log_name, on_uicc_reset=owe_reset)
 
     def _decode_euicc_configured_data(self, raw_data: bytes) -> Dict[str, Any]:
         result: Dict[str, Any] = {
@@ -5258,11 +5529,12 @@ class SCP11Console:
             profile_name=profile_name,
             profile_policy_rules_hex=ppr_hex,
             additional_fields=additional_fields,
+            esim_port=_profile_esim_port(self._get_tag(parsed, 0x9F24)),
         )
 
     def _extract_additional_profile_fields(self, blob: bytes) -> List[Tuple[str, str]]:
         additional_fields: List[Tuple[str, str]] = []
-        skip_tags = {0x4F, 0x5A, 0x90, 0x91, 0x92, 0x95, 0x99, 0x9F70, 0xA0}
+        skip_tags = {0x4F, 0x5A, 0x90, 0x91, 0x92, 0x95, 0x99, 0x9F24, 0x9F70, 0xA0}
         for tag, value, constructed in self._parse_tlv_nodes(blob):
             if tag in skip_tags:
                 continue
@@ -5638,6 +5910,7 @@ class SCP11Console:
             aid=aid,
             fallback=fallback,
             fallback_allowed=fallback_allowed,
+            esim_port=_profile_esim_port(self._get_tag(parsed, 0x9F24)),
         )
 
     def _get_tag(self, parsed: Dict[int, Any], tag: int, default: Any = None) -> Any:

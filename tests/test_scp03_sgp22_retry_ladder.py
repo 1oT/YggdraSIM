@@ -77,19 +77,21 @@ class DummyTransport:
         self.calls.append(normalized)
         if normalized == "00A4040010A0000005591010FFFFFFFF8900000100":
             return b"", 0x90, 0x00
-        if normalized == "80E2910003BF2D00":
+        if normalized == "80E2910003BF2D0000":
             return b"", 0x69, 0x85
+        if normalized == "80AA00000AA9088100830107840101":
+            return b"", 0x90, 0x00
         if normalized == "0070000001":
             return b"\x01", 0x90, 0x00
         if normalized == "01A4040010A0000005591010FFFFFFFF8900000100":
             return b"", 0x90, 0x00
-        if normalized == "81E2910003BF2D00":
+        if normalized == "81E2910003BF2D0000":
             return bytes.fromhex(PROFILE_LIST_HEX), 0x90, 0x00
         if normalized == "0070800100":
             return b"", 0x90, 0x00
-        if normalized == "80E291001ABF3117A0124F10A0000005591010FFFFFFFF8900001100810100":
+        if normalized == "80E291001ABF3117A0124F10A0000005591010FFFFFFFF890000110081010000":
             return b"", 0x69, 0x85
-        if normalized == "81E291001ABF3117A0124F10A0000005591010FFFFFFFF8900001100810100":
+        if normalized == "81E291001ABF3117A0124F10A0000005591010FFFFFFFF890000110081010000":
             return bytes.fromhex("BF3103800100"), 0x90, 0x00
         raise AssertionError(f"Unexpected APDU: {apdu_hex}")
 
@@ -110,18 +112,18 @@ class StkBasicRetryTransport:
         self.calls.append(normalized)
         if normalized == "00A4040010A0000005591010FFFFFFFF8900000100":
             return b"", 0x90, 0x00
-        if normalized == "80E2910003BF2D00":
+        if normalized == "80E2910003BF2D0000":
             self.base_attempts += 1
             if self.base_attempts == 1:
                 return b"", 0x69, 0x85
             return bytes.fromhex(PROFILE_LIST_HEX), 0x90, 0x00
         if normalized == "0070000001":
             return b"", 0x68, 0x81
-        if normalized == "80AA000005A903840101":
+        if normalized == "80AA00000AA9088100830107840101":
             return b"", 0x90, 0x00
         if normalized == terminal_profile_apdu().hex().upper():
             return b"", 0x90, 0x00
-        if normalized == "81E2910003BF2D00":
+        if normalized == "81E2910003BF2D0000":
             return b"", 0x68, 0x81
         raise AssertionError(f"Unexpected APDU: {apdu_hex}")
 
@@ -148,7 +150,7 @@ class LostHandleTransport:
         self.calls.append(normalized)
         if normalized == "00A4040010A0000005591010FFFFFFFF8900000100":
             return b"", 0x90, 0x00
-        if normalized == "80E2910003BF2D00":
+        if normalized == "80E2910003BF2D0000":
             return b"", 0x69, 0x85
         raise AssertionError(f"Unexpected APDU: {apdu_hex}")
 
@@ -200,10 +202,11 @@ class Sgp22RetryLadderTests(unittest.TestCase):
             self.transport.calls,
             [
                 "00A4040010A0000005591010FFFFFFFF8900000100",
-                "80E2910003BF2D00",
+                "80E2910003BF2D0000",
+                "80AA00000AA9088100830107840101",
                 "0070000001",
                 "01A4040010A0000005591010FFFFFFFF8900000100",
-                "81E2910003BF2D00",
+                "81E2910003BF2D0000",
                 "0070800100",
             ],
         )
@@ -222,10 +225,11 @@ class Sgp22RetryLadderTests(unittest.TestCase):
             self.transport.calls,
             [
                 "00A4040010A0000005591010FFFFFFFF8900000100",
-                "80E291001ABF3117A0124F10A0000005591010FFFFFFFF8900001100810100",
+                "80E291001ABF3117A0124F10A0000005591010FFFFFFFF890000110081010000",
+                "80AA00000AA9088100830107840101",
                 "0070000001",
                 "01A4040010A0000005591010FFFFFFFF8900000100",
-                "81E291001ABF3117A0124F10A0000005591010FFFFFFFF8900001100810100",
+                "81E291001ABF3117A0124F10A0000005591010FFFFFFFF890000110081010000",
                 "0070800100",
             ],
         )
@@ -244,7 +248,7 @@ class Sgp22RetryLadderTests(unittest.TestCase):
             transport.calls,
             [
                 "00A4040010A0000005591010FFFFFFFF8900000100",
-                "80E2910003BF2D00",
+                "80E2910003BF2D0000",
             ],
         )
 
@@ -268,8 +272,9 @@ class Sgp22RetryLadderTests(unittest.TestCase):
 
         self.assertEqual(transport.reset_calls, 2)
         self.assertIn("LAB (DOMAIN-A 01)", manager.profile_cache)
-        self.assertIn("81E2910003BF2D00", transport.calls)
-        self.assertEqual(transport.calls[-1], "80E2910003BF2D00")
+        # The STK rung opens no channel, so it sends nothing on one.
+        self.assertNotIn("81E2910003BF2D0000", transport.calls)
+        self.assertEqual(transport.calls[-1], "80E2910003BF2D0000")
         self.assertIn("Lab (Domain-A 01)", output.getvalue())
 
     def test_profile_list_parser_handles_nested_sequence_profile_entries(self):

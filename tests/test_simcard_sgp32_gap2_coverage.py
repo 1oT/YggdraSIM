@@ -31,6 +31,7 @@ from SIMCARD.state import SimEimEntry, SimProfileEntry
 from SIMCARD.utils import read_tlv, tlv
 
 from tests.test_simcard_sgp32_load_euicc_package import _build_state_with_test_eim
+from tests.test_simcard_server_authentication import DP_AUTH_ROLE, _root_ca, _server_certificate
 
 
 def _peel(response: bytes) -> tuple[bytes, bytes]:
@@ -46,6 +47,7 @@ class _Gap2Base(unittest.TestCase):
 
 
 class ImmediateEnableTests(_Gap2Base):
+    # tests/test_simcard_immediate_enable.py covers the clause; these keep the gap pass's three paths.
     def _seed_two_profiles(self) -> tuple[SimProfileEntry, SimProfileEntry]:
         # The default state ships exactly one profile; promote it to
         # "enabled" and append a fresh disabled candidate so the
@@ -65,9 +67,18 @@ class ImmediateEnableTests(_Gap2Base):
         self.state.profiles.append(candidate)
         return active, candidate
 
+    def _end_installation(self, profile: SimProfileEntry, *, granted: bool) -> None:
+        # What the final ES10b.LoadBoundProfilePackage leaves behind: the installed Profile and the
+        # grant AuthenticateServer recorded for it (SGP.32 v1.2 §5.9.6, §5.9.15).
+        ci, ci_key = _root_ca("Test CI")
+        self.state.sgp_session.smdp_certificate, _key = _server_certificate(ci, ci_key, role_oid=DP_AUTH_ROLE)
+        self.state.sgp_session.immediate_enable_granted = granted
+        self.logic._deliver_installation_result(success=True, profile=profile)
+
     def test_returns_immediate_enable_not_available_when_flag_unset(self) -> None:
-        self._seed_two_profiles()
+        _active, candidate = self._seed_two_profiles()
         self.state.immediate_enable_flag = False
+        self._end_installation(candidate, granted=False)
 
         response, sw1, sw2 = self.logic.handle_store_data(bytes.fromhex("BF5A030101FF"))
 
@@ -75,7 +86,7 @@ class ImmediateEnableTests(_Gap2Base):
         self.assertEqual(response[:2], b"\xBF\x5A")
         self.assertIn(b"\x80\x01\x01", response)
 
-    def test_returns_no_session_context_when_no_disabled_candidate(self) -> None:
+    def test_returns_no_session_context_without_a_preceding_load_bound_profile_package(self) -> None:
         for profile in self.state.profiles:
             profile.state = "enabled"
         self.state.immediate_enable_flag = True
@@ -87,6 +98,7 @@ class ImmediateEnableTests(_Gap2Base):
     def test_swaps_enabled_profile_with_pending_candidate(self) -> None:
         active, candidate = self._seed_two_profiles()
         self.state.immediate_enable_flag = True
+        self._end_installation(candidate, granted=True)
 
         response, sw1, sw2 = self.logic.handle_store_data(bytes.fromhex("BF5A030101FF"))
 

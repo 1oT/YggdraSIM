@@ -32,6 +32,7 @@ __all__ = [
     "MAX_SHORT_APDU_DATA",
     "ChunkedApdu",
     "cla_for_logical_channel",
+    "get_response_cla",
     "is_complete_ber_tlv",
     "logical_channel_from_cla",
     "plan_chunked_apdus",
@@ -99,6 +100,25 @@ def cla_for_logical_channel(channel: int, base: int = 0x80) -> int:
     return (root & 0xB0) | 0x40 | (number - 4)
 
 
+def get_response_cla(command_cla: int) -> int:
+    """Return the GET RESPONSE class for a command sent with *command_cla*.
+
+    The logical channel is kept and command-specific class bits are cleared:
+    TS 102 221 v18.4 Table 10.5 lists GET RESPONSE with CLA '0X', '4X' or
+    '6X', so proprietary ('8X', 'CX') and secure messaging bits are dropped,
+    and a channel from 4 to 19 stays in the '4X' form of clause 10.1.1. A GSM
+    SIM answers class 'A0' commands with '9Fxx' and expects the GET RESPONSE
+    in the same class (TS 51.011 v4.15 clause 9.2 and clause 9.4.1; TS 102
+    221 Table 10.3 codes 'AX' as for '0X').
+    """
+    cla = int(command_cla) & 0xFF
+    if (cla & 0xE0) == 0xA0:
+        return 0xA0 | (cla & 0x03)
+    if cla & 0x40:
+        return 0x40 | (cla & 0x0F)
+    return cla & 0x03
+
+
 def plan_chunked_apdus(
     payload: bytes,
     *,
@@ -118,15 +138,12 @@ def plan_chunked_apdus(
     are carried unchanged. Block numbers start at *p2_start* and wrap at 'FF'
     (GPC v2.3.1 §11.6.2.2).
 
-    *le* is appended to every block when given, and the block sequence
-    deliberately differs from the single-APDU paths on it. Table 11-88 calls
-    for Le '00' whenever P1.b1 is set, which is what
-    ``GlobalPlatformManager.store_data`` and the STORE DATA wizard do for an
-    explicitly given P1; an observed ES10x transfer instead sends P1 '91'
-    with no Le at all. Omitting it is safe because SGP.22 v3.1 §5.7.2
-    retrieves a response longer than the block through the '61xx' chain
-    rather than through Le, so the ES10x callers here pass no *le*. Pass
-    ``le=0x00`` if a card ever rejects the shorter framing.
+    *le* is appended to every block when given. GPC v2.4 Table 11-89 makes
+    a block whose P1 b1 is set an ISO case 4 command, and SGP.22 v3.1 clause
+    5.7.2 Table 47 codes Le '00' on every ES10x block, '11' and '91' alike:
+    an ES10x caller passes ``le=0x00``. Without it the block is case 3 (TS
+    102 221 v18.4 Table 10.2) and a T=1 card may return its status alone;
+    over T=0 the reader drops Le and the answer comes by '61xx' either way.
     """
     data = bytes(payload)
     size = int(chunk_size)
@@ -227,6 +244,11 @@ def plan_oversized_command(
     :data:`BLOCK_CHAINED_INSTRUCTIONS`, which is passed through untouched so
     an extended-length command still reaches a card that declared support for
     one (TS 102 221 v18.4 §10.1.3).
+
+    An extended command that ends in a two-octet Le (ISO/IEC 7816-4 clause
+    5.1, case 4E) is a case 4 command, and so is every block it becomes: each
+    carries the short Le of the same request ('0000' and anything from 256 up
+    read as '00'), unless *le* names one.
     """
     raw = bytes(command)
     if len(raw) == 0:
@@ -245,7 +267,7 @@ def plan_oversized_command(
                     p1_last=p1,
                     p2_start=p2,
                     chunk_size=chunk_size,
-                    le=le,
+                    le=le if le is not None else _extended_le_as_short(body),
                 )
 
     if len(raw) > MAX_SHORT_APDU_DATA and is_complete_ber_tlv(raw):
@@ -263,6 +285,24 @@ def plan_oversized_command(
 def _is_block_chained_cla(cla: int) -> bool:
     value = int(cla) & 0xFF
     return any(low <= value <= high for low, high in _BLOCK_CHAINED_CLA_RANGES)
+
+
+def _extended_le_as_short(body: bytes) -> Optional[int]:
+    """The short Le for the blocks of an extended case 4 command, or None for case 3.
+
+    *body* is everything after CLA INS P1 P2: '00', Lc in two octets, the
+    data and, for case 4E, Le in two octets, where '0000' asks for 65536
+    (ISO/IEC 7816-4 clause 5.1). A short block asks for at most 256, '00'.
+    """
+    if len(body) < 3 or body[0] != 0x00:
+        return None
+    declared = int.from_bytes(body[1:3], "big")
+    if len(body) != 3 + declared + 2:
+        return None
+    wanted = int.from_bytes(body[-2:], "big")
+    if wanted == 0 or wanted >= 256:
+        return 0x00
+    return wanted
 
 
 def _oversized_data_field(body: bytes) -> Optional[bytes]:

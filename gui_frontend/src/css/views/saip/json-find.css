@@ -1,0 +1,92 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 1oT OÜ. Authored by Hampus Hellsberg.
+ */
+
+/* Text search in a JSON box (saipJsonFindWrap). The find row sits above
+   the box. A textarea's matches are drawn in a backdrop that mirrors its
+   text behind it, so a mark there has no padding and no text colour of its
+   own: the textarea's characters stay on top. */
+.saip-json-find-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.saip-json-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.saip-json-find-wrap:has(> .saip-json-find-stage > .saip-json-find-box[hidden]) > .saip-json-find {
+  display: none;
+}
+
+.saip-json-find > .saip-json-find-input {
+  flex: 0 1 220px;
+  min-width: 120px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.saip-json-find > .saip-json-find-input:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.saip-json-find-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+
+.saip-json-find-stage {
+  position: relative;
+  min-width: 0;
+}
+
+.saip-json-find-backdrop {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+  color: transparent;
+}
+
+.saip-json-find-box.is-finding {
+  position: relative;
+  background: transparent;
+}
+
+.saip-json-find-hit {
+  padding: 0;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
+  color: inherit;
+}
+
+.saip-json-find-hit.is-current {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.saip-json-find-backdrop .saip-json-find-hit {
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+  color: transparent;
+}
+
+.saip-json-find-backdrop .saip-json-find-hit.is-current {
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+  color: transparent;
+}

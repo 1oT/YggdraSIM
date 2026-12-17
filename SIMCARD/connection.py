@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import threading
 import weakref
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from SIMCARD.engine import SimulatedSimCardEngine
@@ -37,6 +39,8 @@ _VALIDATION_LEASE_OWNER: weakref.ReferenceType[Any] | None = None
 # engine they were handed, so they compare generations to notice a rebuild
 # instead of going on mutating the abandoned instance.
 _SHARED_ENGINE_GENERATION = 0
+# Stands for an in-process tool in the validation-lease check: never the lease owner.
+_IN_PROCESS_TOOL = object()
 
 
 def _validation_lease_owner_locked() -> Any | None:
@@ -100,6 +104,28 @@ def get_shared_engine() -> SimulatedSimCardEngine:
             _SHARED_ENGINE_GENERATION += 1
         engine = _SHARED_ENGINE
     return engine
+
+
+@contextmanager
+def shared_engine_locked() -> Iterator[SimulatedSimCardEngine]:
+    """The shared engine under the lock every connection facade takes, without a reset.
+
+    For in-process tools that send to the simulated card without a PC/SC-shaped
+    facade (the MCP simulator tools, CardClone, ApduFuzz): they take turns with
+    the facades and are refused while a read-only validation session holds the
+    card, as a facade is.
+    """
+    engine = get_shared_engine()
+    with _SHARED_ENGINE_LOCK:
+        _assert_validation_access_locked(_IN_PROCESS_TOOL)
+        yield engine
+
+
+def transmit_shared(apdu: bytes) -> tuple[bytes, int, int]:
+    """Send one APDU to the shared simulated card under its lock; no reset."""
+    with shared_engine_locked() as engine:
+        data, sw1, sw2 = engine.transmit(bytes(apdu))
+    return bytes(data), int(sw1), int(sw2)
 
 
 class SimulatedCardConnection:

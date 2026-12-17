@@ -30,7 +30,8 @@ from cryptography.x509.oid import NameOID
 from SCP11.eim_local.engine import compact as compact_forms
 from SCP11.eim_local.engine import codec
 from SCP11.eim_local.engine.esipa import handle_asn1
-from SCP11.eim_local.engine.indirect import IndirectRelay, activation_code_fields
+from SCP11.eim_local.engine.catalogue import OperationError
+from SCP11.eim_local.engine.indirect import IndirectRelay, activation_code_fields, corrupt_first_protected_segment
 from SCP11.eim_local.engine.service import STATE_ERROR, STATE_SUCCESS, LocalEim, OperationRequest
 from SCP11.eim_local.engine.smdp import euicc_eid
 from SCP11.live.indirect_download import EsipaProfileProvider
@@ -299,6 +300,62 @@ class RelayTests(unittest.TestCase):
         self.assertTrue(any(event.startswith("indirect: InitiateAuthentication relayed") for event in events))
         self.assertIn("indirect: ProfileInstallationResult forwarded to smdpp.example.test", events)
 
+    def _package_with_segments(self) -> bytes:
+        # SGP.22 v3.1 §2.5.4: initialiseSecureChannel, then the '86' segments inside 'A3'.
+        return tlv(b"\xBF\x36", tlv(b"\xBF\x23", b"\x00" * 4) + tlv(b"\xA0", tlv(b"\x87", b"\x11" * 12))
+                   + tlv(b"\xA3", tlv(b"\x86", b"\x22" * 20 + b"\x5A") + tlv(b"\x86", b"\x33" * 20)))
+
+    def test_corrupt_bpp_changes_the_last_octet_of_the_first_86_segment_it_relays(self) -> None:
+        operation = self.engine.submit([OperationRequest(
+            eid=EID, type="PROFILE_DOWNLOAD_TRIGGER",
+            params={"activation_code": "1$smdpp.example.test$MID-9", "indirect": True, "corrupt_bpp": True},
+        )])[0]
+        served = _serve_download(self.engine, self.capabilities)
+        self.assertEqual(served.operation.id, operation.id)
+        transaction_id = bytes.fromhex(operation.transaction_id)
+        self._initiate(transaction_id)
+        self.relay.handle(esipa.encode_authenticate_client_request(
+            SMDP_TX, bytes.fromhex("BF3817A115801000112233445566778899AABBCCDDEEFF020107")))
+        original = self._package_with_segments()
+        with mock.patch.object(self.smdp, "get_bound_profile_package", return_value=GetBoundProfilePackageResponse(
+                bound_profile_package=_b64(original))):
+            package = esipa.decode_get_bound_profile_package_response(self.relay.handle(
+                esipa.encode_get_bound_profile_package_request(
+                    SMDP_TX, bytes.fromhex("BF2117A115801000112233445566778899AABBCCDDEEFF02017F"))))
+        self.assertEqual(len(package), len(original))
+        differing = [index for index in range(len(original)) if package[index] != original[index]]
+        self.assertEqual(differing, [original.index(b"\x5A")])
+        self.assertEqual(package[differing[0]], 0x5A ^ 0xFF)
+        events = [entry["event"] for entry in self.engine.operation(operation.id).history]
+        self.assertIn("indirect: corrupt_bpp: first '86' segment (23 bytes) last octet 5A -> A5", events)
+
+    def test_a_download_without_corrupt_bpp_is_relayed_unchanged(self) -> None:
+        _operation_id, transaction_id, _package = self._served_download()
+        self._initiate(transaction_id)
+        original = self._package_with_segments()
+        with mock.patch.object(self.smdp, "get_bound_profile_package", return_value=GetBoundProfilePackageResponse(
+                bound_profile_package=_b64(original))):
+            package = esipa.decode_get_bound_profile_package_response(self.relay.handle(
+                esipa.encode_get_bound_profile_package_request(
+                    SMDP_TX, bytes.fromhex("BF2117A115801000112233445566778899AABBCCDDEEFF02017F"))))
+        self.assertEqual(package, original)
+
+    def test_corrupt_bpp_without_indirect_is_refused(self) -> None:
+        with self.assertRaises(OperationError):
+            self.engine.submit([OperationRequest(
+                eid=EID, type="PROFILE_DOWNLOAD_TRIGGER",
+                params={"activation_code": "1$smdpp.example.test$MID-9", "corrupt_bpp": True},
+            )])
+            _serve_download(self.engine, self.capabilities)
+
+    def test_corrupt_first_protected_segment_reads_only_a_bound_profile_package(self) -> None:
+        self.assertEqual(corrupt_first_protected_segment(tlv(b"\xBF\x36", b"\x00" * 8))[1], None)
+        self.assertEqual(corrupt_first_protected_segment(tlv(b"\xBF\x37", tlv(b"\x86", b"\x01" * 4)))[1], None)
+        with self.assertRaises(ValueError):
+            corrupt_first_protected_segment(b"")
+        with self.assertRaises(ValueError):
+            corrupt_first_protected_segment(bytes.fromhex("BF3605A3"))
+
     def test_an_ipa_with_ctx_params1_generation_gets_them_from_the_eim(self) -> None:
         # ipaFeatures bits 0-3, eimCtxParams1Generation included (SGP.32 v1.3 §4.1, p.106).
         device_info = tlv(b"\x80", bytes.fromhex("35290611")) + tlv(b"\xA1", b"")
@@ -384,6 +441,92 @@ class RelayTests(unittest.TestCase):
             self.relay.handle(esipa.encode_cancel_session_request(unknown, bytes.fromhex("BF4103810105"))),
             esipa.encode_cancel_session_error(1))
 
+    def test_an_es9_status_reaches_the_ipa_as_its_esipa_value(self) -> None:
+        # SGP.22 v2.7 §5.6.3 Table 43: 8.2.6 / 3.8 (Matching ID refused) is matchingIdRefused(6) in
+        # AuthenticateClientErrorEsipa, not undefinedError: the IPA, and the operator, learn why it failed.
+        from SCP11.live.es9_client import Es9StatusError
+
+        operation_id, transaction_id, _package = self._served_download()
+        self._initiate(transaction_id)
+        refusal = Es9StatusError("ES9 operation failed: Failed (8.2.6 / 3.8)", endpoint="authenticateClient",
+                                 status="Failed", subject_code="8.2.6", reason_code="3.8",
+                                 detail="Refused: Matching ID")
+        with mock.patch.object(self.smdp, "authenticate_client", side_effect=refusal):
+            answer = self.relay.handle(esipa.encode_authenticate_client_request(
+                SMDP_TX, bytes.fromhex("BF3817A115801000112233445566778899AABBCCDDEEFF020107")))
+        self.assertEqual(answer, esipa.encode_authenticate_client_error(6))
+        self.assertEqual(esipa.AUTHENTICATE_CLIENT_ERRORS[6], "matchingIdRefused")
+        failed = self.engine.operation(operation_id)
+        self.assertIn("answered error 6", " ".join(entry["event"] for entry in failed.history))
+
+    # SGP.32 v1.2 §6.3.2.2 and §6.3.2.3 give a download order that expired as 6 in
+    # GetBoundProfilePackageErrorEsipa and no value of its own in AuthenticateClientErrorEsipa; v1.3 gives it
+    # as 18 in the latter and deprecates 6. The relay answers by the version the EUICCInfo2 on record declares.
+    EXPIRED_BY_VERSION = (((1, 2, 0), 127, 6), ((1, 3, 0), 18, 127))
+
+    def _expired(self, endpoint: str) -> Exception:
+        from SCP11.live.es9_client import Es9StatusError
+
+        return Es9StatusError("ES9 operation failed: Failed (8.8.5 / 4.10)", endpoint=endpoint, status="Failed",
+                              subject_code="8.8.5", reason_code="4.10", detail="Download order expired")
+
+    def _download_declaring(self, version: tuple[int, int, int]) -> int:
+        operation_id, transaction_id, _package = self._served_download()
+        # iotSpecificInfo [20] iotVersion [0] of EUICCInfo2 (SGP.32 v1.2 §5.9.2), put on record after the IPA
+        # data the download began with, and read by the relay at InitiateAuthentication.
+        info2 = tlv(b"\xBF\x22", tlv(b"\xB4", tlv(b"\xA0", tlv(b"\x04", bytes(version)))))
+        _declare_capabilities(self.engine, "", euicc_info2_hex=info2.hex().upper())
+        self._initiate(transaction_id)
+        return operation_id
+
+    def test_an_expired_order_at_authenticate_client_takes_the_value_of_the_declared_version(self) -> None:
+        response = bytes.fromhex("BF3817A115801000112233445566778899AABBCCDDEEFF020107")
+        for version, expected, _at_package in self.EXPIRED_BY_VERSION:
+            with self.subTest(version=version):
+                operation_id = self._download_declaring(version)
+                with mock.patch.object(self.smdp, "authenticate_client",
+                                       side_effect=self._expired("authenticateClient")):
+                    answer = self.relay.handle(esipa.encode_authenticate_client_request(SMDP_TX, response))
+                self.assertEqual(answer, esipa.encode_authenticate_client_error(expected))
+                self.engine.cancel(operation_id)
+
+    def test_an_expired_order_at_get_bound_profile_package_takes_the_value_of_the_declared_version(self) -> None:
+        response = bytes.fromhex("BF3817A115801000112233445566778899AABBCCDDEEFF020107")
+        prepare = bytes.fromhex("BF2117A115801000112233445566778899AABBCCDDEEFF02017F")
+        for version, _at_authenticate, expected in self.EXPIRED_BY_VERSION:
+            with self.subTest(version=version):
+                operation_id = self._download_declaring(version)
+                esipa.decode_authenticate_client_response(
+                    self.relay.handle(esipa.encode_authenticate_client_request(SMDP_TX, response)))
+                with mock.patch.object(self.smdp, "get_bound_profile_package",
+                                       side_effect=self._expired("getBoundProfilePackage")):
+                    answer = self.relay.handle(esipa.encode_get_bound_profile_package_request(SMDP_TX, prepare))
+                self.assertEqual(answer, esipa.encode_get_bound_profile_package_error(expected))
+                self.engine.cancel(operation_id)
+
+    def test_a_transport_failure_reaches_the_ipa_as_undefined_error(self) -> None:
+        _operation_id, transaction_id, _package = self._served_download()
+        self._initiate(transaction_id)
+        with mock.patch.object(self.smdp, "authenticate_client", side_effect=OSError("connection reset")):
+            answer = self.relay.handle(esipa.encode_authenticate_client_request(
+                SMDP_TX, bytes.fromhex("BF3817A115801000112233445566778899AABBCCDDEEFF020107")))
+        self.assertEqual(answer, esipa.encode_authenticate_client_error(esipa.UNDEFINED_ERROR))
+
+    def test_each_relayed_step_names_its_euicc_and_operation_for_the_exchange_record(self) -> None:
+        from SCP11.eim_local.engine.traffic import Verdict
+
+        operation_id, transaction_id, _package = self._served_download()
+        first, second, third = Verdict(), Verdict(), Verdict()
+        self.relay.handle(esipa.encode_initiate_authentication_request(esipa.InitiateAuthenticationRequest(
+            euicc_challenge=b"\x01" * 16, euicc_info1=bytes.fromhex("BF2000"), eim_transaction_id=transaction_id,
+        )), verdict=first)
+        self.relay.handle(esipa.encode_authenticate_client_request(
+            SMDP_TX, bytes.fromhex("BF3817A115801000112233445566778899AABBCCDDEEFF020107")), verdict=second)
+        self.relay.handle(esipa.encode_get_bound_profile_package_request(
+            SMDP_TX, bytes.fromhex("BF2117A115801000112233445566778899AABBCCDDEEFF02017F")), verdict=third)
+        for verdict in (first, second, third):
+            self.assertEqual((verdict.eid, verdict.operation_id), (EID, operation_id))
+
     def test_the_ipa_provider_runs_against_the_relay(self) -> None:
         _operation_id, transaction_id, _package = self._served_download()
         relay = self.relay
@@ -425,8 +568,51 @@ def _raw_signature(key: ec.EllipticCurvePrivateKey, data: bytes) -> bytes:
     return r.to_bytes(32, "big") + s.to_bytes(32, "big")
 
 
+class _Sent(Exception):
+    """Stops a provider call once its ESipa request body is recorded."""
+
+
+class TransactionIdLengthTests(unittest.TestCase):
+    """SGP.22 v2.7 §2.4a.1.0: TransactionId is 1 to 16 octets; the provider hands it out as hex and reads it back."""
+
+    def test_every_length_reads_back_as_the_octets_handed_out(self) -> None:
+        from SCP11.live.indirect_download import _transaction_id
+
+        for size in range(1, 17):
+            octets = b"\x01" + b"\x00" * (size - 1)
+            for text in (octets.hex().upper(), octets.hex()):
+                self.assertEqual(_transaction_id(text), octets, text)
+        # A form that is not hex still reads as base64.
+        self.assertEqual(_transaction_id(_b64(b"\xAA" * 12)), b"\xAA" * 12)
+
+    def test_an_eight_octet_transaction_id_goes_out_as_issued(self) -> None:
+        # The 16 hex digits of an 8-octet transactionId also read as base64 (12 other octets).
+        issued = bytes.fromhex("0100000000000977")
+        sent: list[bytes] = []
+
+        class Client:
+            def post_esipa(self, eim_fqdn: str, body: bytes, pinned: bytes = b"") -> bytes:
+                sent.append(body)
+                raise _Sent()
+
+        provider = EsipaProfileProvider(Client(), eim_fqdn="eim.example.test")
+        hex_id = issued.hex().upper()
+        with self.assertRaises(_Sent):
+            provider.authenticate_client(AuthenticateClientRequest(
+                transaction_id=hex_id, authenticate_server_response=_b64(bytes.fromhex("BF3800")), smdp_address=""))
+        with self.assertRaises(_Sent):
+            provider.get_bound_profile_package(GetBoundProfilePackageRequest(
+                transaction_id=hex_id, prepare_download_response=_b64(bytes.fromhex("BF2100")), smdp_address=""))
+        with self.assertRaises(_Sent):
+            provider.cancel_session(CancelSessionRequest(
+                transaction_id=hex_id, cancel_session_response=_b64(bytes.fromhex("BF4103810105"))))
+        self.assertEqual(esipa.decode_authenticate_client_request(sent[0])[0], issued)
+        self.assertEqual(esipa.decode_get_bound_profile_package_request(sent[1])[0], issued)
+        self.assertEqual(esipa.decode_cancel_session_request(sent[2])[0], issued)
+
+
 SIGNING_PKID = b"\xF5" * 20
-EUICC_INFO1 = tlv(b"\xBF\x20", tlv(b"\x82", bytes.fromhex("020300")) + tlv(b"\xA9", tlv(b"\x04", SIGNING_PKID))
+EUICC_INFO1 =tlv(b"\xBF\x20", tlv(b"\x82", bytes.fromhex("020300")) + tlv(b"\xA9", tlv(b"\x04", SIGNING_PKID))
                   + tlv(b"\xAA", tlv(b"\x04", SIGNING_PKID)))
 OLD_EXT, NEW_EXT = bytes.fromhex("810100820400010000"), bytes.fromhex("8101008204000100FF8302F000")
 

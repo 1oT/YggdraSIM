@@ -774,6 +774,10 @@ class LiveSplitTests(unittest.TestCase):
             main_wrapper._dispatch_main_menu_choice("9C")
         mocked_ota_script.assert_called_once_with()
 
+        with mock.patch.object(main_wrapper, "run_ota_local") as mocked_ota_local:
+            main_wrapper._dispatch_main_menu_choice("2b")
+        mocked_ota_local.assert_called_once_with()
+
     def test_main_menu_legacy_numeric_choices_remain_compatible(self):
         with mock.patch.object(main_wrapper, "run_scp11_live") as mocked_live:
             main_wrapper._dispatch_main_menu_choice("3")
@@ -946,7 +950,7 @@ class LiveSplitTests(unittest.TestCase):
         self.assertIn("INIT: TERMINAL CAPABILITY", call_names)
         self.assertEqual(
             apdu_channel.send_calls[0][1],
-            bytes.fromhex("80AA000005A903840101"),
+            bytes.fromhex("80AA00000AA9088100830107840101"),
         )
 
     def test_live_phase_connect_bootstraps_logical_channel_when_enabled(self):
@@ -967,7 +971,7 @@ class LiveSplitTests(unittest.TestCase):
         self.assertIn("INIT: TERMINAL CAPABILITY", all_names)
         self.assertIn("INIT: OPEN LOGICAL CHANNEL", all_names)
         self.assertIn("INIT: SELECT ISD-R CH1", all_names)
-        self.assertEqual(apdu_channel.send_calls[0][1], bytes.fromhex("80AA000005A903840101"))
+        self.assertEqual(apdu_channel.send_calls[0][1], bytes.fromhex("80AA00000AA9088100830107840101"))
         open_channel_call = next(call for call in apdu_channel.send_calls if call[0] == "INIT: OPEN LOGICAL CHANNEL")
         self.assertEqual(open_channel_call[1], bytes.fromhex("0070000000"))
         select_isd_r_ch1_call = next(call for call in apdu_channel.send_calls if call[0] == "INIT: SELECT ISD-R CH1")
@@ -1224,7 +1228,7 @@ class LiveSplitTests(unittest.TestCase):
         self.assertEqual(relay_calls[0][1][0], 0x80)
         self.assertEqual(relay_calls[0][1][1], 0xE2)
         self.assertEqual(relay_calls[0][1][2], 0x91)
-        self.assertEqual(relay_calls[0][1][5:], signed_package)
+        self.assertEqual(relay_calls[0][1][5:5 + relay_calls[0][1][4]], signed_package)
 
     def test_live_profile_state_package_chunks_large_signed_bf51(self):
         signed_package = wrap_tlv(
@@ -1271,7 +1275,7 @@ class LiveSplitTests(unittest.TestCase):
         self.assertEqual(relay_calls[-1][1][2], 0x91)
         self.assertEqual([call[1][3] for call in relay_calls], list(range(len(relay_calls))))
         self.assertTrue(all(call[1][4] <= 0xFF for call in relay_calls))
-        self.assertEqual(b"".join(call[1][5:] for call in relay_calls), signed_package)
+        self.assertEqual(b"".join(call[1][5:5 + call[1][4]] for call in relay_calls), signed_package)
 
     def test_live_eim_poll_request_uses_init_banner_metadata_cache(self):
         class NoReadApduChannel:
@@ -2091,34 +2095,34 @@ class LiveSplitTests(unittest.TestCase):
         self.assertEqual(load_calls[1][0], "DOWNLOAD: LoadBoundProfilePackage [2/7] [Block 0]")
         self.assertEqual(
             load_calls[1][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(wrap_tlv("A0", a0_member))]) + wrap_tlv("A0", a0_member),
+            bytes([0x80, 0xE2, 0x91, 0x00, len(wrap_tlv("A0", a0_member))]) + wrap_tlv("A0", a0_member) + b"\x00",
         )
         a1_header = bytes.fromhex("A1") + encode_der_length(len(a1_member))
         self.assertEqual(load_calls[2][0], "DOWNLOAD: LoadBoundProfilePackage [3/7] [Block 0]")
         self.assertEqual(
             load_calls[2][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(a1_header)]) + a1_header,
+            bytes([0x80, 0xE2, 0x91, 0x00, len(a1_header)]) + a1_header + b"\x00",
         )
         self.assertEqual(load_calls[3][0], "DOWNLOAD: LoadBoundProfilePackage [4/7] [Block 0]")
         self.assertEqual(
             load_calls[3][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(a1_member)]) + a1_member,
+            bytes([0x80, 0xE2, 0x91, 0x00, len(a1_member)]) + a1_member + b"\x00",
         )
         a3_header = bytes.fromhex("A3") + encode_der_length(len(a3_first_member + a3_second_member))
         self.assertEqual(load_calls[4][0], "DOWNLOAD: LoadBoundProfilePackage [5/7] [Block 0]")
         self.assertEqual(
             load_calls[4][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(a3_header)]) + a3_header,
+            bytes([0x80, 0xE2, 0x91, 0x00, len(a3_header)]) + a3_header + b"\x00",
         )
         self.assertEqual(load_calls[5][0], "DOWNLOAD: LoadBoundProfilePackage [6/7] [Block 0]")
         self.assertEqual(
             load_calls[5][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(a3_first_member)]) + a3_first_member,
+            bytes([0x80, 0xE2, 0x91, 0x00, len(a3_first_member)]) + a3_first_member + b"\x00",
         )
         self.assertEqual(load_calls[6][0], "DOWNLOAD: LoadBoundProfilePackage [7/7] [Block 0]")
         self.assertEqual(
             load_calls[6][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(a3_second_member)]) + a3_second_member,
+            bytes([0x80, 0xE2, 0x91, 0x00, len(a3_second_member)]) + a3_second_member + b"\x00",
         )
 
     def test_live_decode_prepare_download_response_extracts_nested_euicc_otpk_raw(self):

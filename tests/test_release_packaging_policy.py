@@ -481,11 +481,11 @@ class ReleaseMetadataTests(unittest.TestCase):
         # from project_version() would restate validate_tag's own comparison
         # and pass even with the function gutted. Bump them with the release.
         self.assertEqual(
-            release_validation.validate_tag(REPO_ROOT, "v2.3.0"),
-            "2.3.0",
+            release_validation.validate_tag(REPO_ROOT, "v3.0.0"),
+            "3.0.0",
         )
         with self.assertRaises(release_validation.ReleaseValidationError):
-            release_validation.validate_tag(REPO_ROOT, "v2.3.1")
+            release_validation.validate_tag(REPO_ROOT, "v3.0.1")
 
     def test_archive_listing_scan_matches_real_directory_components(self) -> None:
         listing = (
@@ -627,7 +627,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         with (REPO_ROOT / "uv.lock").open("rb") as handle:
             lock = tomllib.load(handle)
         pysim = next(item for item in lock["package"] if item["name"] == "pysim")
-        self.assertIn("3322531ecb506956dbbb13bb9122152fac7db47e", pysim["source"]["git"])
+        self.assertIn("8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9", pysim["source"]["git"])
         registry_packages = [
             item
             for item in lock["package"]
@@ -649,7 +649,7 @@ class ReleaseMetadataTests(unittest.TestCase):
             item["name"]: item["value"] for item in pysim.get("properties", [])
         }
         self.assertIn(
-            "3322531ecb506956dbbb13bb9122152fac7db47e",
+            "8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9",
             properties["yggdrasim:lock-source:git"],
         )
 
@@ -657,7 +657,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         requirements = (REPO_ROOT / "requirements.txt").read_text(encoding="utf-8")
         self.assertNotIn("\npyudev", requirements)
         self.assertIn(
-            "pysim.git@3322531ecb506956dbbb13bb9122152fac7db47e",
+            "pysim.git@8b5cde669f0cdb2d2bf4abba4abfb0ffd1f3e8e9",
             requirements.casefold(),
         )
 

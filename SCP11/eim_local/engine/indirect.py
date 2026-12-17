@@ -21,9 +21,13 @@ here: the IPA's InitiateAuthentication names the operation's eimTransactionId,
 and the Activation Code (SGP.22 v3.1 §4.1) gives the SM-DP+ address, the
 Matching ID and the optional SM-DP+ OID. As step 10 requires, the eIM checks
 serverAddress (smdpAddressMismatch) and that OID (smdpOidMismatch); an unknown
-eimTransactionId is invalidEimTransactionId. Any other failure is answered
-undefinedError(127) and its cause goes to the service log and the operation's
-timeline.
+eimTransactionId is invalidEimTransactionId. A function execution status the
+SM-DP+ or SM-DS answered is passed on as the ESipa error value its row has in
+the SGP.22 v2.7 tables (``esipa_status_codes``: 8.2.6 / 3.8 at
+AuthenticateClient is matchingIdRefused); a status without a value there, and
+any other failure, is answered undefinedError(127). The cause goes to the
+service log and the operation's timeline either way, and each step names its
+eUICC and operation on the exchange record.
 
 For an IPA whose IPA Capabilities (read with an IPA data request, the record's
 ``ipa_capabilities_hex``) declare minimizeEsipaBytes, the eIM restores the
@@ -55,6 +59,7 @@ from SCP11.live.models import (
     InitiateAuthenticationResponse,
 )
 from SCP11.shared import esipa_download as esipa
+from SCP11.shared import esipa_status_codes
 from SCP11.shared.ber_tlv import read_ber_tlv, read_single_ber_tlv
 
 MAX_SESSIONS = 64
@@ -63,6 +68,67 @@ _FAILURES = (RuntimeError, ValueError, OSError, LookupError)
 
 def _b64(value: bytes) -> str:
     return base64.b64encode(bytes(value)).decode("ascii")
+
+
+def _esipa_failure(function: str, error: BaseException, euicc_info2: bytes = b"") -> int:
+    """The ESipa error for a failed ES9+' or ES11' call: the value of the status code the SM-DP+ or SM-DS
+    named (SGP.32 v1.3 §5.14.1-§5.14.3, §5.14.8: the same error codes), undefinedError (127) without one.
+
+    *euicc_info2* is the eUICC's EUICCInfo2 on record: the version it declares there picks the value of
+    the rows SGP.32 v1.2 and v1.3 answer differently (``esipa_status_codes.VERSION_VALUES``).
+    """
+    subject = str(getattr(error, "subject_code", "") or "")
+    reason = str(getattr(error, "reason_code", "") or "")
+    status = getattr(error, "status", None)
+    if not subject and status is not None and not isinstance(status, str):
+        # The local SM-DS raises SmdsError, whose status is the row of its own table.
+        subject = str(getattr(status, "subject_code", "") or "")
+        reason = str(getattr(status, "reason_code", "") or "")
+    if not subject or not reason:
+        return esipa.UNDEFINED_ERROR
+    from SCP03.logic.euicc_info2 import declared_iot_versions
+
+    version = esipa_status_codes.binding_version(declared_iot_versions(bytes(euicc_info2 or b"")))
+    return esipa_status_codes.esipa_error(function, subject, reason, version=version)
+
+
+def corrupt_first_protected_segment(package: bytes) -> tuple[bytes, dict[str, Any] | None]:
+    """The Bound Profile Package with the last octet of its first '86' segment inverted (the MAC of that
+    segment, SGP.22 v3.1 §2.5.4), and what was changed; None when the package holds no '86' segment."""
+    data = bytes(package)
+    tag, value, raw, _next = read_ber_tlv(data, 0)
+    if tag != b"\xBF\x36":
+        return data, None
+    base = len(raw) - len(value)
+    offset = 0
+    while offset < len(value):
+        member_tag, members, member_raw, next_offset = read_ber_tlv(value, offset)
+        if member_tag == b"\xA3":
+            inner = 0
+            members_base = base + offset + len(member_raw) - len(members)
+            while inner < len(members):
+                segment_tag, _segment, segment_raw, inner_next = read_ber_tlv(members, inner)
+                if segment_tag == b"\x86" and len(segment_raw) > 2:
+                    at = members_base + inner_next - 1
+                    changed = data[:at] + bytes([data[at] ^ 0xFF]) + data[at + 1:]
+                    return changed, {"length": len(segment_raw), "last_octet": f"{data[at]:02X} -> {changed[at]:02X}"}
+                inner = inner_next
+        offset = next_offset
+    return data, None
+
+
+def _mark(verdict: Any, eid: str, operation_id: int | None) -> None:
+    """Name the eUICC and the operation of a download step on its exchange record (``traffic.Verdict``).
+
+    The steps after InitiateAuthentication carry no EID, and InitiateAuthentication names its eUICC only
+    through the eimTransactionId of the trigger: without this the record of a relayed download had no EID.
+    """
+    if verdict is None:
+        return
+    if eid and not getattr(verdict, "eid", ""):
+        verdict.eid = eid
+    if operation_id is not None and getattr(verdict, "operation_id", None) is None:
+        verdict.operation_id = operation_id
 
 
 def _der(text: Any) -> bytes:
@@ -245,19 +311,20 @@ class IndirectRelay:
 
     # -- dispatch ----------------------------------------------------------
 
-    def handle(self, data: bytes) -> bytes:
+    def handle(self, data: bytes, verdict: Any = None) -> bytes:
+        """Answer one download step; *verdict* learns the session's EID and operation for the exchange record."""
         tag = bytes(data[:2])
         if tag == esipa.TAG_INITIATE_AUTHENTICATION:
-            return self._initiate_authentication(data)
+            return self._initiate_authentication(data, verdict)
         if tag == esipa.TAG_AUTHENTICATE_CLIENT:
-            return self._authenticate_client(data)
+            return self._authenticate_client(data, verdict)
         if tag == esipa.TAG_GET_BOUND_PROFILE_PACKAGE:
-            return self._bound_profile_package(data)
+            return self._bound_profile_package(data, verdict)
         if tag == esipa.TAG_CANCEL_SESSION:
-            return self._cancel_session(data)
+            return self._cancel_session(data, verdict)
         raise esipa.EsipaDownloadError(f"'{tag.hex().upper()}' is no indirect download step")
 
-    def forward_notification(self, notification: bytes) -> bool:
+    def forward_notification(self, notification: bytes, verdict: Any = None) -> bool:
         """Send a ProfileInstallationResult of a relayed session on to its SM-DP+ (step 23).
 
         A compactProfileInstallationResult (§5.14.7) is restored first; the
@@ -273,6 +340,7 @@ class IndirectRelay:
         session = self._session(transaction_id) if transaction_id else None
         if session is None:
             return False
+        _mark(verdict, session.eid, session.operation_id)
         if compact:
             try:
                 notification = compact_forms.restore_pending_notification(notification, session.compact)
@@ -322,7 +390,7 @@ class IndirectRelay:
 
     # -- steps -------------------------------------------------------------
 
-    def _initiate_authentication(self, data: bytes) -> bytes:
+    def _initiate_authentication(self, data: bytes, verdict: Any = None) -> bytes:
         try:
             request = esipa.decode_initiate_authentication_request(data)
         except esipa.EsipaDownloadError as error:
@@ -340,6 +408,7 @@ class IndirectRelay:
             if operation is None:
                 self.log(f"indirect: no download for eimTransactionId {request.eim_transaction_id.hex().upper()}")
                 return esipa.encode_initiate_authentication_error(52)
+            _mark(verdict, operation.eid, operation.id)
             record = self.engine.record(operation.eid)
             data_on_record = record.data if record is not None else {}
             code = str(operation.params.get("activation_code") or "")
@@ -356,6 +425,14 @@ class IndirectRelay:
                 held_matching = ""
             if not address:
                 address, matching, from_eim = held_address, held_matching, True
+            elif held_matching and address.lower() == held_address.lower():
+                # §5.14.1: the eIM generates ctxParams1 "based on matchingId (if available)". An IPA without
+                # eimDownloadDataHandling got the Activation Code and may name its SM-DP+ itself; the Matching
+                # ID of the operation's code still belongs to the download.
+                matching = held_matching
+            elif held_matching:
+                self._note(operation.id, f"indirect: the IPA names the SM-DP+ {address}, the Activation Code "
+                                         f"{held_address}; the code's Matching ID is not sent to {address}")
             if not euicc_info1 and data_on_record.get("euicc_info1_hex"):
                 euicc_info1 = bytes.fromhex(str(data_on_record["euicc_info1_hex"]))
         operation_id = operation.id if operation is not None else None
@@ -404,8 +481,10 @@ class IndirectRelay:
                 ctx_params1=esipa.tlv(b"\xA2", session.ctx_params1) if session.ctx_params1 else b"",
             )
         except _FAILURES as error:
-            self._note(operation_id, f"indirect: InitiateAuthentication at {address} failed: {error}")
-            return esipa.encode_initiate_authentication_error(esipa.UNDEFINED_ERROR)
+            code = _esipa_failure("ES11.InitiateAuthentication" if smds else "InitiateAuthentication", error)
+            self._note(operation_id, f"indirect: InitiateAuthentication at {address} failed: {error}"
+                       + (f"; answered error {code}" if code != esipa.UNDEFINED_ERROR else ""))
+            return esipa.encode_initiate_authentication_error(code)
         session.server_signed1 = ok.server_signed1
         session.server_certificate = ok.server_certificate
         if from_eim:
@@ -438,7 +517,7 @@ class IndirectRelay:
         self._note(operation_id, f"indirect: eUICC certificate chain beyond nextCertInChain kept for {eid} "
                                  f"({len(chain)} bytes)")
 
-    def _authenticate_client(self, data: bytes) -> bytes:
+    def _authenticate_client(self, data: bytes, verdict: Any = None) -> bytes:
         try:
             transaction_id, response = esipa.decode_authenticate_client_request(data)
         except esipa.EsipaDownloadError as error:
@@ -447,6 +526,7 @@ class IndirectRelay:
         session = self._session(transaction_id)
         if session is None:
             return esipa.encode_authenticate_client_error(10)
+        _mark(verdict, session.eid, session.operation_id)
         forms = session.compact
         try:
             # §5.14.3: an IPA with minimizeEsipaBytes may send compactAuthenticateResponseOk.
@@ -482,12 +562,15 @@ class IndirectRelay:
                 profile_metadata=_der(answer.profile_metadata) if answer.profile_metadata else b"",
             )
         except _FAILURES as error:
-            self._note(session.operation_id, f"indirect: AuthenticateClient failed: {error}")
+            code = _esipa_failure("ES11.AuthenticateClient" if session.smds else "AuthenticateClient", error,
+                                  forms.euicc_info2)
+            self._note(session.operation_id, f"indirect: AuthenticateClient failed: {error}"
+                       + (f"; answered error {code}" if code != esipa.UNDEFINED_ERROR else ""))
             if session.smds:
                 if session.operation_id is not None:
                     self.engine.complete_event_retrieval(session.operation_id, [], error=str(error))
                 self._session(transaction_id, pop=True)
-            return esipa.encode_authenticate_client_error(esipa.UNDEFINED_ERROR)
+            return esipa.encode_authenticate_client_error(code)
         forms.smdp_signed2 = ok.smdp_signed2
         forms.smdp_signature2 = esipa.tlv(b"\x5F\x37", esipa.signature_value(ok.smdp_signature2))
         forms.smdp_certificate = ok.smdp_certificate
@@ -547,7 +630,7 @@ class IndirectRelay:
         self._session(transaction_id, pop=True)
         return esipa.encode_authenticate_client_ds_ok(esipa.AuthenticateClientDsOk(transaction_id, trigger))
 
-    def _bound_profile_package(self, data: bytes) -> bytes:
+    def _bound_profile_package(self, data: bytes, verdict: Any = None) -> bytes:
         try:
             transaction_id, response = esipa.decode_get_bound_profile_package_request(data)
         except esipa.EsipaDownloadError as error:
@@ -556,6 +639,7 @@ class IndirectRelay:
         session = self._session(transaction_id)
         if session is None:
             return esipa.encode_get_bound_profile_package_error(95)
+        _mark(verdict, session.eid, session.operation_id)
         forms = session.compact
         try:
             # §5.14.2: an IPA with minimizeEsipaBytes may send compactDownloadResponseOk.
@@ -577,14 +661,25 @@ class IndirectRelay:
                 if carried and carried != forms.profile_metadata:
                     self._note(session.operation_id, "indirect: the Bound Profile Package carries other Profile Metadata")
                     return esipa.encode_get_bound_profile_package_error(50)
+            operation = self.engine.operation(session.operation_id) if session.operation_id is not None else None
+            if operation is not None and operation.params.get("corrupt_bpp"):
+                package, what = corrupt_first_protected_segment(package)
+                if what is None:
+                    self._note(session.operation_id, "indirect: corrupt_bpp: the package holds no '86' segment; "
+                                                     "relayed unchanged")
+                else:
+                    self._note(session.operation_id, "indirect: corrupt_bpp: first '86' segment "
+                                                     f"({what['length']} bytes) last octet {what['last_octet']}")
             reply = esipa.encode_get_bound_profile_package_ok(b"" if forms.minimize else transaction_id, package)
         except _FAILURES as error:
-            self._note(session.operation_id, f"indirect: GetBoundProfilePackage failed: {error}")
-            return esipa.encode_get_bound_profile_package_error(esipa.UNDEFINED_ERROR)
+            code = _esipa_failure("GetBoundProfilePackage", error, forms.euicc_info2)
+            self._note(session.operation_id, f"indirect: GetBoundProfilePackage failed: {error}"
+                       + (f"; answered error {code}" if code != esipa.UNDEFINED_ERROR else ""))
+            return esipa.encode_get_bound_profile_package_error(code)
         self._note(session.operation_id, f"indirect: Bound Profile Package relayed ({len(package)} bytes)")
         return reply
 
-    def _cancel_session(self, data: bytes) -> bytes:
+    def _cancel_session(self, data: bytes, verdict: Any = None) -> bytes:
         try:
             transaction_id, response = esipa.decode_cancel_session_request(data)
         except esipa.EsipaDownloadError as error:
@@ -593,6 +688,7 @@ class IndirectRelay:
         session = self._session(transaction_id, pop=True)
         if session is None:
             return esipa.encode_cancel_session_error(1)
+        _mark(verdict, session.eid, session.operation_id)
         try:
             # §5.14.8: an IPA with minimizeEsipaBytes may send compactCancelSessionResponseOk.
             restored = compact_forms.restore_cancel_session_response(response, session.compact)
@@ -604,8 +700,10 @@ class IndirectRelay:
                 transaction_id=session.provider_transaction_id, cancel_session_response=_b64(restored),
             ))
         except _FAILURES as error:
-            self._note(session.operation_id, f"indirect: CancelSession failed: {error}")
-            return esipa.encode_cancel_session_error(esipa.UNDEFINED_ERROR)
+            code = _esipa_failure("CancelSession", error)
+            self._note(session.operation_id, f"indirect: CancelSession failed: {error}"
+                       + (f"; answered error {code}" if code != esipa.UNDEFINED_ERROR else ""))
+            return esipa.encode_cancel_session_error(code)
         self._note(session.operation_id, "indirect: CancelSession relayed")
         return esipa.encode_cancel_session_ok()
 

@@ -1736,13 +1736,22 @@ def _resolve_active_profile(state: SimCardState) -> SimProfileEntry | None:
             if profile.aid.upper() == active_aid:
                 active = profile
                 break
-    if active is None:
+    # Under Multiple Enabled Profiles each LSE holds the Profile enabled on its own
+    # eSIM Port (SGP.22 v3.1 §2.12), so an LSE without one has none rather than the
+    # first Enabled Profile of the card.
+    if active is None and esim_ports_in_use(state) is False:
         for profile in state.profiles:
             if str(profile.state).strip().lower() == "enabled":
                 active = profile
                 break
     state.active_profile_aid = active.aid if active is not None else ""
     return active
+
+
+def esim_ports_in_use(state: SimCardState) -> bool:
+    """True once configure LSIs agreed an MEP mode for the card session (SIMCARD/lse_base.py)."""
+    session = state.lse_session
+    return bool(state.mep.enabled() and session.configured and session.mode in (0x01, 0x02, 0x03))
 
 
 def apply_security_domain_config(state: SimCardState) -> None:

@@ -27,7 +27,7 @@ import copy
 import os
 import re
 import time
-from typing import Any, NamedTuple, Optional, Sequence, Union
+from typing import Any, Callable, NamedTuple, Optional, Sequence, Union
 
 from cryptography import x509 as crypto_x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -36,6 +36,8 @@ from SCP03.logic.sgp32_decode import decode_eim_acknowledgements
 from SCP03.logic.sgp32_decode import decode_eim_configuration_entries as decode_eim_configuration_entries_shared
 from SCP03.logic.sgp32_decode import decode_eim_configuration_entry as decode_eim_configuration_entry_shared
 from SCP11.shared.ber_tlv import decode_object_identifier, read_ber_tlv
+from SCP11.shared.eim_configuration_data import TERMINAL_CAPABILITY_LPAD_IPAD
+from SCP11.shared import immediate_enable
 from SCP11.shared.get_eid import GET_EID_REQUEST, eid_value
 from SCP11.shared.gsma_error_codes import (
     SGP22_BPP_COMMAND_ID,
@@ -58,9 +60,10 @@ from SCP11.shared.trace_dump import (
     print_tlv_decode,
     split_tlv_aware_chunks,
 )
+from yggdrasim_common.apdu_chunking import cla_for_logical_channel
 from yggdrasim_common.process_debug import debug_print
 from yggdrasim_common.stk_terminal import (
-    generic_terminal_response_apdu,
+    answer_proactive_command,
     terminal_profile_apdu,
 )
 from yggdrasim_common.progress import progress_session
@@ -202,10 +205,14 @@ MAX_EVENT_RETRIEVAL_TRIGGER_DEPTH = 1
 class SGP22Orchestrator:
     """Phase-based SCP11/SGP.22 orchestration with pluggable transport/provider."""
 
+    # CancelSessionReason, SGP.22 v2.7 §5.7.14 (all seven values).
     CANCEL_SESSION_REASON_END_USER_REJECTION = 0
     CANCEL_SESSION_REASON_POSTPONED = 1
     CANCEL_SESSION_REASON_TIMEOUT = 2
     CANCEL_SESSION_REASON_PPR_NOT_ALLOWED = 3
+    CANCEL_SESSION_REASON_METADATA_MISMATCH = 4
+    CANCEL_SESSION_REASON_LOAD_BPP_EXECUTION_ERROR = 5
+    CANCEL_SESSION_REASON_UNDEFINED = 127
 
     def __init__(self, cfg: Any, apdu_channel: Any, profile_provider: Optional[Any] = None):
         self.cfg = cfg
@@ -241,6 +248,10 @@ class SGP22Orchestrator:
         # gate the post-download notification auto-clear sweep: if nothing
         # was delivered server-side, on-card notifications must be kept.
         self._last_eim_poll_reached_server = False
+        # Downloads an eIM package started in this run_eim_poll that failed: the
+        # poll goes on and the eIM is told, and the console fails the command.
+        self._eim_poll_download_failures = 0
+        self._eim_poll_last_download_failure = ""
         # SGP.22 §5.6.4: pending profile-state notifications MUST be
         # forwarded to the recipient SM-DP+ via ES9+.HandleNotification
         # before being removed from the eUICC queue. Track whether the
@@ -262,6 +273,11 @@ class SGP22Orchestrator:
         self._inject_https_listening = False
         self._injected_profile_state_change = False
         self._injected_session_suspect = False
+        # A Profile state change the eUICC made without an eIM Package (ImmediateEnable, a
+        # device-side fallback or rollback): (serial, StateChangeCause) for the next
+        # GetEimPackage to report with notifyStateChange (SGP.32 v1.2 §6.3.2.6).
+        self._pending_state_change: Optional[tuple[int, int]] = None
+        self._state_change_serial = 0
         # Set by the AuthenticateClient step when the RSP Server turned out to be
         # an SM-DS; the flow that sees it stops before PrepareDownload. Reset at
         # the start of every flow.
@@ -270,12 +286,22 @@ class SGP22Orchestrator:
         # then an outcome for the trigger handler to act on. Otherwise the flow
         # raises on it, since its caller asked for a download.
         self._event_retrieval_expected = False
+        # True while a profile download trigger runs the flow (SGP.32 v1.2 §3.2.3): the one place
+        # this IPA asks for ES10b.ImmediateEnable.
+        self._profile_download_trigger_flow = False
+        # Whether this flow's AuthenticateServerRequest left the MatchingID out of CtxParams1, read
+        # from the bytes sent; only then can the eUICC have granted immediate enabling (§5.9.6).
+        self._ctx_params1_without_matching_id = False
         # How many ProfileDownloadTriggerRequests taken from an Event Retrieval
         # answer are being run right now (MAX_EVENT_RETRIEVAL_TRIGGER_DEPTH).
         self._event_retrieval_trigger_depth = 0
         # Why the eIM Package being relayed owes the eIM no eIM Package Result;
         # read and cleared by the poll round.
         self._no_eim_package_result_owed = ""
+        # The errorResponse of the running trigger's profileDownloadError (SGP.32 v1.2 §2.11.2.3):
+        # the first ES10b error response of the download, as the eUICC sent it. Cleared per flow
+        # in _run_flow_for_trigger.
+        self._download_error_response = b""
 
     def run_flow(self, matching_id: str = "", smdp_address: Optional[str] = None) -> None:
         """Execute the full SGP.22 ES2+/ES9+/ES8+ profile download flow for one EID target.
@@ -287,6 +313,7 @@ class SGP22Orchestrator:
         for a download and gets a RuntimeError that names the Event Records.
         """
         self._event_retrieval = None
+        self._ctx_params1_without_matching_id = False
         effective_smdp_address = smdp_address
         if effective_smdp_address is None:
             effective_smdp_address = self.cfg.RSP_SERVER_URL
@@ -351,7 +378,13 @@ class SGP22Orchestrator:
         matching_id: str = "",
         entry_index: Optional[Union[int, Sequence[int]]] = None,
     ) -> None:
-        """Drive one eIM package round through ES8+ STORE-DATA delivery.
+        """Poll the card's eIM entries in drain rounds and relay each package to the eUICC.
+
+        Each round polls every entry still active (one ``_run_single_eim_poll_round``
+        each). An entry drops out when its eIM has no package left, when it fails
+        (recorded, and the other entries go on) or when the card no longer lists it.
+        The sweep ends when no entry is left, when a round relays no package, or at
+        the round limit (``EIM_MAX_DRAIN_ROUNDS``, else one more than the entries).
 
         ``entry_index`` narrows the sweep to one BF55 configuration entry, or
         to that subset when given a sequence of entry indices. ``None`` polls
@@ -359,6 +392,8 @@ class SGP22Orchestrator:
         """
         debug_print("--- IOT / SGP.32 eIM POLL - RELAY READY ---")
         self._last_eim_poll_reached_server = False
+        self._eim_poll_download_failures = 0
+        self._eim_poll_last_download_failure = ""
         # Poll loop has an unknown number of rounds per configured
         # entry, so the footer runs in indeterminate (spinner) mode
         # and gets re-titled as each entry / round begins.
@@ -661,8 +696,10 @@ class SGP22Orchestrator:
 
         The eUICC completes a PSMO enable or disable "upon reception of the
         Terminal Response or after the RESET" (SGP.32 v1.3 section 3.3.1 step
-        8b). This IPA sends no TERMINAL PROFILE, so no REFRESH reaches it, and
-        a listener that stays up would leave the Profile marked until it ends.
+        8b). This IPA sends no TERMINAL PROFILE, so a card that holds to that sends
+        no REFRESH, and a listener that stays up would leave the Profile marked
+        until it ends (a REFRESH a card sends anyway is settled after the exchange,
+        ``_settle_card_restart``).
         The reset is given here, after the result went back to the eIM, and
         the Notification the state change creates is then delivered like any
         other. A package the card work failed on gets a new card session too.
@@ -787,7 +824,7 @@ class SGP22Orchestrator:
             max_rounds = 16
         while poll_round <= max_rounds:
             if pending_response is None:
-                response = self._get_eim_package(request)
+                response = self._get_eim_package_reporting_state_change(request)
             else:
                 response = pending_response
                 pending_response = None
@@ -981,13 +1018,13 @@ class SGP22Orchestrator:
         # Fresh init: reset per-flow state and start the one-time
         # handshake (TERMINAL CAPABILITY + logical channel bootstrap).
         self._es10b_logical_channel = 0
-        # TS 102 221 §11.1.19 TERMINAL CAPABILITY: declare eUICC support
-        # (tag 0x84) on the very first call. Some eUICC stacks gate ES10
+        # TS 102 221 v18.4 §11.1.19 TERMINAL CAPABILITY: declare eUICC support
+        # (tags '83' and '84', TERMINAL_CAPABILITY_LPAD_IPAD) on the very first call. Some eUICC stacks gate ES10
         # STORE DATA on the eUICC bit and latch the first TERMINAL
         # CAPABILITY they receive.
         try:
             self.apdu_channel.send(
-                bytes.fromhex("80AA000005A903840101"),
+                TERMINAL_CAPABILITY_LPAD_IPAD,
                 "INIT: TERMINAL CAPABILITY",
             )
         except IOError:
@@ -1012,7 +1049,8 @@ class SGP22Orchestrator:
         self.apdu_channel.send(select_apdu, log_name)
 
     def _select_isd_r_on_channel(self, channel_number: int, log_name: str) -> None:
-        cla = channel_number & 0x03
+        # TS 102 221 v18.4 clause 10.1.1: '0X' for channels 0 to 3, '4X' for 4 to 19.
+        cla = cla_for_logical_channel(channel_number, base=0x00)
         select_apdu = bytes([cla, 0xA4, 0x04, 0x00, len(self.cfg.AID_ISD_R)]) + self.cfg.AID_ISD_R
         self.apdu_channel.send(select_apdu, log_name)
 
@@ -1023,7 +1061,7 @@ class SGP22Orchestrator:
         active_channel = int(self._es10b_logical_channel or 0)
         if active_channel <= 0:
             return 0x80
-        return 0x80 | (active_channel & 0x03)
+        return cla_for_logical_channel(active_channel, base=0x80)
 
     def _bootstrap_es10b_logical_channel(self) -> None:
         if self._logical_es10b_enabled() is False:
@@ -1042,7 +1080,7 @@ class SGP22Orchestrator:
             if len(open_response) == 0:
                 raise RuntimeError("Logical channel open did not return a channel number.")
             active_channel = int(open_response[0])
-            if active_channel <= 0 or active_channel > 3:
+            if active_channel <= 0 or active_channel > 19:
                 raise RuntimeError(f"Unsupported logical channel returned by card: {active_channel}")
 
             self._select_isd_r_on_channel(active_channel, f"INIT: SELECT ISD-R CH{active_channel}")
@@ -1059,7 +1097,7 @@ class SGP22Orchestrator:
             self._es10b_logical_channel = active_channel
             _print_trace_note(f"ES10b logical channel active: CH{active_channel}.")
         except Exception as error:
-            if 0 < active_channel <= 3:
+            if 0 < active_channel <= 19:
                 try:
                     close_apdu = bytes([0x00, 0x70, 0x80, active_channel & 0xFF, 0x00])
                     self.apdu_channel.send(
@@ -1112,10 +1150,19 @@ class SGP22Orchestrator:
         p2: int = 0x00,
         cla: int = 0x80,
     ) -> bytes:
+        """ES10b STORE DATA as the case 4 command it is: Lc, the request, Le '00'.
+
+        GSMA SGP.22 v3.1 clause 5.7.2 Table 47 codes Le '00' for every ES10x
+        STORE DATA (P1 b1 set: case 4). Without it the command is case 3 (TS
+        102 221 v18.4 Table 10.2) and a T=1 card may return its status alone.
+        """
         payload_length = len(payload)
         if payload_length > 0xFF:
             raise ValueError("ES10b StoreData payload exceeds short APDU length; use block chaining.")
-        return bytes([cla & 0xFF, 0xE2, p1 & 0xFF, p2 & 0xFF, payload_length]) + payload
+        apdu = bytes([cla & 0xFF, 0xE2, p1 & 0xFF, p2 & 0xFF, payload_length]) + payload
+        if p1 & 0x01:
+            apdu += b"\x00"
+        return apdu
 
     def _send_es10b_store_data_with_stk_mode(
         self,
@@ -1149,7 +1196,7 @@ class SGP22Orchestrator:
             or card_session_restarted
         )
         self.apdu_channel.send(
-            bytes.fromhex("80AA000005A903840101"),
+            TERMINAL_CAPABILITY_LPAD_IPAD,
             f"{log_name} [STK MODE TERMINAL CAPABILITY]",
         )
         self._select_isd_r(f"{log_name} [STK MODE SELECT ISD-R]")
@@ -1240,12 +1287,12 @@ class SGP22Orchestrator:
         log_name: str,
     ) -> bytes:
         active_channel = int(self._es10b_logical_channel or 0)
-        if active_channel <= 0 or active_channel > 3:
+        if active_channel <= 0 or active_channel > 19:
             raise RuntimeError("No active ES10b logical channel is available for recovery.")
         self._prime_recovery_channel_for_es10b(log_name)
         recovery_apdu = self._build_es10b_store_data_apdu(
             payload,
-            cla=(0x80 | (active_channel & 0x03)),
+            cla=cla_for_logical_channel(active_channel, base=0x80),
         )
         return self.apdu_channel.send(
             recovery_apdu,
@@ -1276,18 +1323,14 @@ class SGP22Orchestrator:
         if len(open_response) == 0:
             raise RuntimeError("Logical channel open did not return a channel number.")
         channel_number = int(open_response[0])
-        if channel_number <= 0 or channel_number > 3:
+        if channel_number <= 0 or channel_number > 19:
             raise RuntimeError(f"Unsupported logical channel returned by card: {channel_number}")
         try:
-            select_cla = channel_number & 0x03
-            select_apdu = (
-                bytes([select_cla, 0xA4, 0x04, 0x00, len(self.cfg.AID_ISD_R)]) + self.cfg.AID_ISD_R
-            )
-            self.apdu_channel.send(select_apdu, f"{log_name} [SELECT ISD-R CH{channel_number}]")
+            self._select_isd_r_on_channel(channel_number, f"{log_name} [SELECT ISD-R CH{channel_number}]")
             self._prime_recovery_channel_for_es10b(log_name)
             recovery_apdu = self._build_es10b_store_data_apdu(
                 payload,
-                cla=(0x80 | (channel_number & 0x03)),
+                cla=cla_for_logical_channel(channel_number, base=0x80),
             )
             return self.apdu_channel.send(recovery_apdu, f"{log_name} [CH{channel_number}]")
         finally:
@@ -1329,7 +1372,7 @@ class SGP22Orchestrator:
         # real error if the card still refuses.
         try:
             self.apdu_channel.send(
-                bytes.fromhex("80AA000005A903840101"),
+                TERMINAL_CAPABILITY_LPAD_IPAD,
                 f"{log_name} [TERMINAL CAPABILITY]",
             )
         except Exception as terminal_capability_error:
@@ -1344,12 +1387,6 @@ class SGP22Orchestrator:
             )
         except Exception as status_error:
             debug_print(f"[*] {log_name}: STATUS on CH0 skipped ({status_error}).")
-
-    @staticmethod
-    def _build_generic_terminal_response_apdu(fetch_data: bytes) -> bytes:
-        # TS 102 223 §6.8 TERMINAL RESPONSE with General Result 'command
-        # performed successfully', shared with every shell that drains.
-        return generic_terminal_response_apdu(fetch_data)
 
     def _drain_proactive_after_terminal_profile(
         self, terminal_profile_apdu: bytes, log_name: str
@@ -1389,6 +1426,15 @@ class SGP22Orchestrator:
                 f"({terminal_profile_error})."
             )
             return
+        channel = self.apdu_channel
+
+        def owe_reset() -> None:
+            # TS 102 223 V18.3 §6.4.7 "UICC Reset" and §6.4.45 "UICC Platform Reset": no
+            # TERMINAL RESPONSE; the next ES10b exchange settles the reset
+            # (_settle_card_restart).
+            if hasattr(type(channel), "card_restart_owed"):
+                channel.card_restart_owed = "UICC Reset"
+
         drain_count = 0
         while sw1 == 0x91 and sw2 > 0 and drain_count < 8:
             try:
@@ -1409,11 +1455,17 @@ class SGP22Orchestrator:
                     f"{fetch_sw1:02X}{fetch_sw2:02X}; aborting drain."
                 )
                 return
-            terminal_response_apdu = self._build_generic_terminal_response_apdu(fetch_data)
             try:
-                _, sw1, sw2 = exchange(
-                    terminal_response_apdu,
-                    f"{log_name} [TERMINAL RESPONSE proactive #{drain_count + 1}]",
+                _action, sw1_answer, sw2_answer = answer_proactive_command(
+                    exchange,
+                    fetch_data,
+                    f"{log_name} [proactive #{drain_count + 1}]",
+                    on_uicc_reset=owe_reset,
+                    on_lsi_session_request=getattr(channel, "on_lsi_session_request", None),
+                    on_platform_reset=getattr(channel, "on_platform_reset", None) or owe_reset,
+                    lsi_reachable=getattr(channel, "lsi_reachable", None),
+                    terminal_response_label=f"{log_name} [TERMINAL RESPONSE proactive #{drain_count + 1}]",
+                    announce=debug_print,
                 )
             except Exception as tr_error:
                 debug_print(
@@ -1421,6 +1473,9 @@ class SGP22Orchestrator:
                     f"#{drain_count + 1} failed ({tr_error})."
                 )
                 return
+            if sw1_answer is None or sw2_answer is None:
+                return
+            sw1, sw2 = sw1_answer, sw2_answer
             drain_count += 1
         if drain_count > 0:
             debug_print(
@@ -1429,6 +1484,42 @@ class SGP22Orchestrator:
             )
 
     def _send_es10b_store_data(
+        self,
+        payload: bytes,
+        log_name: str,
+        *,
+        allow_stk_retry: bool = False,
+    ) -> bytes:
+        response = self._send_es10b_store_data_unsettled(payload, log_name, allow_stk_retry=allow_stk_retry)
+        self._settle_card_restart(log_name)
+        return response
+
+    def _settle_card_restart(self, log_name: str) -> bool:
+        """Bring the card session up again after a REFRESH that ended it; True when one did.
+
+        The answer the card gave before its REFRESH stands. A REFRESH in UICC Reset mode
+        is owed a reset instead of a TERMINAL RESPONSE, and after eUICC Profile State
+        Change the card has closed every logical channel but 0 and is back in the state
+        after ATR (TS 102 223 V18.3 §6.4.7); the transport records which
+        (``card_restart_owed``). Here it gives the reset, forgets the logical channel and
+        runs the connect phase again, declaration included, before the next ES10b
+        command: the eIM Package Result, the Notification sync and the next package of
+        the poll go to a card that can take them. A card may send such a REFRESH to this
+        IPA although it sends no TERMINAL PROFILE: one answered an enable with a UICC
+        Reset and then refused its supplementary logical channel with '68 81'.
+        """
+        settle = getattr(self.apdu_channel, "settle_card_restart", None)
+        if callable(settle) is False:
+            return False
+        owed = settle(log_name)
+        if isinstance(owed, str) is False or len(owed) == 0:
+            return False
+        self._phase_connect_complete = False
+        self._es10b_logical_channel = 0
+        self._phase_connect()
+        return True
+
+    def _send_es10b_store_data_unsettled(
         self,
         payload: bytes,
         log_name: str,
@@ -2079,8 +2170,8 @@ class SGP22Orchestrator:
     def _read_eid_from_ecasd(self, reselect_isdr: bool) -> str:
         active_channel = int(self._es10b_logical_channel or 0)
         if active_channel > 0:
-            cla_select = active_channel & 0x03
-            cla_cmd = 0x80 | (active_channel & 0x03)
+            cla_select = cla_for_logical_channel(active_channel, base=0x00)
+            cla_cmd = cla_for_logical_channel(active_channel, base=0x80)
         else:
             cla_select = 0x00
             cla_cmd = 0x80
@@ -2228,6 +2319,53 @@ class SGP22Orchestrator:
             encoding=serialization.Encoding.DER,
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
+
+    def note_state_change(self, cause: int) -> None:
+        """Have the next GetEimPackage report a Profile state change the eIM did not order.
+
+        notifyStateChange tells the eIM to update what it knows of the eUICC, and
+        stateChangeCause is mandatory beside it (SGP.32 v1.2 §6.3.2.6, Table 16). SGP.32 v1.3
+        §3.2.3.1 step 17 and §3.2.3.2 step 24 have the IPA send it after an immediate Profile
+        enabling; the same holds for a Fallback the IPA ran (cause fallback).
+        """
+        from SCP11.eim_local.engine.codec import STATE_CHANGE_CAUSES
+
+        if cause not in STATE_CHANGE_CAUSES:
+            raise ValueError(f"stateChangeCause {cause} is not a StateChangeCause value (SGP.32 v1.2 §6.3.2.6).")
+        self._state_change_serial = int(getattr(self, "_state_change_serial", 0)) + 1
+        self._pending_state_change = (self._state_change_serial, int(cause))
+
+    def _get_eim_package_reporting_state_change(self, request: EimPollRequest):
+        """GetEimPackage, carrying notifyStateChange while a state change is pending.
+
+        The pending change is cleared once a GetEimPackage that carried it was answered, unless
+        another change was noted in the meantime. Only the ASN.1 body is rewritten; a request
+        without one (EIM_REQUEST_VARIANT 2) goes out as it is.
+        """
+        pending = getattr(self, "_pending_state_change", None)
+        if pending is None or request.raw_body is None:
+            return self._get_eim_package(request)
+        from SCP11.eim_local.engine.codec import STATE_CHANGE_CAUSES
+
+        _serial, cause = pending
+        body = self._build_get_eim_package_tlv(
+            request.eid,
+            notify_state_change=True,
+            state_change_cause=cause,
+            rplmn_bytes=self._get_eim_package_rplmn_bytes(),
+        )
+        if len(body) == 0:
+            return self._get_eim_package(request)
+        reporting = copy.deepcopy(request)
+        reporting.raw_body = body
+        print(
+            "[*] eIM poll: GetEimPackage with notifyStateChange, "
+            f"stateChangeCause {STATE_CHANGE_CAUSES[cause]}({cause})."
+        )
+        response = self._get_eim_package(reporting)
+        if getattr(self, "_pending_state_change", None) == pending:
+            self._pending_state_change = None
+        return response
 
     def _get_eim_package(self, request: EimPollRequest):
         debug_print("\n[*] Phase: GetEimPackage")
@@ -2960,6 +3098,8 @@ class SGP22Orchestrator:
                 return self._reject_malformed_profile_download_trigger(
                     parsed, "contactDefaultSmdp requested but the eUICC has no default SM-DP+ address"
                 )
+            if _indirect_download_preferred() and self._ipa_declares_feature(IPA_FEATURE_INDIRECT):
+                return self._run_indirect_profile_download(parsed, smdp_address=default_smdp, matching_id="")
             print(
                 f"[*] Profile download trigger: contactDefaultSmdp -> {default_smdp}; "
                 "running SGP.22 profile download."
@@ -3039,6 +3179,12 @@ class SGP22Orchestrator:
             if len(base_url) > 0:
                 self.profile_provider.set_base_url(base_url)
 
+    def _note_triggered_download_failure(self, text: str) -> None:
+        """A download an eIM package started failed: the poll goes on, the command fails at its end."""
+        print(f"[*] {text}")
+        self._eim_poll_download_failures = int(getattr(self, "_eim_poll_download_failures", 0)) + 1
+        self._eim_poll_last_download_failure = text
+
     def _run_triggered_profile_download(self, parsed: Any, smdp_address: str, matching_id: str) -> bytes:
         self._point_profile_provider_at(smdp_address)
         # A ProfileInstallationResult left by an earlier download in this
@@ -3048,7 +3194,7 @@ class SGP22Orchestrator:
         try:
             answer = self._run_flow_for_trigger(matching_id, smdp_address)
         except Exception as error:
-            print(f"[*] eIM-triggered profile download failed: {error}")
+            self._note_triggered_download_failure(f"eIM-triggered profile download failed: {error}")
         if answer is not None:
             print(f"[!] {smdp_address} answered as an SM-DS where the trigger named an SM-DP+; nothing was downloaded.")
         return self._profile_download_trigger_result(parsed)
@@ -3061,12 +3207,16 @@ class SGP22Orchestrator:
         run_flow asked for a download: there the same answer raises.
         """
         self._event_retrieval = None
+        self._download_error_response = b""
         expected = getattr(self, "_event_retrieval_expected", False)
+        trigger_flow = getattr(self, "_profile_download_trigger_flow", False)
         self._event_retrieval_expected = True
+        self._profile_download_trigger_flow = True
         try:
             self.run_flow(matching_id=matching_id, smdp_address=smdp_address)
         finally:
             self._event_retrieval_expected = expected
+            self._profile_download_trigger_flow = trigger_flow
         answer = self._event_retrieval
         self._event_retrieval = None
         return answer
@@ -3114,7 +3264,7 @@ class SGP22Orchestrator:
             answer = self._run_flow_for_trigger("", smds_address)
         except Exception as error:
             # Reported like a failed triggered download: the poll goes on and the eIM is told.
-            print(f"[*] Event Retrieval at {smds_address} failed: {error}")
+            self._note_triggered_download_failure(f"Event Retrieval at {smds_address} failed: {error}")
             return self._profile_download_trigger_result(parsed)
         if answer is None:
             print(f"[!] {smds_address} did not answer as an SM-DS: no Event Records came back.")
@@ -3142,7 +3292,9 @@ class SGP22Orchestrator:
         try:
             answer = self._run_flow_for_trigger(event_id, rsp_server_address)
         except Exception as error:
-            print(f"[*] Download for EventID {event_id!r} at {rsp_server_address} failed: {error}")
+            self._note_triggered_download_failure(
+                f"Download for EventID {event_id!r} at {rsp_server_address} failed: {error}"
+            )
             return False
         if answer is not None:
             print(
@@ -3200,7 +3352,7 @@ class SGP22Orchestrator:
             answer = self._run_flow_for_trigger(matching_id, smdp_address)
         except Exception as error:
             what = "Event Retrieval through the eIM" if event_retrieval else "indirect profile download"
-            print(f"[*] eIM-triggered {what} failed: {error}")
+            self._note_triggered_download_failure(f"eIM-triggered {what} failed: {error}")
         finally:
             self.profile_provider = client
             self._indirect_download_active = False
@@ -3258,14 +3410,17 @@ class SGP22Orchestrator:
         last_response = getattr(self.state, "load_bpp_response", b"") or b""
         if len(last_response) == 0:
             # SGP.32 v1.3 §2.11.2.3: without a ProfileInstallationResult the
-            # IPA returns profileDownloadError.
+            # IPA returns profileDownloadError, with the error response it met.
+            error_response = bytes(getattr(self, "_download_error_response", b"") or b"")
             last_response = self._build_profile_download_trigger_result_error(
                 eim_transaction_id=parsed.eim_transaction_id,
                 error_reason=127,
+                error_response=error_response,
             )
+            with_response = " with errorResponse" if error_response else ""
             print(
                 "[!] No ProfileInstallationResult from the download; returning ProfileDownloadTriggerResult "
-                f"profileDownloadError undefinedError(127) to eIM: {last_response.hex().upper()}"
+                f"profileDownloadError undefinedError(127){with_response} to eIM: {last_response.hex().upper()}"
             )
         eim_response = self._build_profile_download_trigger_result_tlv(
             card_response=last_response,
@@ -3835,6 +3990,11 @@ class SGP22Orchestrator:
             ctx_params=ctx_params,
             root_ci_id=auth_seed["root_ci_id"],
         )
+        try:
+            self._ctx_params1_without_matching_id = immediate_enable.matching_id_missing(payload)
+        except ValueError:
+            # Not read: no ImmediateEnable is asked, and the reason says it was not read.
+            self._ctx_params1_without_matching_id = None
         response = self.apdu_channel.send_chunked(
             self._current_es10b_store_data_cla(),
             0xE2,
@@ -3859,6 +4019,7 @@ class SGP22Orchestrator:
         if isinstance(decoded, tuple) and len(decoded) == 2:
             choice_name, choice_value = decoded
             if choice_name == "authenticateResponseError":
+                self._keep_download_error_response(data)
                 error_detail = self._extract_error_details_from_decoded(choice_value)
                 if len(error_detail) > 0:
                     raise PermissionError(f"Server Auth Refused by Card. {error_detail}")
@@ -3875,6 +4036,7 @@ class SGP22Orchestrator:
 
         choice_kind, choice_payload = self._extract_choice_payload(data)
         if choice_kind == "error":
+            self._keep_download_error_response(data)
             error_detail = self._decode_authenticate_server_error_constructed(choice_payload)
             if len(error_detail) > 0:
                 raise PermissionError(f"Server Auth Refused by Card. {error_detail}")
@@ -4121,7 +4283,9 @@ class SGP22Orchestrator:
             return None
         except Exception as error:
             if self._local_fallback_enabled() is False:
-                raise RuntimeError(f"Provider authenticateClient failed: {error}")
+                if getattr(self, "_indirect_download_active", False) is True:
+                    self._cancel_after_esipa_authenticate_client_error(error)
+                raise RuntimeError(f"Provider authenticateClient failed: {error}") from error
             print(f"[*] Provider authenticateClient failed ({error}), fallback to local signing.")
             return None
 
@@ -4275,13 +4439,17 @@ class SGP22Orchestrator:
             print("[*] Provider getBoundProfilePackage not implemented yet.")
             return False
         except Exception as error:
+            self._reject_download_after_bound_profile_package_error(error)
             raise RuntimeError(f"Provider getBoundProfilePackage failed: {error}") from error
 
         self.state.bpp_b64 = response.bound_profile_package
         self.state.bpp_bytes = self._decode_string_payload(response.bound_profile_package)
         if len(self.state.bpp_bytes) == 0:
-            print("[*] Bound Profile Package is empty.")
-            return False
+            # Nothing the IPA can install came back, as when the connection is lost after the headers
+            # of an answer whose length is its end: rejected as a lost answer is.
+            self._cancel_rsp_session(self.CANCEL_SESSION_REASON_TIMEOUT,
+                                     "GetBoundProfilePackage brought no Bound Profile Package")
+            raise RuntimeError("Provider getBoundProfilePackage brought no Bound Profile Package.")
 
         structure_summary = self._summarize_bound_profile_package(self.state.bpp_bytes)
         print(f"[+] Bound Profile Package was received ({len(self.state.bpp_bytes)} bytes).")
@@ -4301,6 +4469,7 @@ class SGP22Orchestrator:
         if isinstance(decoded, tuple) and len(decoded) == 2:
             choice_name, choice_value = decoded
             if choice_name == "downloadResponseError":
+                self._keep_download_error_response(data)
                 error_detail = self._extract_error_details_from_decoded(choice_value)
                 if len(error_detail) > 0:
                     raise PermissionError(f"PrepareDownload refused by card. {error_detail}")
@@ -4309,6 +4478,7 @@ class SGP22Orchestrator:
 
         choice_kind, choice_payload = self._extract_choice_payload(data)
         if choice_kind == "error":
+            self._keep_download_error_response(data)
             error_detail = self._decode_prepare_download_error_constructed(choice_payload)
             if len(error_detail) > 0:
                 raise PermissionError(f"PrepareDownload refused by card. {error_detail}")
@@ -4389,7 +4559,16 @@ class SGP22Orchestrator:
 
         print(f"[+] LoadBoundProfilePackage Response: {last_response.hex()[:60]}...")
         self._handle_profile_load_result(last_response)
-        self._sync_pending_notifications(last_response)
+        if not self._immediate_enable_due(last_response):
+            self._sync_pending_notifications(last_response)
+        elif getattr(self, "_indirect_download_active", False):
+            # SGP.32 v1.2 §3.2.3.2 steps 20 to 23: ImmediateEnable follows the installation, and the
+            # Notification handling, ESipa.HandleNotification of the result included, follows it.
+            self._request_immediate_enable()
+            self._sync_pending_notifications(last_response)
+        else:
+            # §3.2.3.1 steps 14 and 15: after ES9+.HandleNotification of the result.
+            self._sync_pending_notifications(last_response, after_result_sent=self._request_immediate_enable)
         if self._is_failed_profile_installation_result(last_response):
             failure_summary = self._summarize_profile_installation_result(last_response)
             if len(failure_summary) == 0:
@@ -4447,10 +4626,92 @@ class SGP22Orchestrator:
         except Exception:
             pass
 
+    def _cancel_after_esipa_authenticate_client_error(self, error: Exception) -> None:
+        """Close the RSP session an ESipa.AuthenticateClient error leaves open on the eUICC.
+
+        SGP.32 v1.2 §3.2.3.2 step 15 and §3.2.3.3: the eIM's pprNotAllowed is
+        cancelled with that reason and sent on as ESipa.CancelSession; any
+        other error, an answer that never came included, with undefinedReason,
+        whose eUICC answer the IPAd ignores (step 3).
+        """
+        if str(getattr(error, "name", "") or "") == "pprNotAllowed":
+            self._cancel_rsp_session(self.CANCEL_SESSION_REASON_PPR_NOT_ALLOWED,
+                                     "ESipa.AuthenticateClient answered pprNotAllowed",
+                                     transaction_id=self.state.transaction_id)
+            return
+        self._cancel_rsp_session(self.CANCEL_SESSION_REASON_UNDEFINED, f"ESipa.AuthenticateClient failed ({error})",
+                                 transaction_id=self.state.transaction_id)
+
+    def _reject_download_after_bound_profile_package_error(self, error: Exception) -> None:
+        """Close the RSP session a failed GetBoundProfilePackage leaves open on the eUICC.
+
+        The eIM's metadataMismatch is cancelled with that reason (SGP.32 v1.2
+        §3.2.3.3). A call that brought no answer the IPA can read, the
+        connection lost on the way among them, runs the Download Rejection of
+        SGP.22 v2.7 §3.1.3.1 with reason timeout: neither specification names
+        a reason for a lost answer, and timeout is the one that keeps the
+        order 'Released' for another attempt. An error the server answered has
+        ended its session there, and is left as it was.
+        """
+        if str(getattr(error, "name", "") or "") == "metadataMismatch":
+            self._cancel_rsp_session(self.CANCEL_SESSION_REASON_METADATA_MISMATCH,
+                                     "ESipa.GetBoundProfilePackage answered metadataMismatch")
+            return
+        if self._server_answered_error(error):
+            return
+        self._cancel_rsp_session(self.CANCEL_SESSION_REASON_TIMEOUT,
+                                 f"GetBoundProfilePackage brought no usable answer ({error})")
+
+    @staticmethod
+    def _server_answered_error(error: BaseException) -> bool:
+        """Whether *error* is an error the SM-DP+ or the eIM answered, not a call that brought no answer."""
+        if getattr(error, "code", None) is not None:
+            return True  # an ESipa error answer (esipa_download.EsipaDownloadError)
+        return isinstance(getattr(error, "status", None), str) and hasattr(error, "subject_code")
+
+    def _cancel_rsp_session(self, reason: int, why: str, *, transaction_id: bytes = b"") -> bool:
+        """ES10b.CancelSession on the eUICC and, but for undefinedReason, CancelSession at the server.
+
+        SGP.22 v2.7 §3.1.3.1 steps 1-4 (ES9+, a direct download) and SGP.32
+        v1.2 §3.2.3.3 steps 1-4 (ESipa, an indirect one; the profile provider
+        is the eIM's then). Nothing here raises: the error that led to the
+        cancellation is the one the flow reports. True once the eUICC answered.
+        """
+        print(f"[*] Cancel session: {why}; ES10b.CancelSession reason={reason}.")
+        try:
+            response = self._send_cancel_session_request(reason, transaction_id=transaction_id)
+        except Exception as cancel_error:
+            print(f"[*] Cancel session: ES10b.CancelSession failed ({cancel_error}).")
+            return False
+        if reason == self.CANCEL_SESSION_REASON_UNDEFINED:
+            print("[*] Cancel session: undefinedReason, the eUICC's answer goes no further (SGP.32 v1.2 §3.2.3.3 step 3).")
+            return True
+        if len(response) == 0:
+            print("[*] Cancel session: the eUICC answered no payload; nothing to send on.")
+            return True
+        if self.profile_provider is None:
+            print("[*] Cancel session: no profile provider configured; nothing sent on.")
+            return True
+        where = "ESipa" if getattr(self, "_indirect_download_active", False) else "ES9+"
+        try:
+            answer = self.profile_provider.cancel_session(CancelSessionRequest(
+                transaction_id=self._encode_transaction_id(transaction_id or self.state.transaction_id),
+                cancel_session_response=self._b64encode(response),
+            ))
+            print(f"[+] Cancel session: {where}.CancelSession sent; answer: {self._summarize_es9_response(answer)}")
+        except Exception as cancel_error:
+            print(f"[*] Cancel session: {where}.CancelSession failed ({cancel_error}).")
+        return True
+
     def _attempt_install_failure_cleanup(self, install_error: Exception) -> None:
+        # An error while the Bound Profile Package is installed is rejected with 'Load BPP execution
+        # error' on both routes: SGP.22 v2.7 §3.1.3.3 for a direct download, SGP.32 v1.2 §3.2.3.3
+        # for an indirect one. The SM-DP+ then puts the order in Error (SGP.22 v2.7 §3.1.3.1 step 6).
+        reason = self.CANCEL_SESSION_REASON_LOAD_BPP_EXECUTION_ERROR
         print(f"[*] Install failure cleanup: attempting cancelSession ({install_error}).")
         try:
-            cancel_response = self._send_cancel_session_request(reason=self.CANCEL_SESSION_REASON_TIMEOUT)
+            print(f"[*] Install failure cleanup: cancelSession reason={reason}.")
+            cancel_response = self._send_cancel_session_request(reason=reason)
         except Exception as error:
             print(f"[*] Install failure cleanup: ES10b cancelSession failed ({error}).")
             return
@@ -4459,8 +4720,10 @@ class SGP22Orchestrator:
             print("[*] Install failure cleanup: cancelSession returned no response payload.")
             return
 
+        # On the indirect route the provider is the eIM: the call is ESipa.CancelSession.
+        server_call = "ESipa.CancelSession" if getattr(self, "_indirect_download_active", False) else "ES9+ cancelSession"
         if self.profile_provider is None:
-            print("[*] Install failure cleanup: no profile provider configured, skipping ES9 cancelSession.")
+            print(f"[*] Install failure cleanup: no profile provider configured, skipping {server_call}.")
             return
 
         try:
@@ -4469,26 +4732,95 @@ class SGP22Orchestrator:
                 cancel_session_response=self._b64encode(cancel_response),
             )
             es9_response = self.profile_provider.cancel_session(request)
-            print("[+] Install failure cleanup: ES9 cancelSession sent.")
-            print(f"[*] Install failure cleanup: ES9 cancelSession response: {self._summarize_es9_response(es9_response)}")
+            print(f"[+] Install failure cleanup: {server_call} sent.")
+            print(f"[*] Install failure cleanup: {server_call} response: {self._summarize_es9_response(es9_response)}")
             self._sync_pending_notifications()
         except Exception as error:
-            print(f"[*] Install failure cleanup: ES9 cancelSession failed ({error}).")
+            print(f"[*] Install failure cleanup: {server_call} failed ({error}).")
 
-    def _send_cancel_session_request(self, reason: int) -> bytes:
-        print(f"[*] Install failure cleanup: cancelSession reason={reason}.")
-        payload = self._build_cancel_session_request_payload(reason)
+    def _send_cancel_session_request(self, reason: int, transaction_id: bytes = b"") -> bytes:
+        payload = self._build_cancel_session_request_payload(reason, transaction_id=transaction_id)
         response = self._send_es10b_store_data(
             payload,
             "DOWNLOAD: CancelSession",
             allow_stk_retry=True,
         )
+        self._note_cancel_session_for_download_result(payload, response, reason)
         return response
 
-    def _build_cancel_session_request_payload(self, reason: int) -> bytes:
-        transaction_id = self._decode_prepare_download_response_ok(
-            self._decode_string_payload(self.state.prepare_download_response_b64)
-        ).get("transactionId", b"")
+    def _keep_download_error_response(self, response: bytes) -> None:
+        """Keep the first ES10b error response of this download for a profileDownloadError.
+
+        SGP.32 v1.2 §2.11.2.3: the errorResponse, when present, is the error
+        response of an ES10b function (or of an ES9+ function in the ASN.1
+        binding) the IPA met during the Profile download. It goes as the
+        eUICC sent it, so the eIM reads it by its own tag.
+        """
+        if len(getattr(self, "_download_error_response", b"") or b"") == 0:
+            self._download_error_response = bytes(response or b"")
+
+    def _note_cancel_session_for_download_result(self, request: bytes, response: bytes, reason: int) -> None:
+        """What an ES10b.CancelSession leaves for the errorResponse of the download's result.
+
+        A cancelSessionResponseError is an ES10b error response. SGP.32 v1.3
+        §2.11.2.3 adds the CancelSessionRequest of an explicit IPA
+        cancellation (endUserRejection excepted), which v1.2 does not allow:
+        it is kept only when the eUICC declares SGP.32 v1.3 or later.
+        """
+        if self._cancel_session_response_is_error(response):
+            self._keep_download_error_response(response)
+            return
+        if reason == self.CANCEL_SESSION_REASON_END_USER_REJECTION:
+            return
+        if self._euicc_declares_iot_version_at_least((1, 3)):
+            self._keep_download_error_response(request)
+
+    def _euicc_declares_iot_version_at_least(self, minimum: tuple[int, int]) -> bool:
+        """Whether the EUICCInfo2 of this session's euiccSigned1 declares an SGP.32 version from *minimum* on.
+
+        euiccSigned1 carries euiccInfo2 [34] (SGP.22 v2.7 §5.7.13), which
+        names the SGP.32 versions in iotSpecificInfo (SGP.32 v1.2 §5.9.2).
+        No euiccSigned1, or none declared, reads as below *minimum*.
+        """
+        from SCP03.logic.euicc_info2 import declared_iot_versions
+
+        signed1 = bytes(getattr(self.state, "euicc_signed1", b"") or b"")
+        try:
+            outer, value, _raw, _offset = self._read_tlv(signed1, 0)
+            if outer != b"\x30":
+                return False
+            offset = 0
+            while offset < len(value):
+                tag, _field, raw, offset = self._read_tlv(value, offset)
+                if tag == b"\xBF\x22":
+                    return any(version[:2] >= minimum for version in declared_iot_versions(raw))
+        except (ValueError, IndexError):
+            # It runs inside ES10b.CancelSession: an unreadable euiccSigned1 reads as no declaration.
+            return False
+        return False
+
+    def _cancel_session_response_is_error(self, response: bytes) -> bool:
+        """CancelSessionResponse 'BF41' answered with cancelSessionResponseError, the [1] INTEGER '81'.
+
+        SGP.22 v2.7 §5.7.14; cancelSessionResponseOk is the [0] SEQUENCE 'A0'.
+        """
+        try:
+            tag, value, _raw, _offset = self._read_tlv(bytes(response or b""), 0)
+            if tag != b"\xBF\x41":
+                return False
+            choice, _choice_value, _choice_raw, _next = self._read_tlv(value, 0)
+        except (ValueError, IndexError):
+            return False
+        return choice == b"\x81"
+
+    def _build_cancel_session_request_payload(self, reason: int, transaction_id: bytes = b"") -> bytes:
+        # A session cancelled before PrepareDownload names its own transactionId: the
+        # PrepareDownload answer kept in the state may be an earlier download's.
+        transaction_id = bytes(transaction_id or b"")
+        if len(transaction_id) == 0:
+            transaction_id = self._decode_prepare_download_response_ok(
+                self._decode_string_payload(self.state.prepare_download_response_b64)
+            ).get("transactionId", b"")
         if len(transaction_id) == 0:
             transaction_id = self.state.transaction_id
         if len(transaction_id) == 0:
@@ -4532,7 +4864,22 @@ class SGP22Orchestrator:
         keys = sorted(str(key) for key in response.keys())
         return "keys=" + ",".join(keys)
 
-    def _sync_pending_notifications(self, initial_response: bytes = b"") -> None:
+    def _sync_pending_notifications(
+        self,
+        initial_response: bytes = b"",
+        *,
+        after_result_sent: Optional[Callable[[], None]] = None,
+    ) -> None:
+        # *after_result_sent* runs once, after the inline result went to its receiver and before
+        # anything is removed from the card, also when the sync is held or has no provider:
+        # SGP.32 v1.2 §3.2.3.1 steps 14 and 15 put ES10b.ImmediateEnable there, and §5.9.15 lets
+        # no ES10 function but Notification retrieval come between it and the installation.
+        pending_hook = [after_result_sent] if after_result_sent is not None else []
+
+        def run_hook() -> None:
+            while len(pending_hook) > 0:
+                pending_hook.pop()()
+
         # The success bit is consumed by the console layer's post-command
         # auto-clear gate. Reset to None at entry so a caller without a
         # profile_provider does not inherit the previous command's
@@ -4542,16 +4889,21 @@ class SGP22Orchestrator:
             # Nothing was read, so nothing counts as delivered: the outcome
             # stays None and no caller may clear the list on the strength of it.
             print("[*] Notification sync: left out (notifications=keep); pending Notifications stay on the eUICC.")
+            run_hook()
             return
         if self.profile_provider is None:
+            run_hook()
             return
         forward_failures = 0
         inline_notification, inline_seq_number = self._extract_inline_pending_notification(initial_response)
         if len(inline_notification) > 0:
-            if self._forward_pending_notification(inline_notification, inline_seq_number, "inline"):
+            forwarded = self._forward_pending_notification(inline_notification, inline_seq_number, "inline")
+            run_hook()
+            if forwarded:
                 self._remove_notification_from_list(inline_seq_number)
             else:
                 forward_failures += 1
+        run_hook()
         try:
             response = self._list_pending_notifications_with_context_recovery()
         except Exception as error:
@@ -4603,6 +4955,191 @@ class SGP22Orchestrator:
             self._last_notification_sync_succeeded = False
             return
         self._last_notification_sync_succeeded = True
+
+    def _immediate_enable_due(self, installation_result: bytes) -> bool:
+        """Whether to ask for ES10b.ImmediateEnable after this installation (SGP.32 v1.2 §3.2.3.1 step 15).
+
+        Only in a download a profile download trigger started, on an SGP.32 eUICC therefore, after
+        a successResult, and only when CtxParams1 went without a MatchingID: the Default SM-DP+ of
+        SGP.22 v2.7 §3.1.3, and the one case in which the eUICC can have granted it (§5.9.6).
+        """
+        if not getattr(self, "_profile_download_trigger_flow", False):
+            return False
+        details = self._decode_profile_installation_result(installation_result)
+        if details.get("finalResultTag") != b"\xA0":
+            return False
+        without_matching_id = getattr(self, "_ctx_params1_without_matching_id", False)
+        if without_matching_id is None:
+            print("[*] ImmediateEnable: not asked; whether CtxParams1 carried a MatchingID could not be read.")
+            return False
+        if not without_matching_id:
+            # SGP.32 v1.2 §5.9.6: the eUICC grants immediate enabling only when CtxParams1
+            # has no MatchingID, so asking would only be refused.
+            print("[*] ImmediateEnable: not asked; CtxParams1 carried a MatchingID, which rules out the grant.")
+            return False
+        return True
+
+    def _request_immediate_enable(self) -> None:
+        """ES10b.ImmediateEnable with refreshFlag FALSE (SGP.32 v1.2 §5.9.15); never fails the download.
+
+        The Profile is installed whatever the eUICC answers, so a refusal or a lost answer is
+        reported as '[*]' and the flow goes on. refreshFlag is FALSE because this IPA is the
+        Device: with it set the eUICC switches only once the Device answers its REFRESH or the
+        eUICC is reset. With FALSE the eUICC selects the MF on the basic logical channel, so
+        ISD-R is selected there again when ES10 runs on that channel.
+        """
+        try:
+            response = self._send_es10b_store_data(
+                immediate_enable.build_request(refresh=False),
+                "DOWNLOAD: ImmediateEnable",
+            )
+            result = immediate_enable.read_result(response)
+        except Exception as error:
+            print(f"[*] ImmediateEnable: no result read ({error}); the downloaded Profile stays disabled.")
+            return
+        if result != immediate_enable.RESULT_OK:
+            print(f"[*] ImmediateEnable: {immediate_enable.describe(result)}; the downloaded Profile stays disabled.")
+            return
+        print("[+] ImmediateEnable: ok(0); the eUICC enabled the downloaded Profile.")
+        self.note_state_change(5)
+        if int(self._es10b_logical_channel or 0) <= 0:
+            try:
+                self._select_isd_r("DOWNLOAD: SELECT ISD-R after ImmediateEnable")
+            except Exception as error:
+                print(f"[*] ImmediateEnable: SELECT ISD-R on the basic channel failed ({error}).")
+
+    def run_device_function(self, function: str, *, refresh: bool = False, report: bool = True) -> Any:
+        """Run a device-side ES10b function as the IoT Device's IPA, then tell the eIM.
+
+        ProfileRollback 'BF58' (SGP.32 v1.2 §5.9.16), ExecuteFallbackMechanism 'BF5D'
+        (§5.9.20) and ReturnFromFallback 'BF5E' (§5.9.21) change the Enabled Profile without an
+        eIM Package, so the eIM learns of it from the IPA alone: a successful rollback returns a
+        new eUICC Package Result, which goes to the eIM in a new eIM Package Result (§3.3.2);
+        a fallback or a return is reported by the next GetEimPackage with notifyStateChange and
+        stateChangeCause fallback (§6.3.2.6). After an ok the card is reset: this IPA sends no
+        TERMINAL PROFILE, so a card that holds to that sends no REFRESH, and a reset completes
+        the change whatever the refreshFlag was. ``report`` runs that eIM Package Retrieval at once.
+        """
+        from SCP11.eim_local.engine import codec
+
+        tags = {
+            "rollback": codec.TAG_PROFILE_ROLLBACK,
+            "fallback": codec.TAG_EXECUTE_FALLBACK,
+            "return": codec.TAG_RETURN_FROM_FALLBACK,
+        }
+        key = str(function).strip().lower()
+        if key not in tags:
+            raise ValueError(f"unknown device function {function!r}: rollback, fallback or return")
+        tag = tags[key]
+        name = codec.DEVICE_FUNCTIONS[tag][0]
+        self._phase_connect()
+        response = self._send_es10b_store_data(
+            codec.build_device_request(tag, refresh=refresh),
+            f"DEVICE: {name}",
+        )
+        result = codec.decode_device_response(tag, response)
+        if not result.ok:
+            print(f"[-] {name}: {result.describe()}; no Profile state changed.")
+            return result
+        print(f"[+] {name}: {result.describe()}.")
+        self._reset_after_device_function(name)
+        package_result = result.euicc_package_result
+        if tag == codec.TAG_PROFILE_ROLLBACK and len(package_result) == 0:
+            print(
+                "[!] Warning: ProfileRollback answered ok without the eUICC Package Result "
+                "SGP.32 v1.2 §5.9.16 requires; looking for it among the eUICC's results."
+            )
+            package_result = self._stored_rollback_package_result()
+        if tag == codec.TAG_PROFILE_ROLLBACK and len(package_result) > 0:
+            self._provide_rollback_package_result(package_result)
+        elif tag == codec.TAG_PROFILE_ROLLBACK:
+            # StateChangeCause has no rollback value: the eUICC Package Result is how a
+            # rollback reaches the eIM, so without one the change is reported as undefined.
+            print("[*] ProfileRollback: no rollback result on the eUICC; reporting the change with stateChangeCause undefined.")
+            self.note_state_change(127)
+        else:
+            self.note_state_change(1)
+        if report and getattr(self, "_pending_state_change", None) is not None:
+            self.run_eim_poll()
+        else:
+            # The change left Notifications for the Profiles' SM-DP+; the poll above ends in the
+            # same sync, which a rollback result sent on its own or report=no would skip.
+            self._sync_pending_notifications()
+        return result
+
+    def _reset_after_device_function(self, name: str) -> None:
+        reset = getattr(self.apdu_channel, "reset", None)
+        if callable(reset) is False:
+            print(f"[*] {name}: this card channel has no reset; the change completes at the card's next reset.")
+            return
+        try:
+            reset()
+            self._phase_connect_complete = False
+            self._es10b_logical_channel = 0
+            self._phase_connect()
+        except Exception as error:
+            print(f"[!] {name}: no new card session after the reset: {error}")
+            return
+        print(f"[*] {name}: card reset; new card session.")
+
+    def _stored_rollback_package_result(self) -> bytes:
+        """The newest eUICC Package Result on the eUICC that carries a rollbackResult, else b"".
+
+        RetrieveNotificationsList with searchCriteria euiccPackageResults (SGP.32 v1.2 §5.9.11);
+        the rollback result is the EuiccResultData rollbackResult '8C' (§2.11.2.1).
+        """
+        from SCP11.eim_local.engine import codec
+
+        try:
+            response = self._send_es10b_store_data(
+                codec.build_retrieve_package_results_request(),
+                "DEVICE: RetrieveNotificationsList (eUICC Package Results)",
+            )
+            stored = codec.decode_package_result_list(response)
+        except (RuntimeError, ValueError) as error:
+            print(f"[*] ProfileRollback: the eUICC Package Results could not be read ({error}).")
+            return b""
+        best: tuple[int, bytes] | None = None
+        for raw in stored:
+            try:
+                decoded = codec.decode_euicc_package_result(raw)
+            except codec.CodecError:
+                continue
+            if not any(item.tag == "8C" for item in decoded.items):
+                continue
+            sequence = decoded.seq_number if decoded.seq_number is not None else -1
+            if best is None or sequence > best[0]:
+                best = (sequence, raw)
+        print(f"[*] ProfileRollback: {len(stored)} eUICC Package Result(s) on the eUICC, "
+              f"{'one' if best else 'none'} with a rollback result.")
+        return best[1] if best else b""
+
+    def _provide_rollback_package_result(self, package_result: bytes) -> None:
+        """Send a rollback's eUICC Package Result to the eIM that ordered the enable (SGP.32 v1.2 §3.3.2)."""
+        from SCP11.eim_local.engine import codec
+
+        try:
+            eim_id = codec.decode_euicc_package_result(package_result).eim_id
+        except codec.CodecError as error:
+            print(f"[!] ProfileRollback: the eUICC Package Result does not decode ({error}); left on the eUICC.")
+            return
+        indices = self._resolve_eim_poll_entry_indices(None)
+        eim_ids = self._eim_ids_for_entry_indices(indices)
+        matches = [index for index in indices if eim_ids.get(index, "") == eim_id]
+        if len(matches) == 0 and len(indices) == 1:
+            matches = list(indices)
+        if len(matches) == 0:
+            print(f"[!] ProfileRollback: no eIM entry with eimId {eim_id}; the result stays on the eUICC.")
+            return
+        index = matches[0]
+        request = self._build_eim_poll_request(matching_id="", entry_index=index, expected_eim_id=eim_ids.get(index, ""))
+        provide_request = copy.deepcopy(request)
+        provide_request.euicc_package_result = ""
+        provide_request.raw_body = self._build_provide_eim_package_result_tlv(
+            package_result, eid=request.eid, request=request
+        )
+        print(f"[*] ProfileRollback: sending the new eUICC Package Result to eIM {eim_id}.")
+        self._provide_eim_package_result(provide_request)
 
     def _extract_inline_pending_notification(self, raw_response: bytes) -> tuple:
         if len(raw_response) == 0:
@@ -5401,15 +5938,22 @@ class SGP22Orchestrator:
         self,
         eim_transaction_id: bytes = b"",
         error_reason: int = 127,
+        error_response: bytes = b"",
     ) -> bytes:
         """Build ProfileDownloadTriggerResult (BF54) with profileDownloadError.
         SGP.32 v1.2 section 2.11.2.3.
         profileDownloadErrorReason: ecallActive(104), undefinedError(127).
         profileDownloadError is a bare SEQUENCE (0x30) within the CHOICE since
-        profileInstallationResult already carries [55] and disables auto-tagging."""
+        profileInstallationResult already carries [55] and disables auto-tagging;
+        for the same reason errorResponse keeps the OCTET STRING tag '04' behind
+        the [0] of the reason (X.680 (02/2021) §25.3: one textually tagged
+        component turns automatic tagging off for the whole component list)."""
         if error_reason < 0 or error_reason > 127:
             error_reason = 127
         reason_tlv = bytes([0x80, 0x01, error_reason & 0xFF])
+        error_response = bytes(error_response or b"")
+        if len(error_response) > 0:
+            reason_tlv += self._wrap_tlv(b"\x04", error_response)
         download_error_seq = self._wrap_tlv(b"\x30", reason_tlv)
         body = b""
         if len(eim_transaction_id) > 0:
@@ -6089,11 +6633,13 @@ class SGP22Orchestrator:
             p1 = 0x11
             if is_last_chunk:
                 p1 = 0x91
-            apdu = bytes([cla, 0xE2, p1, block & 0xFF, len(chunk)]) + chunk
+            # SGP.22 v3.1 clause 5.7.2 Table 47: Le '00' on '11' and '91' alike.
+            apdu = bytes([cla, 0xE2, p1, block & 0xFF, len(chunk)]) + chunk + b"\x00"
             print(f"  > Block {block:02X} (Len={len(chunk)}) P1={p1:02X}")
             response = self.apdu_channel.send(apdu, f"{log_name} [Block {block}]")
             block += 1
 
+        self._settle_card_restart(log_name)
         return response
 
     def _summarize_bound_profile_package(self, bpp_bytes: bytes) -> str:

@@ -692,10 +692,11 @@ class DecodedEditPolishWiringTests(unittest.TestCase):
 
     def test_validation_dock_copy_is_sentence_case(self) -> None:
         self.assertIn("Running linter...", self.app_js)
-        self.assertIn("Preparing linter...", self.app_js)
+        self.assertIn("Press Validate to run the linter.", self.app_js)
         self.assertIn('score.textContent = "Score "', self.app_js)
         self.assertIn('score.textContent = "Error"', self.app_js)
-        self.assertIn('? "Running..." : "Not run yet"', self.app_js)
+        self.assertIn('score.textContent = "Running..."', self.app_js)
+        self.assertIn('score.textContent = "Not run yet"', self.app_js)
 
     def test_save_status_messages_are_sentence_case(self) -> None:
         # The save form left the drawer in the workbench rebuild;
@@ -1545,9 +1546,16 @@ class PeCardLintBadgeWiringTests(unittest.TestCase):
         self.assertGreater(anchor, 0)
         end = self.app_js.find("\n  function ", anchor + 100)
         body = self.app_js[anchor: end if end > anchor else anchor + 4000]
-        self.assertIn("worstSev", body)
-        self.assertIn("lint-fail", body)
-        self.assertIn("lint-warn", body)
+        self.assertIn("if (worstSev) saipAppendPeLintChip(chips, worstSev);", body)
+        # One helper draws the chip for a fresh card and for a card whose
+        # chips a lint result repaints in place.
+        anchor = self.app_js.find("function saipAppendPeLintChip(")
+        self.assertGreater(anchor, 0)
+        chip = self.app_js[anchor: self.app_js.find("\n  function ", anchor + 10)]
+        self.assertIn("lint-fail", chip)
+        self.assertIn("lint-warn", chip)
+        self.assertIn("lint-info", chip)
+        self.assertIn("saipAppendPeLintChip(chips, sev);", self.app_js)
 
     def test_lint_chip_css_classes_present(self) -> None:
         for klass in (

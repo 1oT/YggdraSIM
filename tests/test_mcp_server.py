@@ -1231,6 +1231,46 @@ def test_script_files_are_refused_until_opted_in(server, monkeypatch) -> None:
     assert "error" not in allowed
 
 
+def test_a_script_file_takes_every_gate_its_lines_could_need(server, monkeypatch) -> None:
+    """An SCP80 SCRIPT runs its lines with the reader transport too."""
+
+    monkeypatch.setenv(server.SCRIPT_FILES_ENV, "1")
+    monkeypatch.setenv(server.ACCESS_ENV, server.ACCESS_WRITE)
+    monkeypatch.delenv(server.CARD_ACCESS_ENV, raising=False)
+    payload = json.loads(server.shell_run("scp80", "SCRIPT batch.txt; EXIT"))
+    assert payload["reaches_a_card"] is True
+    assert server.CARD_ACCESS_ENV in payload["error"]
+
+    monkeypatch.setenv(server.CARD_ACCESS_ENV, "1")
+    monkeypatch.delenv(server.ACCESS_ENV, raising=False)
+    payload = json.loads(server.shell_run("scp80", "SCRIPT batch.txt; EXIT"))
+    assert payload["risk"] == "command_file"
+    assert server.ACCESS_ENV in payload["error"]
+
+    monkeypatch.delenv(server.CARD_ACCESS_ENV, raising=False)
+    monkeypatch.setenv(server.ACCESS_ENV, server.ACCESS_WRITE)
+    offline = json.loads(server.shell_run("profile_package", "RUN batch.txt; EXIT"))
+    assert "reaches_a_card" not in offline
+
+
+@pytest.mark.parametrize("line", ["SET transport reader", "SET TRANSPORT reader", "ICCID", "RESET"])
+def test_scp80_lines_that_open_the_reader_need_card_access(server, monkeypatch, line) -> None:
+    monkeypatch.setenv(server.ACCESS_ENV, server.ACCESS_WRITE)
+    monkeypatch.delenv(server.CARD_ACCESS_ENV, raising=False)
+    payload = json.loads(server.shell_run("scp80", f"{line}; EXIT"))
+    assert payload["reaches_a_card"] is True
+
+
+@pytest.mark.parametrize("line", ["SET spi 1621", "ICCID 8988201234567890123"])
+def test_scp80_lines_that_stay_offline_need_no_card_access(server, monkeypatch, line) -> None:
+    assert not server._line_reaches_a_card("scp80", line)
+
+
+def test_the_shell_run_description_names_every_shell(server) -> None:
+    for name in server._SHELLS:
+        assert name in server.shell_run.__doc__, name
+
+
 def test_write_access_does_not_imply_script_files(server, monkeypatch) -> None:
     monkeypatch.setenv(server.CARD_ACCESS_ENV, "1")
     monkeypatch.setenv(server.ACCESS_ENV, server.ACCESS_WRITE)
@@ -1456,6 +1496,12 @@ def test_every_registered_verb_is_classified(server, shell: str) -> None:
         f"{shell}: classified but not registered by the shell: "
         f"{sorted(classified - registered)}"
     )
+
+
+@pytest.mark.parametrize("command", ["COUNTERS", "counters import profile.der"])
+def test_scp80_counters_takes_the_write_tier(server, command: str) -> None:
+    """COUNTERS IMPORT writes the counter file; the gate sees only the leading verb."""
+    assert server.classify_shell_command(command, "scp80")["risk"] == "write"
 
 
 def test_eim_card_verbs_are_all_real_verbs(server) -> None:

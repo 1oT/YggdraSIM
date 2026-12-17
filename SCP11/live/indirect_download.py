@@ -60,9 +60,15 @@ def _field(value: str) -> bytes:
 
 
 def _transaction_id(value: str) -> bytes:
-    """transactionId as the orchestrator hands it back: the hex this provider gave, or base64."""
+    """transactionId as the orchestrator hands it back: the hex this provider gave, or base64.
+
+    SGP.22 v2.7 §2.4a.1.0: TransactionId ::= OCTET STRING (SIZE(1..16)). Hex of any of those
+    lengths is read as hex first: an SM-DP+ that issues 8 octets gives 16 hex digits, which
+    base64 also accepts, and read as base64 they became 12 other octets the eIM refused with
+    invalidTransactionId.
+    """
     text = str(value or "").strip()
-    if len(text) == 32:
+    if 2 <= len(text) <= 32 and len(text) % 2 == 0:
         try:
             return bytes.fromhex(text)
         except ValueError:

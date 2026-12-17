@@ -14,6 +14,13 @@ from typing import Any, Callable, Iterator, Optional
 
 from yggdrasim_common.batch_outcome import BatchOutcome
 from yggdrasim_common.command_log import LOG_FLAG_HELP, run_with_command_log
+from yggdrasim_common.esim_port_args import (
+    FAMILY_ESIM,
+    add_esim_port_arguments,
+    shell_port_verb as esim_shell_port_verb,
+    shell_startup as esim_shell_startup,
+    split_profile_state_options,
+)
 from yggdrasim_common.plugin_runtime import ensure_plugins_loaded, extend_target_with_plugins
 from yggdrasim_common.process_debug import (
     add_debug_argument,
@@ -77,9 +84,48 @@ class EimLocalStartupError(RuntimeError):
     """Readable startup failure for eIM local shell."""
 
 
+def _config_for_reader(reader_name: str, reader_index: Optional[int] = None) -> EimLocalConfig:
+    """The shell's configuration with the reader *reader_name* names, or the PC/SC index *reader_index* gives.
+
+    The name is resolved as the other shells resolve it
+    (``yggdrasim_common.remote_readers.resolve_reader_name``): a registered
+    remote reader first, else a PC/SC reader of exactly that name. A name that
+    matches no reader is refused here, before any channel is opened, so a
+    card verb never lands on the reader that happens to hold an index. An
+    index is taken only when given (--reader-index); with neither, the card
+    verbs open no reader.
+    """
+    from dataclasses import replace as dataclass_replace
+
+    cfg = EimLocalConfig()
+    chosen = str(reader_name or "").strip()
+    if len(chosen) > 0 and reader_index is not None:
+        raise EimLocalStartupError("--reader and --reader-index name one reader twice; give one of them.")
+    if reader_index is not None:
+        if int(reader_index) < 0:
+            raise EimLocalStartupError(f"--reader-index {reader_index}: a PC/SC index is 0 or more.")
+        return dataclass_replace(cfg, READER_INDEX=int(reader_index), PCSC_READER_INDEX_GIVEN=True)
+    if len(chosen) == 0:
+        return cfg
+
+    from yggdrasim_common.remote_readers import REMOTE_READER_INDEX, resolve_reader_name
+
+    try:
+        reader_index, resolved = resolve_reader_name(chosen)
+    except RuntimeError as error:
+        raise EimLocalStartupError(f"--reader {chosen!r}: {error}") from None
+    remote = reader_index == REMOTE_READER_INDEX
+    return dataclass_replace(
+        cfg,
+        READER_INDEX=reader_index,
+        READER_NAME=resolved if remote else "",
+        PCSC_READER_NAME="" if remote else resolved,
+    )
+
+
 class EimLocalShell:
-    def __init__(self) -> None:
-        self.cfg = EimLocalConfig()
+    def __init__(self, reader_name: str = "", reader_index: Optional[int] = None) -> None:
+        self.cfg = _config_for_reader(reader_name, reader_index)
         self.session = EimLocalSession(cfg=self.cfg)
         self._global_debug = is_global_debug_enabled()
         self._cached_poll_target_fqdns: list[str] = []
@@ -99,6 +145,8 @@ class EimLocalShell:
             "PATHS": self._cmd_paths,
             "RECORD": self._cmd_record,
             "STATUS": self._cmd_status,
+            "PORTS": self._cmd_ports,
+            "PORT": self._cmd_port,
             "LIST": self._cmd_list_profiles,
             "SCAN": self._cmd_scan,
             "DISCOVER": self._cmd_discover,
@@ -192,6 +240,16 @@ class EimLocalShell:
                 ],
             },
             "STATUS": {"usage": "STATUS", "summary": "Show current runtime/session state.", "examples": ["STATUS"]},
+            "PORTS": {
+                "usage": "PORTS",
+                "summary": "List the eSIM ports of the card session (one LSI per port; SGP.22 MEP).",
+                "examples": ["PORTS"],
+            },
+            "PORT": {
+                "usage": "PORT <n>|RESET",
+                "summary": "Under MEP-B move the ISD-R to eSIM port n between RSP sessions; PORT RESET resets the current port's LSE.",
+                "examples": ["PORT 1", "PORT RESET"],
+            },
             "LIST": {"usage": "LIST", "summary": "List known profile aliases (AID registry) for profile state commands.", "examples": ["LIST"]},
             "SCAN": {
                 "usage": "SCAN",
@@ -240,6 +298,9 @@ class EimLocalShell:
             "HOTFOLDER-LIST": {"usage": "HOTFOLDER-LIST [directory] [--json|--yaml]", "summary": "Preview the effective package queue without issuing.", "examples": ["HOTFOLDER-LIST", "HOTFOLDER-LIST --json", "HOTFOLDER-LIST --yaml", "HOTFOLDER-LIST Workspace/LocalEIM/eim_packages/hotfolder --json"]},
             "HOTFOLDER-FETCH": {"usage": "HOTFOLDER-FETCH [directory] [--json|--yaml]", "summary": "Issue the effective package queue in deterministic order.", "examples": ["HOTFOLDER-FETCH", "HOTFOLDER-FETCH --json", "HOTFOLDER-FETCH --yaml"]},
             "POLL-CAMPAIGN": {"usage": "POLL-CAMPAIGN [cycles] [intervalMs] [hotfolderDir] [--until-empty] [--max-cycles n] [--json|--yaml]", "summary": "Run a deterministic hotfolder queue campaign and print cycle results.", "examples": ["POLL-CAMPAIGN", "POLL-CAMPAIGN 5 0 --until-empty", "POLL-CAMPAIGN 10 1000 Workspace/LocalEIM/eim_packages/hotfolder"]},
+            "HOTFOLDER-METADATA": {"usage": "HOTFOLDER-METADATA [directory] [--json|--yaml]", "summary": "Show the queue count and the eIM result the hotfolder would answer a poll with, without issuing.", "examples": ["HOTFOLDER-METADATA", "HOTFOLDER-METADATA --json"]},
+            "HOTFOLDER-EXPORT": {"usage": "HOTFOLDER-EXPORT [cycles] [intervalMs] [hotfolderDir] [outputPath] [--until-empty] [--max-cycles n]", "summary": "Run a hotfolder campaign, as HOTFOLDER-CAMPAIGN, and write its report to a file.", "examples": ["HOTFOLDER-EXPORT", "HOTFOLDER-EXPORT 5 0 --until-empty"]},
+            "HOTFOLDER-AGGREGATE": {"usage": "HOTFOLDER-AGGREGATE [reportsDir] [--export [path]] [--json|--yaml]", "summary": "Sum the exported campaign reports of a directory; --export writes the sum to a file.", "examples": ["HOTFOLDER-AGGREGATE", "HOTFOLDER-AGGREGATE --export --json"]},
             "HOTFOLDER-CAMPAIGN": {"usage": "HOTFOLDER-CAMPAIGN [cycles] [intervalMs] [hotfolderDir] [--until-empty] [--max-cycles n] [--json|--yaml]", "summary": "Run a deterministic hotfolder queue campaign and print cycle results.", "examples": ["HOTFOLDER-CAMPAIGN", "HOTFOLDER-CAMPAIGN 5 0 --until-empty"]},
             "ADD-INITIAL-EIM": {"usage": "ADD-INITIAL-EIM [package] [certPath] [packagePath]", "summary": "Issue AddInitialEim (SGP.32 v1.3 §5.9.4) from an add_initial_eim package, with card-aware cert auto-selection when certPath is omitted.", "examples": ["ADD-INITIAL-EIM", "ADD-INITIAL-EIM package Workspace/LocalEIM/eim_packages/templates/template_add_initial_eim.json"]},
             "ADD-EIM": {"usage": "ADD-EIM [eid] <eimId> key=value ... | ADD-EIM [eid] config=<saved eIM configuration> [key=value ...]", "summary": "Queue the addEim eCO (SGP.32 v1.3 §2.11.1.1.2) for the card; QUEUE ADD-EIM. config= takes every field from a configuration saved in the AddInitialEim builder.", "examples": ["ADD-EIM 2.999.1 eim_fqdn=other.example.test certificate=<name or hex> association_token=on", "ADD-EIM 89049032123451234512345678901235 config=other-eim"]},
@@ -974,6 +1035,9 @@ class EimLocalShell:
             self._help_row("HOTFOLDER-LIST [dir] [--json|--yaml]", "HOTFOLDER-LIST"),
             self._help_row("HOTFOLDER-FETCH [dir] [--json|--yaml]", "HOTFOLDER-FETCH"),
             self._help_row("POLL-CAMPAIGN [cycles] [intervalMs] [...]", "POLL-CAMPAIGN"),
+            self._help_row("HOTFOLDER-METADATA [dir] [--json|--yaml]", "HOTFOLDER-METADATA"),
+            self._help_row("HOTFOLDER-EXPORT [cycles] [intervalMs] [...]", "HOTFOLDER-EXPORT"),
+            self._help_row("HOTFOLDER-AGGREGATE [dir] [--export [path]]", "HOTFOLDER-AGGREGATE"),
         ]
         diagnostic_rows = [
             self._help_row("STATUS", "STATUS"),
@@ -1161,11 +1225,11 @@ class EimLocalShell:
         return ProfileActionAdapter(
             enable_profile=lambda target: self._invoke_profile_state_command(
                 "EnableProfile",
-                lambda: self.session.enable_profile(target),
+                lambda: self.session.enable_profile(target, **self._esim_profile_state_kwargs(True)),
             ),
             disable_profile=lambda target: self._invoke_profile_state_command(
                 "DisableProfile",
-                lambda: self.session.disable_profile(target),
+                lambda: self.session.disable_profile(target, **self._esim_profile_state_kwargs(False)),
             ),
             delete_profile=lambda target: self._invoke_profile_state_command(
                 "DeleteProfile",
@@ -1191,23 +1255,66 @@ class EimLocalShell:
         return response if isinstance(response, (bytes, bytearray)) else b""
 
     def _cmd_enable_profile(self, argument: str = "") -> None:
-        identifier = argument.strip()
+        words, target_port, refresh = split_profile_state_options(argument.split())
+        identifier = " ".join(words).strip()
         if len(identifier) == 0:
-            raise ValueError("Usage: ENABLE-PROFILE <iccid|aid|alias>")
-        shared_run_enable_profile(
-            self._build_profile_action_adapter(),
-            self._safe_collect_profile_metadata(),
-            identifier,
-        )
+            raise ValueError("Usage: ENABLE-PROFILE <iccid|aid|alias> [port=N] [refresh=yes|no]")
+        self._esim_options = (target_port, refresh)
+        try:
+            shared_run_enable_profile(
+                self._build_profile_action_adapter(),
+                self._safe_collect_profile_metadata(),
+                identifier,
+                mep_mode=self._esim_mode(),
+                target_port=target_port,
+            )
+        finally:
+            self._esim_options = (None, None)
 
     def _cmd_disable_profile(self, argument: str = "") -> None:
-        identifier = argument.strip()
+        words, _target_port, refresh = split_profile_state_options(argument.split())
+        identifier = " ".join(words).strip()
         if len(identifier) == 0:
-            raise ValueError("Usage: DISABLE-PROFILE <iccid|aid|alias>")
-        shared_run_disable_profile(
-            self._build_profile_action_adapter(),
-            self._safe_collect_profile_metadata(),
-            identifier,
+            raise ValueError("Usage: DISABLE-PROFILE <iccid|aid|alias> [refresh=yes|no]")
+        self._esim_options = (None, refresh)
+        try:
+            shared_run_disable_profile(
+                self._build_profile_action_adapter(),
+                self._safe_collect_profile_metadata(),
+                identifier,
+            )
+        finally:
+            self._esim_options = (None, None)
+
+    # -- eSIM ports (yggdrasim_common/esim_port_args.py) ---------------------------------
+
+    _esim_options: tuple[Optional[int], Optional[bool]] = (None, None)
+
+    def _esim_mode(self) -> Optional[int]:
+        mode_of = getattr(self.session, "_esim_mode", None)
+        return mode_of() if callable(mode_of) else None
+
+    def _esim_profile_state_kwargs(self, enable: bool) -> dict[str, Any]:
+        if self._esim_mode() is None:
+            return {}
+        target_port, refresh = self._esim_options
+        return {"target_port": target_port, "refresh": refresh} if enable else {"refresh": refresh}
+
+    def _cmd_ports(self, argument: str = "") -> None:
+        self._run_port_verb("PORTS", argument)
+
+    def _cmd_port(self, argument: str = "") -> None:
+        self._run_port_verb("PORT", argument)
+
+    def _run_port_verb(self, command: str, argument: str) -> None:
+        channel = getattr(self.session, "apdu_channel", None)
+        esim_shell_port_verb(
+            command,
+            argument,
+            family=FAMILY_ESIM,
+            connection=getattr(channel, "_conn", None),
+            reader_index=int(getattr(self.cfg, "READER_INDEX", 0) or 0),
+            reader_name=str(getattr(self.cfg, "READER_NAME", "") or ""),
         )
 
     def _cmd_delete_profile(self, argument: str = "") -> None:
@@ -2392,9 +2499,9 @@ def entry() -> None:
     shell.run()
 
 
-def entry_cmd(cmd_line: str) -> bool:
+def entry_cmd(cmd_line: str, reader_name: str = "", reader_index: Optional[int] = None) -> bool:
     ensure_plugins_loaded()
-    shell = EimLocalShell()
+    shell = EimLocalShell(reader_name=reader_name, reader_index=reader_index)
     return shell.run_commands(cmd_line)
 
 
@@ -2410,8 +2517,8 @@ def _read_stdin_command_text() -> str:
     return "; ".join(commands)
 
 
-def entry_stdin() -> bool:
-    return entry_cmd(_read_stdin_command_text())
+def entry_stdin(reader_name: str = "", reader_index: Optional[int] = None) -> bool:
+    return entry_cmd(_read_stdin_command_text(), reader_name=reader_name, reader_index=reader_index)
 
 
 def run_standalone() -> None:
@@ -2432,18 +2539,49 @@ def run_standalone() -> None:
         action="store_true",
         help="Read newline-separated commands from stdin for non-interactive execution",
     )
+    readers = parser.add_mutually_exclusive_group()
+    readers.add_argument(
+        "--reader",
+        type=str,
+        default="",
+        help=(
+            "Reader the card verbs open: an exact PC/SC reader name, or a Remote Lab reader "
+            "name (\"Remote Lab: <device>\") connected from the GUI. A name that matches no "
+            "reader is refused. Without --reader or --reader-index the card verbs open no reader."
+        ),
+    )
+    readers.add_argument(
+        "--reader-index",
+        type=int,
+        default=None,
+        help=(
+            "Reader the card verbs open by PC/SC index, taken only when given: an index names "
+            "another reader once a reader driver is loaded or removed; prefer --reader."
+        ),
+    )
+    add_esim_port_arguments(parser, family=FAMILY_ESIM)
     args = parser.parse_args()
     set_global_debug(bool(getattr(args, "debug", False)))
-    # A batch in which a command failed ends with exit code 1.
-    if args.cmd:
-        if not entry_cmd(args.cmd):
-            sys.exit(1)
-        return
-    if args.stdin:
-        if entry_stdin() is False:
-            sys.exit(1)
-        return
-    shell = EimLocalShell()
+    reader_name = str(getattr(args, "reader", "") or "")
+    reader_index = getattr(args, "reader_index", None)
+    esim_shell_startup(
+        args, parser, family=FAMILY_ESIM, reader_name=reader_name, reader_index=int(reader_index or 0)
+    )
+    try:
+        # A batch in which a command failed ends with exit code 1.
+        if args.cmd:
+            if not entry_cmd(args.cmd, reader_name=reader_name, reader_index=reader_index):
+                sys.exit(1)
+            return
+        if args.stdin:
+            if entry_stdin(reader_name=reader_name, reader_index=reader_index) is False:
+                sys.exit(1)
+            return
+        shell = EimLocalShell(reader_name=reader_name, reader_index=reader_index)
+    except EimLocalStartupError as error:
+        # ``python -m SCP11.eim_local`` reaches this function without the handler below.
+        print(f"[STARTUP ERROR] {error}")
+        sys.exit(1)
     shell.run()
 
 

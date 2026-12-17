@@ -156,9 +156,9 @@ def test_script_starts_with_the_operator_preamble() -> None:
         "80AA000005A903840101",
         "0070000001",
         "01A4040010A0000005591010FFFFFFFF8900000100",
-        "81E2910007BF640482020106",
+        "81E2910007BF64048202010600",
     ]
-    assert steps[4].apdu_hex == "81E29100" + format(len(request), "02X") + request.hex().upper()
+    assert steps[4].apdu_hex == "81E29100" + format(len(request), "02X") + request.hex().upper() + "00"
     assert len(steps) == 5
 
 
@@ -176,7 +176,9 @@ def test_script_chains_a_long_request_in_255_byte_blocks() -> None:
         f"81E211{index:02X}" for index in range(len(blocks) - 1)
     ]
     assert blocks[-1].apdu[:4].hex().upper() == f"81E291{len(blocks) - 1:02X}"
-    assert b"".join(step.apdu[5:] for step in blocks) == request
+    # SGP.22 v3.1 clause 5.7.2 Table 47: Le '00' on every block, '11' and '91' alike.
+    assert all(len(step.apdu) == 5 + step.apdu[4] + 1 and step.apdu[-1] == 0x00 for step in blocks)
+    assert b"".join(step.apdu[5:-1] for step in blocks) == request
     assert all(step.apdu[4] == 0xFF for step in blocks[:-1])
 
 

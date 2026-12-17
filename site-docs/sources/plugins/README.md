@@ -83,13 +83,19 @@ all of the following callables:
   after its registry was built receives its whole argument line) and the
   launcher menu (`LauncherMenu.add_entry(key, label, run)` from
   `yggdrasim_common/launcher_menu.py`; the built-in keys are reserved and the
-  entries are listed under "Plugins"), and the GUI's plugin console registry
+  entries are listed under "Plugins"; a plugin whose service is a set of
+  actions runs them there and from `python -m plugins.<name>` through
+  `yggdrasim_common/action_cli.py`), and the GUI's plugin console registry
   (`PluginConsoleRegistry.add_console(console)` from
   `yggdrasim_common/gui_server/plugin_console_registry.py`; the console's
   manifest and methods, including the run form a console declares to start
   runs from ticked items, are described under *Plugin consoles* in
-  `site-docs/internals/plugin-contract.md`).
-- `handle_command(surface, command_name, target, argument)`
+  `site-docs/internals/plugin-contract.md`), and the card backend registry
+  (`CardBackendRegistry.add_backend(name=, label=, connect=, reader_name=,
+  status=, on_select=, on_deselect=, aliases=, atr=)` from
+  `yggdrasim_common/card_backend.py`; a backend beside `reader` and `sim`,
+  one card behind one reader name with no PC/SC, chosen as they are; see
+  *Card backends* in `site-docs/internals/plugin-contract.md`).
 - `register(mcp)` for the `mcp_extensions` capability, which adds tools,
   resources, and prompts to the MCP server
 - any capability-specific parser or dispatcher the owning surface documents

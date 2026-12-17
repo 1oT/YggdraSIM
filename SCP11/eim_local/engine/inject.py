@@ -8,7 +8,9 @@ eIM Package Result in the answer (§5.14.4). What the engine acknowledges goes
 out as an EimAcknowledgements package in the next call (§3.3.1 step 13). A
 profile download trigger stays queued in this version: §5.14.4 has the IPA
 acknowledge an injected trigger and report the download in a call of its own,
-and the answer has no alternative for the download's result (§6.3.3.1).
+and the answer has no alternative for the download's result (§6.3.3.1). A
+device-side function stays queued as well (``waiting_line`` says why); both
+are passed over in their place, and the operations behind them are sent.
 
 What matters when a call fails is whether the request left. A target that
 cannot be reached costs nothing: the transport is opened before the engine
@@ -35,9 +37,9 @@ from typing import Callable, Protocol
 from urllib.parse import urlsplit
 
 from SCP11.eim_local.engine import codec
-from SCP11.eim_local.engine.catalogue import PACKAGE_DOWNLOAD
+from SCP11.eim_local.engine.catalogue import PACKAGE_DOWNLOAD, describe, operation_type
 from SCP11.eim_local.engine.service import ROUTE_INJECT, LocalEim
-from SCP11.eim_local.engine.store import TrafficRecord, utc_now_ms
+from SCP11.eim_local.engine.store import Operation, TrafficRecord, utc_now_ms
 from SCP11.shared import esipa_transfer as transfer
 
 BINDING_ASN1 = "asn1"
@@ -336,16 +338,19 @@ def inject(
     say = emit or (lambda _line: None)
     normalized = codec.normalize_eid(eid)
     steps: list[InjectStep] = []
+    told: set[int] = set()
     try:
         while len(steps) < max_packages:
             transport.open()
-            served = engine.next_package(normalized, route=ROUTE_INJECT, refuse_packages=(PACKAGE_DOWNLOAD,))
+            served = engine.next_package(normalized, route=ROUTE_INJECT, refuse_packages=(PACKAGE_DOWNLOAD,),
+                                         pass_over=True)
+            for waiting in served.waiting:
+                if waiting.id not in told:
+                    told.add(waiting.id)
+                    say(f"[*] {waiting_line(waiting)}")
             if served.error is not None:
                 name = codec.EIM_PACKAGE_ERRORS.get(served.error, str(served.error))
-                if served.operation is not None and served.blocked:
-                    kind = "a profile download" if served.operation.type == "PROFILE_DOWNLOAD_TRIGGER" else "a device-side function"
-                    say(f"[!] operation {served.operation.id} is {kind}; injection does not carry it")
-                elif served.operation is not None:
+                if served.operation is not None:
                     say(f"[!] operation {served.operation.id}: {served.operation.error or name}")
                 else:
                     say(f"[*] {normalized}: {name}")
@@ -411,6 +416,29 @@ def inject(
     return steps
 
 
+def waiting_line(operation: Operation) -> str:
+    """Why *operation* stays queued while injection goes on with the next one, and which route carries it.
+
+    Table 18 of SGP.32 v1.3 §5.14.4 is closed: an eIM Package holds an
+    EuiccPackageRequest, an IpaEuiccDataRequest, a ProfileDownloadTriggerRequest
+    or EimAcknowledgements, and the IPA answers anything else 8.31.1 / 1.1
+    unknownPackage. A device-side function (ES10b.ProfileRollback,
+    ExecuteFallbackMechanism, ReturnFromFallback, §5.9.16, §5.9.20, §5.9.21)
+    is one the IPA calls on the eUICC itself, so no eIM Package carries it:
+    DELIVER runs it with the reader as the IoT Device. A download trigger is
+    left to an IPA that polls: its result comes in an ESipa call of the IPA's
+    own (§3.2.3.1 step 13), which the listener in this tree does not make.
+    """
+    kind = operation_type(operation.type)
+    title = describe(kind, operation.params)
+    if kind.package == PACKAGE_DOWNLOAD:
+        return (f"operation {operation.id} ({title}) is a profile download; injection does not carry it. It stays "
+                "queued for an IPA that polls this eIM (SERVE); the operations after it go on.")
+    return (f"operation {operation.id} ({title}) is a device-side function the IPA calls on the eUICC "
+            "(SGP.32 v1.3 §5.9.16, §5.9.20, §5.9.21); no eIM Package carries it. It stays queued for DELIVER on "
+            "the reader (python -m SCP11.eim_local --reader <name>); the operations after it go on.")
+
+
 def _other_eid(response: transfer.TransferResponse, eid: str) -> str:
     """The EID an answer names when it is not *eid*: its correlationId, or the eUICC certificate it carries."""
     if response.eid and response.eid != eid:
@@ -447,5 +475,5 @@ def _acknowledge(transport: Transport, seq_numbers: list[int], step: InjectStep,
 __all__ = [
     "AnswerLost", "BINDINGS", "BINDING_ASN1", "BINDING_JSON", "DEFAULT_TIMEOUT_S", "HttpTransport", "InjectError",
     "InjectStep", "InjectTarget", "TLS_VERDICT_S", "TargetUnreachable", "TrafficLog", "Transport", "inject",
-    "parse_target", "transport_for",
+    "parse_target", "transport_for", "waiting_line",
 ]

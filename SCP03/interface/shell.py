@@ -41,6 +41,7 @@ except ImportError:
 
 from yggdrasim_common.command_log import (
     CommandLog,
+    command_logs_refused,
     run_with_command_log,
     split_words,
     strip_log_flag,
@@ -1027,6 +1028,18 @@ class ShellDispatcher:
     def _set_prompt_context(self, label: str) -> None:
         self._prompt_context_label = str(label or "").strip()
 
+    def _set_es10_prompt_context(self) -> None:
+        """Name the ISD-R in the prompt after ES10, unless a secure session to another domain stays open.
+
+        With a session open, ES10 reaches the ISD-R on a logical channel of
+        its own (``Sgp22Manager._send_store_data_beside_session``) and the
+        next command still goes to the session's domain.
+        """
+        session = getattr(getattr(self, "transport", None), "session", None)
+        if session is not None and getattr(session, "is_authenticated", False):
+            return
+        self._set_prompt_context("ISD-R")
+
     def _clear_prompt_context_tracking(self) -> None:
         self._clear_prompt_context()
         fs_ctrl = getattr(self, "fs_ctrl", None)
@@ -1233,6 +1246,40 @@ class ShellDispatcher:
     def _handle_logout(self):
         self.logout()
         self._update_prompt_state()
+
+    def _handle_ports(self) -> None:
+        self._run_port_verb("PORTS", "")
+
+    def _handle_port(self, arg_line: str = "") -> None:
+        self._run_port_verb("PORT", arg_line)
+
+    def _run_port_verb(self, command: str, argument: str) -> None:
+        """PORTS / PORT on the card session (yggdrasim_common/esim_port_args.py).
+
+        The secure channel, the selection and the logical channels belong to the port they
+        were opened on: PORT n ends the SCP03 session and opens the transport on port n.
+        """
+        from yggdrasim_common.esim_port_args import FAMILY_PROFILE, set_env_esim_port, shell_port_verb
+
+        def switch_to(port):
+            if self.transport is None:
+                raise RuntimeError("no reader connected")
+            set_env_esim_port(port)
+            self.transport.disconnect()
+            if self.transport.connect() is False:
+                raise RuntimeError(f"port {port} could not be opened")
+            self._update_prompt_state()
+            return self.transport.connection
+
+        shell_port_verb(
+            command,
+            argument,
+            family=FAMILY_PROFILE,
+            connection=getattr(self.transport, "connection", None),
+            reader_index=int(getattr(self.transport, "reader_index", 0) or 0),
+            reader_name=str(getattr(self.transport, "reader_name", "") or ""),
+            switch_to=switch_to,
+        )
 
     def _resolve_mixed_aid(self, arg: str) -> str:
         is_empty = False
@@ -1521,42 +1568,42 @@ class ShellDispatcher:
         self.gp_ctrl.list_registry(kind)
 
     def _handle_list_profiles(self) -> None:
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         self.gp_ctrl.sgp22.list_profiles()
 
     def _handle_profile_scan(self) -> None:
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         self.gp_ctrl.sgp22.run_sgp22_scan()
 
     def _handle_get_euicc_configured_data(self) -> None:
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         self.gp_ctrl.sgp22.get_euicc_configured_data()
 
     def _handle_get_euicc_certs(self) -> None:
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         self.gp_ctrl.sgp22.get_euicc_certs()
 
     def _handle_get_eid(self) -> None:
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         self.gp_ctrl.sgp22.get_eid()
 
     def _handle_get_sgp32_all_data(self) -> None:
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         self.gp_ctrl.sgp22.get_sgp32_all_data()
 
     def _handle_enable_profile(self, target: str) -> bool:
         resolved_target = self._resolve_mixed_aid(target)
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         return bool(self.gp_ctrl.sgp22.enable_profile(resolved_target))
 
     def _handle_disable_profile(self, target: str) -> bool:
         resolved_target = self._resolve_mixed_aid(target)
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         return bool(self.gp_ctrl.sgp22.disable_profile(resolved_target))
 
     def _handle_delete_profile(self, target: str) -> bool:
         resolved_target = self._resolve_mixed_aid(target)
-        self._set_prompt_context("ISD-R")
+        self._set_es10_prompt_context()
         return bool(self.gp_ctrl.sgp22.delete_profile(resolved_target))
 
     def _build_euicc_export_report(self, standard: str = "SGP.32") -> Dict:
@@ -2728,6 +2775,10 @@ class ShellDispatcher:
         words = split_words(arg_line)
         action = words[0].upper() if len(words) > 0 else "STATUS"
         if action == "START" and len(words) <= 2:
+            refusal = command_logs_refused()
+            if len(refusal) > 0:
+                print(f"{Config.Colors.FAIL}[!] TRACE: {refusal}{Config.Colors.ENDC}")
+                return
             self._start_trace(words[1] if len(words) == 2 else "")
             return
         if action in ("STOP", "END") and len(words) == 1:

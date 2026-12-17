@@ -261,7 +261,7 @@ class SCP11ConsoleStatusDecodeTests(unittest.TestCase):
         self.assertIn("nothingToDelete(1)", rendered)
         self.assertEqual(
             self.console.apdu_channel.send_calls[-1][1],
-            bytes.fromhex("80E2910007BF300480020094"),
+            bytes.fromhex("80E2910007BF30048002009400"),
         )
 
     def test_encode_iccid_for_command(self):

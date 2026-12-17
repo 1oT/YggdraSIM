@@ -37,7 +37,11 @@ from yggdrasim_common.process_debug import (
     debug_print,
     suppress_noisy_crypto_warnings,
 )
-from yggdrasim_common.runtime_paths import ensure_runtime_dir, ensure_seeded_runtime_file, runtime_path
+from yggdrasim_common.runtime_paths import (
+    bundle_path as runtime_bundle_path,
+    ensure_workspace_dir,
+    runtime_path,
+)
 from yggdrasim_common.terminal_output import status_print as print
 from SCP11.shared.gsma_error_codes import describe_sgp32_eim_package_error
 from SCP11.shared.tls_helpers import (
@@ -104,6 +108,25 @@ def local_eim_service_route(name: str) -> str:
     except (OSError, ValueError):
         return ""
 
+
+class Es9StatusError(IOError):
+    """A function execution status other than success, with its statusCodeData (SGP.22 v2.7 §6.5.1.4).
+
+    An IOError as before, so every caller that caught the failure still does;
+    the codes let a relay answer the matching ESipa error (SGP.32 v1.3
+    §5.14.1-§5.14.3) instead of reading the message.
+    """
+
+    def __init__(self, message: str, *, endpoint: str, status: str, subject_code: str = "", reason_code: str = "",
+                 detail: str = "") -> None:
+        super().__init__(message)
+        self.endpoint = endpoint
+        self.status = status
+        self.subject_code = subject_code
+        self.reason_code = reason_code
+        self.detail = detail
+
+
 class _ManagedHttpResponse:
     def __init__(self, connection, response):
         self._connection = connection
@@ -162,10 +185,13 @@ class Es9LikeClient:
             self._eim_timeout_seconds = timeout_seconds
         self._verify_tls = verify_tls
         self._ca_bundle_path = ca_bundle_path.strip()
-        ensure_runtime_dir("SCP11", "live")
-        ensure_runtime_dir("SCP11", "live", "dynamic_ca")
-        ensure_seeded_runtime_file("SCP11", "live", "es9_ca_lookup.json")
-        self._module_dir = runtime_path("SCP11", "live")
+        # Learnt CA bundles and the host lookup are run data: they go to the
+        # client's Workspace folder. In a source checkout the runtime root is
+        # the checkout, and SCP11/live there holds the sources. A lookup and
+        # bundles learnt in SCP11/live under the runtime root before are still
+        # read (_legacy_module_dir) and never written.
+        self._module_dir = ensure_workspace_dir("SCP11", "live")
+        self._legacy_module_dir = runtime_path("SCP11", "live")
         self._workspace_root = runtime_path()
         self._es9_ca_lookup_path = os.path.join(self._module_dir, "es9_ca_lookup.json")
         self._dynamic_ca_lookup = self._load_es9_ca_lookup()
@@ -792,7 +818,10 @@ class Es9LikeClient:
                 debug_dir = os.path.abspath(os.path.expanduser(debug_dir_override))
                 os.makedirs(debug_dir, exist_ok=True)
             else:
-                debug_dir = ensure_runtime_dir("SCP11", "eim_local")
+                # The Workspace is run data, apart from the sources: in a
+                # checkout the runtime root is the checkout itself, and
+                # SCP11/eim_local there is the Local eIM's package folder.
+                debug_dir = ensure_workspace_dir("SCP11", "live", "debug")
             hex_path = os.path.join(debug_dir, "eim_last_response_hex.txt")
             bin_path = os.path.join(debug_dir, "eim_last_response.bin")
             with open(hex_path, "w", encoding="utf-8") as f:
@@ -1437,8 +1466,8 @@ class Es9LikeClient:
 
         detail = execution.get("statusCodeData")
         if isinstance(detail, dict):
-            subject_code = self._string_field(detail, "subjectCode")
-            reason_code = self._string_field(detail, "reasonCode")
+            subject_code = self._string_field(detail, "subjectCode").strip()
+            reason_code = self._string_field(detail, "reasonCode").strip()
             message = self._string_field(detail, "message")
             fragments = []
             if len(subject_code) > 0:
@@ -1448,9 +1477,11 @@ class Es9LikeClient:
             if len(message) > 0:
                 fragments.append(message)
             if len(fragments) > 0:
-                raise IOError(f"ES9 operation failed for {endpoint}: {status} ({', '.join(fragments)})")
+                raise Es9StatusError(f"ES9 operation failed for {endpoint}: {status} ({', '.join(fragments)})",
+                                     endpoint=endpoint, status=status, subject_code=subject_code,
+                                     reason_code=reason_code, detail=message)
 
-        raise IOError(f"ES9 operation failed for {endpoint}: {status}")
+        raise Es9StatusError(f"ES9 operation failed for {endpoint}: {status}", endpoint=endpoint, status=status)
 
     def _string_field(self, payload: dict, key: str, default: str = "") -> str:
         value = payload.get(key, default)
@@ -1559,16 +1590,30 @@ class Es9LikeClient:
         return path
 
     def _load_es9_ca_lookup(self) -> dict:
-        if os.path.exists(self._es9_ca_lookup_path) is False:
-            return {}
-        try:
-            with open(self._es9_ca_lookup_path, "r", encoding="utf-8") as lookup_file:
-                decoded = json.load(lookup_file)
-        except Exception:
-            return {}
-        if isinstance(decoded, dict) is False:
-            return {}
-        return decoded
+        """Read the host lookup: the Workspace copy, else one learnt in SCP11/live before, else a shipped one.
+
+        The first entry learnt afterwards writes the whole lookup, older
+        entries included, to the Workspace copy; the older file is left as it
+        is, and the bundle paths it names (relative to the runtime root) still
+        resolve.
+        """
+        candidates = [self._es9_ca_lookup_path]
+        legacy_dir = str(getattr(self, "_legacy_module_dir", "") or "")
+        if len(legacy_dir) > 0:
+            candidates.append(os.path.join(legacy_dir, "es9_ca_lookup.json"))
+        candidates.append(runtime_bundle_path("SCP11", "live", "es9_ca_lookup.json"))
+        for candidate in candidates:
+            if os.path.isfile(candidate) is False:
+                continue
+            try:
+                with open(candidate, "r", encoding="utf-8") as lookup_file:
+                    decoded = json.load(lookup_file)
+            except Exception:
+                return {}
+            if isinstance(decoded, dict) is False:
+                return {}
+            return decoded
+        return {}
 
     def _write_es9_ca_lookup(self) -> None:
         with open(self._es9_ca_lookup_path, "w", encoding="utf-8") as lookup_file:
@@ -2006,6 +2051,11 @@ class Es9LikeClient:
         module_candidate = os.path.join(self._module_dir, normalized)
         if os.path.exists(module_candidate):
             return module_candidate
+        legacy_dir = str(getattr(self, "_legacy_module_dir", "") or "")
+        if len(legacy_dir) > 0:
+            legacy_candidate = os.path.join(legacy_dir, normalized)
+            if os.path.exists(legacy_candidate):
+                return legacy_candidate
         return ""
 
     def _create_default_context_with_bundle(self, bundle_path: str) -> ssl.SSLContext:

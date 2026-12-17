@@ -114,6 +114,7 @@ class ConfigManager:
         "sender",
         "concat_sms",
         "tp_ud_max",
+        "reader_concat",
     )
     DEFAULTS = {
         "cntr": "0000000001",
@@ -132,14 +133,29 @@ class ConfigManager:
         "kid": "1111111111111111",
         "cla": "80",
         "transport": "print",
-        "reader_idx": "0",
-        # Set beside reader_idx (which then carries REMOTE_READER_INDEX) when
-        # the operator picks a Remote Lab reader; the transport resolves the
-        # name against the remote-reader registry. Setting reader_idx clears it.
+        # A PC/SC index, taken only when given in this run (--reader-index or
+        # 'set reader_idx'): a saved one is not loaded, because the index of a
+        # reader moves when a reader driver is loaded or removed. Empty: none.
+        "reader_idx": "",
+        # A reader by name: a Remote Lab reader (reader_idx then carries
+        # REMOTE_READER_INDEX) or a PC/SC reader, resolved at each connect
+        # because PC/SC indices move. Setting reader_idx clears it.
         "reader_name": "",
         "sender": "82",
         "concat_sms": "ON",
         "tp_ud_max": "140",
+        # A concatenated packet goes to a reader one ENVELOPE per short
+        # message, as a modem delivers it; 'reassembled' sends the whole
+        # packet in one ENVELOPE instead, which needs T=1.
+        "reader_concat": "segments",
+        # The card identities a counter is keyed by when no card is read
+        # (print transport, offline building); a card read on connect wins.
+        "card_iccid": "",
+        "card_eid": "",
+        # Under Multiple Enabled Profiles (SGP.22 v3.1 clause 2.12) the eSIM
+        # Port the packets go to: the ICCID a counter is keyed by is that of
+        # the profile enabled on it. Empty: EF.ICCID of the connection.
+        "card_port": "",
     }
     HEX_LENGTHS = {
         "cntr": 10,
@@ -159,8 +175,15 @@ class ConfigManager:
     LEGACY_INDICATOR_HEX_LEN = 2
     KEY_MATERIAL_BYTE_LENGTHS = (8, 16, 24, 32)
 
+    COUNTER_FILE = "ota_counters.json"
+    # Settings that name another (identity, key set, TAR): the counter is
+    # bound again before the next packet.
+    COUNTER_KEY_SETTINGS = ("tar", "kic_indicator", "kid_indicator", "card_iccid", "card_eid", "card_port")
+
     def __init__(self):
         self.file_path = self._resolve_config_path()
+        self.counter_binding = None
+        self._counter_store = None
         self.data = self.DEFAULTS.copy()
         self.inventory = DeviceInventoryStore()
         self.active_iccid = ""
@@ -196,6 +219,7 @@ class ConfigManager:
         module_state = self.inventory.get_module_state(self.MODULE_STATE_NAME)
         if isinstance(module_state, dict) and len(module_state) > 0:
             self._apply_module_state_payload(module_state)
+            self._forget_saved_reader_index()
             return
 
         if self.file_path.exists():
@@ -208,7 +232,17 @@ class ConfigManager:
                 for k, v in migrated_payload.items():
                     if k in self.data:
                         self.data[k] = self._normalize_value(k, v, strict=False)
+        self._forget_saved_reader_index()
         self._persist_module_state()
+
+    def _forget_saved_reader_index(self) -> None:
+        """Drop a saved PC/SC index: one is taken only when given in this run.
+
+        A reader name stays (a remote reader's index travels with it); a
+        bare index would name whichever reader a driver now lists there.
+        """
+        if len(str(self.data.get("reader_name", "") or "").strip()) == 0:
+            self.data["reader_idx"] = ""
 
     def save(self):
         self._persist_module_state()
@@ -217,18 +251,108 @@ class ConfigManager:
     def get(self, key: str) -> str:
         return self.data.get(key, self.DEFAULTS.get(key, ""))
 
+    def counter_store(self):
+        """The workspace file of counters per identity, key set and TAR."""
+        store = getattr(self, "_counter_store", None)
+        if store is None:
+            from yggdrasim_common.runtime_paths import ensure_workspace_dir
+
+            from SCP80.counters import CounterStore
+
+            store = CounterStore(Path(ensure_workspace_dir("SCP80")) / self.COUNTER_FILE)
+            self._counter_store = store
+        return store
+
+    def active_keyset(self) -> str:
+        from SCP80.counters import keyset_ref
+
+        return keyset_ref(self.get("kic_indicator"), self.get("kid_indicator"))
+
+    def counter_port(self):
+        """The eSIM Port named by 'card_port' (int), or None for the connection's own profile."""
+        value = self.get("card_port")
+        return int(value) if value else None
+
+    def counter_identity(self, card_identities: dict) -> tuple:
+        """``(EID, ICCID)`` a counter is keyed by: read from the card, else the explicit settings."""
+        from SCP80.counters import CounterIdentityUnknown
+
+        card = dict(card_identities or {})
+        eid = str(card.get("eid") or "") or self.get("card_eid")
+        iccid = str(card.get("iccid") or "") or self.get("card_iccid")
+        if not eid or not iccid:
+            raise CounterIdentityUnknown(
+                "no EID and ICCID to key the counter by: attach the card, or "
+                "'set card_eid <EID>' and 'set card_iccid <ICCID>' to build offline."
+            )
+        return eid, iccid
+
+    def bind_counter(self, card_identities: dict) -> tuple:
+        """Load ``cntr`` for the next packet; return the (EID, ICCID, key set, TAR) bound.
+
+        The TAR of the configuration is logged under the pair; its counter is
+        the entry's, by the counter mode of the SPI (SCP80/counters.py).
+        """
+        from SCP80.counters import counter_mode
+
+        eid, iccid = self.counter_identity(card_identities)
+        store = self.counter_store()
+        keyset = self.active_keyset()
+        tar = self.get("tar").upper()
+        self.data["cntr"] = store.next_counter(
+            eid, iccid, keyset, tar, counter_mode(self.get("spi")), legacy=self.get("cntr")
+        )
+        self.counter_binding = (eid, iccid, keyset, tar)
+        return self.counter_binding
+
+    def record_response(self, sent_counter: str, por_info: dict):
+        """Log a PoR under the bound pair (SCP80/counters.py); return a line to report or None.
+
+        Only a PoR that ``Transport.decode_por`` opened and admitted is logged
+        (``SCP80.ota_local.por.counter_admitted``): one whose checksum fails,
+        or that reports success without the checksum SPI2 asks for, or that
+        was read without the keys, says nothing the store may keep.
+        """
+        binding = getattr(self, "counter_binding", None)
+        if binding is None:
+            return None
+        if not isinstance(por_info, dict) or not por_info.get("valid"):
+            return None
+        if por_info.get("counter_admitted") is not True:
+            return (
+                f"the PoR for TAR {por_info.get('tar')} is not logged: its security is "
+                f"{por_info.get('security') or 'not checked'}."
+            )
+        line = self.counter_store().record_response(binding[0], binding[1], binding[2], sent_counter, por_info)
+        entry = self.counter_store().entry(*binding)
+        if entry is not None:
+            self.data["cntr"] = entry["cntr"]
+        return line
+
+    def _store_bound_counter(self) -> None:
+        binding = getattr(self, "counter_binding", None)
+        if binding is not None:
+            self.counter_store().set_counter(binding[0], binding[1], binding[2], binding[3], self.data["cntr"])
+
     def set(self, key: str, value: str):
         if key not in self.data:
             raise ValueError(f"Unknown SCP80 config key: {key}.")
         self.data[key] = self._normalize_value(key, value, strict=True)
+        if key == "cntr":
+            self._store_bound_counter()
+        elif key in self.COUNTER_KEY_SETTINGS:
+            self.counter_binding = None
         if key == "reader_idx":
             # A PC/SC pick supersedes any remote reader chosen before it; a
             # stale name would otherwise shadow the index on the next connect.
             self.data["reader_name"] = ""
         elif key == "reader_name" and len(self.data[key]) > 0:
-            from yggdrasim_common.remote_readers import REMOTE_READER_INDEX
+            from yggdrasim_common.remote_readers import REMOTE_READER_INDEX, is_remote_reader
 
-            self.data["reader_idx"] = str(REMOTE_READER_INDEX)
+            # A remote reader has no PC/SC ordinal. A local name keeps the
+            # index beside it; the transport resolves the name at connect.
+            if is_remote_reader(self.data[key]):
+                self.data["reader_idx"] = str(REMOTE_READER_INDEX)
 
     def bind_iccid_profile(self, iccid: str) -> dict:
         """Associate an ICCID with a keyset profile in the runtime config."""
@@ -251,6 +375,7 @@ class ConfigManager:
         return {}
 
     def _apply_inventory_payload(self, payload: dict) -> None:
+        self.counter_binding = None
         migrated_payload, rename_log = self._migrate_legacy_keys(payload)
         _emit_legacy_rename_notice(rename_log)
         for key in self.INVENTORY_KEYS:
@@ -345,6 +470,27 @@ class ConfigManager:
             if strict:
                 raise ValueError("transport must be 'print' or 'reader'.")
             return self.DEFAULTS[key]
+        if key == "card_port":
+            normalized = "".join(str(value or "").split())
+            if normalized and (not normalized.isdigit() or int(normalized) > 255):
+                if strict:
+                    raise ValueError("card_port is an eSIM Port number, 0 to 255, or empty.")
+                return ""
+            return str(int(normalized)) if normalized else ""
+        if key in ("card_iccid", "card_eid"):
+            normalized = "".join(str(value or "").split())
+            if normalized and not normalized.isdigit():
+                if strict:
+                    raise ValueError(f"{key} is a string of decimal digits.")
+                return ""
+            return normalized
+        if key == "reader_concat":
+            normalized = str(value or "").strip().lower()
+            if normalized in ("segments", "reassembled"):
+                return normalized
+            if strict:
+                raise ValueError("reader_concat must be 'segments' or 'reassembled'.")
+            return self.DEFAULTS[key]
         if key == "concat_sms":
             normalized = str(value).strip().upper()
             if normalized in ["ON", "OFF", "TRUE", "FALSE", "YES", "NO", "1", "0"]:
@@ -418,6 +564,7 @@ class ConfigManager:
             val = int(self.data["cntr"], 16)
             val = (val + 1) & 0xFFFFFFFFFF
             self.data["cntr"] = f"{val:010X}"
+            self._store_bound_counter()
             self.save()
         except ValueError:
             self.data["cntr"] = "0000000001"

@@ -25,8 +25,14 @@ OPERATION_CHOICES = [
     "LIST-PROFILES", "ENABLE", "DISABLE", "DELETE", "DOWNLOAD", "FALLBACK", "UNSET-FALLBACK",
     "IMMEDIATE-ENABLE", "DEFAULT-SMDP", "GET-RAT", "IPA-DATA", "ADD-EIM", "UPDATE-EIM", "DELETE-EIM",
     "LIST-EIM", "REFRESH", "RAW-PSMO", "RAW-ECO", "ROLLBACK", "EXECUTE-FALLBACK", "RETURN-FALLBACK",
+    # A card's private PSMOs and eCOs (SCP11/eim_local/private_alternatives.py), kept here so the GUI starts
+    # without the engine; tests/test_local_eim_overview.py holds every engine verb in this list.
+    "IPAE-READ-SETTINGS", "IPAE-SET-SETTINGS", "IPAE-FALLBACK", "IPAE-ROLLBACK",
 ]
-FAULT_CHOICES = ["", "stale-counter", "wrong-eid", "bad-signature", "wrong-token", "unknown-eim", "counter-overflow"]
+# The engine's FAULTS (SCP11/eim_local/engine/catalogue.py), kept here so the GUI starts without the engine;
+# tests/test_local_eim_fault_damaged_list.py holds the two lists equal.
+FAULT_CHOICES = ["", "stale-counter", "wrong-eid", "bad-signature", "wrong-token", "unknown-eim", "counter-overflow",
+                 "damaged-list"]
 
 
 class _Shell:

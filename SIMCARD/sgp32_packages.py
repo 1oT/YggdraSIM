@@ -36,7 +36,7 @@ payload as defined by SGP.32 §2.11.1.1.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, Sequence
+from typing import Sequence
 
 from cryptography import x509 as crypto_x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -76,6 +76,9 @@ class EuiccPackageEnvelope:
     eim_signature: bytes = b""
     has_psmo_list: bool = False
     has_eco_list: bool = False
+    # An item of the list whose length runs past the list: the items before it
+    # are kept, and execution meets it as a command that cannot be interpreted.
+    list_damaged: bool = False
 
 
 class EuiccPackageDecodeError(Exception):
@@ -167,11 +170,13 @@ def _decode_euicc_package_signed(value: bytes) -> EuiccPackageEnvelope:
             envelope.eim_transaction_id = bytes(inner_value)
         elif tag_bytes == TAG_PSMO_LIST:
             envelope.has_psmo_list = True
-            envelope.psmo_items = list(_split_top_level_tlvs(inner_value))
+            envelope.psmo_items, damaged = split_list_items(inner_value)
+            envelope.list_damaged = envelope.list_damaged or damaged
             seen_package = True
         elif tag_bytes == TAG_ECO_LIST:
             envelope.has_eco_list = True
-            envelope.eco_items = list(_split_top_level_tlvs(inner_value))
+            envelope.eco_items, damaged = split_list_items(inner_value)
+            envelope.list_damaged = envelope.list_damaged or damaged
             seen_package = True
         else:
             raise EuiccPackageDecodeError(
@@ -197,12 +202,102 @@ def _decode_euicc_package_signed(value: bytes) -> EuiccPackageEnvelope:
     return envelope
 
 
-def _split_top_level_tlvs(payload: bytes) -> Iterable[bytes]:
+def split_list_items(payload: bytes) -> tuple[list[bytes], bool]:
+    """The items of a psmoList / ecoList, and whether the list breaks off in a damaged one.
+
+    The list is read one item at a time: an item whose header or length runs
+    past the list ends the reading, and the items before it are returned. The
+    package is signed over the damaged list, so SGP.32 v1.3 clause 5.9.1 (p.124)
+    reaches it only in execution, after the signature, EID and counter checks:
+    "the command data cannot be interpreted", unknownOrDamagedCommand.
+    """
+    raw_list = bytes(payload or b"")
+    items: list[bytes] = []
     offset = 0
-    while offset < len(payload):
-        _tag, _value, raw, next_offset = read_tlv(payload, offset)
-        yield raw
+    while offset < len(raw_list):
+        try:
+            _tag, _value, raw, next_offset = read_tlv(raw_list, offset)
+        except ValueError:
+            return items, True
+        items.append(raw)
         offset = next_offset
+    return items, False
+
+
+def _members(value: bytes) -> list[tuple[bytes, bytes]] | None:
+    """The TLVs that fill *value* exactly, every constructed one read down to its end; None if one does not read."""
+    raw = bytes(value or b"")
+    members: list[tuple[bytes, bytes]] = []
+    offset = 0
+    while offset < len(raw):
+        try:
+            tag, inner, _raw, offset = read_tlv(raw, offset)
+        except ValueError:
+            return None
+        if tag[0] & 0x20 and _members(inner) is None:
+            return None
+        members.append((bytes(tag), bytes(inner)))
+    return members
+
+
+# SGP.32 v1.3 clause 2.11.1.1.3 (p.34-35) Psmo and clause 2.11.1.1.2 (p.33) Eco:
+# the members each alternative's SEQUENCE may hold (mandatory, optional). An
+# alternative named None is checked for its encoding alone: its members are
+# those of another clause (ProfileInfoListRequest, SGP.32 v1.3 clause 5.9.14;
+# SetDefaultDpAddressRequest, clause 5.9.25; EimConfigurationData, clause
+# 2.11.1.1.2), which its own handler reads and answers.
+_ICCID = bytes.fromhex("5A")
+COMMAND_MEMBERS: dict[tuple[str, bytes], tuple[frozenset[bytes], frozenset[bytes]] | None] = {
+    # enable [3] SEQUENCE { iccid [APPLICATION 26], rollbackFlag NULL OPTIONAL };
+    # an eIM that tagged the flag '81' is honoured by the handler.
+    ("psmo", b"\xA3"): (frozenset({_ICCID}), frozenset({b"\x05", b"\x81"})),
+    ("psmo", b"\xA4"): (frozenset({_ICCID}), frozenset()),  # disable [4]
+    ("psmo", b"\xA5"): (frozenset({_ICCID}), frozenset()),  # delete [5]
+    ("psmo", bytes.fromhex("BF2D")): None,  # listProfileInfo [45]
+    ("psmo", b"\xA6"): (frozenset(), frozenset()),  # getRAT [6] SEQUENCE {}
+    # configureImmediateEnable [7] { immediateEnableFlag [0], defaultSmdpOid [1], defaultSmdpAddress [2] }
+    ("psmo", b"\xA7"): (frozenset(), frozenset({b"\x80", b"\x81", b"\x82"})),
+    ("psmo", b"\xA8"): (frozenset({_ICCID}), frozenset()),  # setFallbackAttribute [8]
+    ("psmo", b"\xA9"): (frozenset(), frozenset()),  # unsetFallbackAttribute [9] SEQUENCE {}
+    ("psmo", bytes.fromhex("BF65")): None,  # setDefaultDpAddress [101]
+    ("eco", b"\xA8"): None,  # addEim [8] EimConfigurationData
+    ("eco", b"\xA9"): (frozenset({b"\x80"}), frozenset()),  # deleteEim [9] SEQUENCE { eimId [0] }
+    ("eco", b"\xAA"): None,  # updateEim [10] EimConfigurationData
+    ("eco", b"\xAB"): (frozenset(), frozenset()),  # listEim [11] SEQUENCE {}
+}
+
+
+def command_readable(kind: str, raw: bytes) -> bool:
+    """Whether a PSMO (*kind* "psmo") or eCO ("eco") item can be interpreted at all.
+
+    False for an alternative the CHOICE does not have, for content that does not
+    read as DER members down to its end, for a member the alternative does not
+    have, and for a mandatory member missing: each is "unknown or unsupported,
+    or the command data cannot be interpreted" (SGP.32 v1.3 clause 5.9.1, p.124).
+    Data that reads but names nothing on the card is the handler's to answer.
+    """
+    try:
+        tag, value, _raw, end = read_tlv(bytes(raw or b""), 0)
+    except ValueError:
+        return False
+    if end != len(raw):
+        return False
+    key = (kind, bytes(tag))
+    if key not in COMMAND_MEMBERS:
+        return False
+    members = _members(value)
+    if members is None:
+        return False
+    rule = COMMAND_MEMBERS[key]
+    if rule is None:
+        return True
+    mandatory, optional = rule
+    seen = [member_tag for member_tag, _inner in members]
+    if len(seen) != len(set(seen)):
+        return False
+    if any(member_tag not in mandatory and member_tag not in optional for member_tag in seen):
+        return False
+    return mandatory.issubset(seen)
 
 
 def _decode_utf8(payload: bytes) -> str:

@@ -29,6 +29,7 @@ If you are new to secure-element work, follow this order:
 6. [SAIP Profiles](saip-profiles.md)
 7. [SCP80 OTA](ota-scp80.md)
 8. [HIL Model](hil-model.md)
+9. [eSIM Ports and Multiple Enabled Profiles](esim-ports-mep.md)
 
 ## Concept to subsystem map
 
@@ -37,6 +38,7 @@ If you are new to secure-element work, follow this order:
 | Secure Element Primer | every card-facing module in `SCP03/`, `SCP11/`, and `Tools/HilBridge/` |
 | GlobalPlatform | [SCP03 Admin Shell](../subsystems/scp03.md), session establishment in `SCP11/local_access` |
 | ETSI UICC | [SCP03 Admin Shell](../subsystems/scp03.md) filesystem commands |
+| eSIM Ports and MEP | `yggdrasim_common/esim_ports.py` (the card session), `--esim-port` on every card shell, the GUI port strip |
 | 3GPP NAA | `SCP03` USIM/ISIM auth helpers, profile content in SAIP, the in-process [SIMCARD Simulator](../subsystems/simcard-simulator.md) (5G AKA / EAP-AKA' / AKMA / SUCI / `GET IDENTITY`), and the [SUCI Tool](../subsystems/suci-tool.md) |
 | RSP Architecture | [SCP11 Live](../subsystems/scp11-live.md), [Local Access](../subsystems/scp11-local-access.md), [eIM Local](../subsystems/scp11-eim-local.md) |
 | SAIP Profiles | [Profile Package](../subsystems/profile-package.md) |

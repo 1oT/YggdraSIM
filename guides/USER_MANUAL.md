@@ -135,9 +135,13 @@ A command works on one reader at a time.
 - On the CLI, `yggdrasim-scp03`, `yggdrasim-scp11-live` and
   `yggdrasim-scp11-local-access` take `--reader "<reader name>"` with the
   exact PC/SC reader name. Without it they open the first reader the system
-  lists. `yggdrasim-scp11-eim-local` has no reader option and always uses
-  the first reader; `yggdrasim-scp80` uses the reader of its configuration
-  (`show` lists `reader_idx` and `reader_name`).
+  lists. `yggdrasim-scp11-eim-local` and `yggdrasim-scp80` take
+  `--reader "<reader name>"` as well, and a PC/SC index only when it is
+  given (`--reader-index <n>`; in the OTA shell also `set reader_idx <n>`,
+  for that run only). Without a name or an index their card verbs open no
+  reader, because the first index is whichever reader a driver lists first;
+  started from the GUI terminal, they take the top-bar reader.
+  The OTA shell keeps `reader_name` in its configuration (`show` lists it).
 - In the GUI, the reader pill in the top bar binds the reader the modules
   work on. Binding a reader starts nothing; a module that needs a reader
   asks for one first (GUI section 2.4).

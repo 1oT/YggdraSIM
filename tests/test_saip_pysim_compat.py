@@ -512,7 +512,13 @@ class PinnedPySimFixesTests(unittest.TestCase):
 
     def test_the_fixes_of_the_former_workarounds_are_named_when_missing(self) -> None:
         # Each stand-in behaves like pySim before the fix.
-        from pySim.esim.saip import File, ProfileElement, SecurityDomainKey
+        from types import SimpleNamespace
+
+        from pySim.esim.saip import File, ProfileElement, ProfileElementGFM, SecurityDomainKey
+
+        def files_beside_the_df(self) -> None:
+            # Before the fix the EF after a created DF lands at the DF's level.
+            self.files = {"3F00/6F01": SimpleNamespace(fid=0x6F01, path=[0x3F00])}
 
         unfixed = {
             "osmocom-pysim-saip-sd-key-access-counter": mock.patch.object(
@@ -525,6 +531,9 @@ class PinnedPySimFixesTests(unittest.TestCase):
             "osmocom-pysim-saip-empty-pe-body": mock.patch.object(
                 ProfileElement, "from_der",
                 side_effect=AttributeError("'ProfileElement' object has no attribute 'type'"),
+            ),
+            "osmocom-pysim-saip-gfm-df-select": mock.patch.object(
+                ProfileElementGFM, "pe2files", files_beside_the_df,
             ),
         }
         for folder, patch in unfixed.items():

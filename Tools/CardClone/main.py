@@ -13,14 +13,15 @@ read, so there is no flag that lets this write to a card.
 
 The resulting profile pairs with a SAIP profile:
 
-    yggdrasim --card-backend sim \\
-        --sim-behaviour-profile acme-r3.json \\
-        --sim-profile-store /path/to/saip/store
+    YGGDRASIM_SIM_BEHAVIOUR_PROFILE=acme-r3.json \\
+        yggdrasim --card-backend sim --sim-profile-store /path/to/saip/store
+
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 from collections.abc import Sequence
@@ -53,10 +54,24 @@ def _pcsc_transport(reader_hint: str):
             f"[-] No reader matches {reader_hint!r}. Available: "
             f"{[str(item) for item in available]}"
         )
-    connection = chosen.createConnection()
-    connection.connect(CardConnection.T0_protocol | CardConnection.T1_protocol)
+    from yggdrasim_common import reader_locks
+
+    # The reader's lock across processes for the clone's life (yggdrasim_common/reader_locks.py),
+    # so an eSIM card session or another tool holding the reader refuses this one by name.
+    try:
+        hold = reader_locks.acquire(str(chosen), f"yggdrasim-card-clone (pid {os.getpid()})", long_running=True)
+    except reader_locks.ReaderBusyError as busy:
+        raise SystemExit(f"[-] {busy}") from busy
+    try:
+        connection = chosen.createConnection()
+        connection.connect(CardConnection.T0_protocol | CardConnection.T1_protocol)
+    except BaseException:
+        hold.release()
+        raise
 
     class _Pcsc:
+        reader_hold = hold
+
         def transmit(self, apdu: bytes) -> tuple[bytes, int]:
             data, sw1, sw2 = connection.transmit(list(apdu))
             return bytes(data), (int(sw1) << 8) | int(sw2)
@@ -71,17 +86,16 @@ def _pcsc_transport(reader_hint: str):
 
 
 def _sim_transport():
-    from SIMCARD.connection import get_shared_engine
-
-    engine = get_shared_engine()
+    from SIMCARD.connection import shared_engine_locked, transmit_shared
 
     class _Sim:
         def transmit(self, apdu: bytes) -> tuple[bytes, int]:
-            data, sw1, sw2 = engine.transmit(bytes(apdu))
-            return bytes(data), (int(sw1) << 8) | int(sw2)
+            data, sw1, sw2 = transmit_shared(bytes(apdu))
+            return data, (sw1 << 8) | sw2
 
         def atr_hex(self) -> str:
-            return bytes(engine.state.atr).hex().upper()
+            with shared_engine_locked() as engine:
+                return bytes(engine.state.atr).hex().upper()
 
     return _Sim()
 
@@ -259,7 +273,7 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
     print(f"\nwrote {written}")
     print(
         "pair it with a SAIP profile:\n"
-        f"  yggdrasim --card-backend sim --sim-behaviour-profile {written} "
+        f"  YGGDRASIM_SIM_BEHAVIOUR_PROFILE={written} yggdrasim --card-backend sim "
         "--sim-profile-store <saip store>"
     )
     return 0

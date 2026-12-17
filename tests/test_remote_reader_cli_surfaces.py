@@ -79,10 +79,34 @@ def test_unknown_name_raises_instead_of_falling_back(monkeypatch: pytest.MonkeyP
         resolve_reader_name("Reader Z")
 
 
+def test_a_virtual_backend_takes_any_name_without_touching_pcsc(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The simulator answers whatever reader is named (create_card_connection), so a rehearsal can run
+    # the command lines of the real card, --reader "<its name>" included.
+    import smartcard.System
+
+    from yggdrasim_common.card_backend import CARD_BACKEND_ENV, CARD_BACKEND_SIM, SIMULATED_READER_NAME
+
+    monkeypatch.setenv(CARD_BACKEND_ENV, CARD_BACKEND_SIM)
+    monkeypatch.setattr(smartcard.System, "readers", lambda: (_ for _ in ()).throw(AssertionError("enumerated")))
+    assert resolve_reader_name("OMNIKEY CardMan 5x21 00 00") == (0, SIMULATED_READER_NAME)
+    assert resolve_reader_name("Reader Z") == (0, SIMULATED_READER_NAME)
+    assert resolve_reader_name(SIMULATED_READER_NAME) == (0, SIMULATED_READER_NAME)
+    assert resolve_reader_name("") == (0, "")
+
+
+def test_a_virtual_backend_leaves_a_remote_reader_first(bound, monkeypatch: pytest.MonkeyPatch) -> None:
+    from yggdrasim_common.card_backend import CARD_BACKEND_ENV, CARD_BACKEND_SIM
+
+    monkeypatch.setenv(CARD_BACKEND_ENV, CARD_BACKEND_SIM)
+    assert resolve_reader_name(READER) == (REMOTE_READER_INDEX, READER)
+
+
 # --- SCP03 shell ------------------------------------------------------------
 
 
-def test_transporter_opens_the_chosen_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_transporter_opens_the_chosen_reader(bound, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The name is a registered remote reader; an unregistered one is a PC/SC
+    # name and is resolved, or refused, by the transporter.
     from SCP03.transport import card
 
     seen: dict[str, Any] = {}
@@ -265,7 +289,11 @@ def test_live_preflight_reports_a_released_link_instead_of_a_pcsc_range() -> Non
 # --- SCP80 -------------------------------------------------------------------
 
 
-def test_scp80_config_carries_a_reader_name_beside_the_index(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scp80_config_carries_a_reader_name_beside_the_index(
+    bound, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A registered remote reader takes REMOTE_READER_INDEX; a local PC/SC
+    # name keeps the index (tests/test_scp80_reader_by_name.py).
     monkeypatch.setenv("YGGDRASIM_RUNTIME_ROOT", str(tmp_path))
     from SCP80.config import ConfigManager
 

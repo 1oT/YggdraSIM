@@ -154,6 +154,16 @@ class ExchangeRendererTests(ServiceTestBase):
         self.assertEqual([(row.tag, row.name) for row in traffic.describe_result(bytes.fromhex(operation.result_hex))],
                          [("BF51", "euiccPackageResultSigned"), ("A6", "getRATResult"), ("5F37", "euiccSignEPR")])
 
+    def test_the_error_response_of_a_download_error_gets_a_row(self) -> None:
+        refused = bytes.fromhex("BF380BA10980040102030A020107")
+        rows = traffic.describe_result(bytes.fromhex("BF541982020A0B301380017F040E") + refused)
+        self.assertEqual([(row.tag, row.name, row.value) for row in rows if row.tag in ("BF54", "04")], [
+            ("BF54", "profileDownloadTriggerResult", "error reason 127"),
+            ("04", "errorResponse", "AuthenticateServer refused by the eUICC: authenticateErrorCode ciPKUnknown(7)"),
+        ])
+        rows = traffic.describe_result(bytes.fromhex("BF5405300380017F"))
+        self.assertEqual([row.tag for row in rows if row.tag == "04"], [])
+
     def test_errors_reports_and_refusals_are_named(self) -> None:
         request, answer = self._serve()
         view = traffic.describe_exchange(traffic.BINDING_ESIPA_ASN1, request, answer, 200)

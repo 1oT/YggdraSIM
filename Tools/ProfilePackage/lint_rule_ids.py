@@ -38,12 +38,21 @@ Domains (suffix is numeric or mnemonic):
        (ETSI TS 102 223 §8.52 / GSMA TS.48 §7.2); eUICC-Mandatory-AIDs entry
        shape: AID outside ISO 7816-5 5..16 byte range, version not 2 bytes,
        missing aid/version, duplicate AID (-005 FAIL/WARN, TCA SAIP v3.4.1 §8.2.1);
-       SAIP (major, minor) version not in TCA-published set + iotOptions on
-       SAIP < 3.3 (-006 FAIL/WARN, TCA SAIP v3.4.1 §8.2.1; versions in
-       TCA SAIP v3.4.1 §14 (Annex F));
+       SAIP (major, minor) version prescribed by no published TCA SAIP
+       version (-006: FAIL for an unknown major, WARN for an unknown minor,
+       INFO for the withdrawn v3.0; registry in saip_versions, every
+       version's §8.2; TCA SAIP v3.4.1 §16 (Annex H) lists the versions);
        eUICC-Mandatory-GFSTEList OID component invalid / non-dotted /
        duplicate (-007 FAIL/WARN, TCA SAIP v3.4.1 §8.2.1 / ITU-T X.660); profileType
        empty or > 100 UTF-8 bytes (-008 WARN/FAIL, TCA SAIP v3.4.1 §8.2.1)
+  VER  Elements the declared SAIP version does not define, walked against
+       that version's ASN.1 module and template OIDs (saip_versions,
+       saip_version_tables): -001 FAIL first defined by a later major version,
+       -002 WARN by a later minor version of the declared major (every
+       version's §8.2: the minor version is informative, an eUICC ignores
+       what it does not implement), -003 INFO defined only by the newer of
+       two texts prescribing the same pair (3.3: v3.3.1 and v3.4.1), -004
+       WARN defined only by earlier versions, -005 INFO defined by no version
   PID  PE ``identification`` uniqueness (-001 FAIL, -002 WARN); profile
        must declare at least one NAA (-003 WARN, TCA PP TS §4.4 /
        GSMA TS.48 §6 -- a profile without USIM/CSIM/ISIM/SSIM has no
@@ -200,10 +209,15 @@ Domains (suffix is numeric or mnemonic):
        complete export is blocked, and for an IMSI or MSISDN placeholder
        the length byte that counts it cannot be reconciled, until a value
        is typed or a test-value list answers it
-  PNN  EF.PNN (6FC5) PLMN Network Name BER-TLV record (3GPP TS 31.102
-       §4.2.58): mandatory tag 0x80 (full name) absent (-001 FAIL)
-  OPL  EF.OPL (6FC6) Operator PLMN List (3GPP TS 31.102 §4.2.59): content
-       not a multiple of 8 bytes (-001 WARN -- each record is 8 bytes)
+  PNN  EF.PNN (6FC5) PLMN Network Name records, template entry or GFM file
+       (3GPP TS 31.102 §4.2.58): a record in use without the mandatory '43'
+       full name (-001 FAIL); a record that is no well-formed BER-TLV or a
+       name that is no readable TS 24.008 §10.5.3.5a Network Name (-002
+       WARN); a GSM 7-bit name holding printable ASCII octets with no
+       spare-bit count, i.e. written unpacked, which a handset reads as
+       other characters (-003 WARN)
+  OPL  EF.OPL (6FC6) Operator PLMN List (3GPP TS 31.102 §4.2.59): record
+       length below 8 bytes (-001 WARN; the clause gives X >= 8)
   CHK  ``saip-tool check`` integration
 
 Dynamic SVC rows use ``YRL-SVC-OK-<SERVICE>`` (PASS) and ``YRL-SVC-MIS-<SERVICE>`` (FAIL).

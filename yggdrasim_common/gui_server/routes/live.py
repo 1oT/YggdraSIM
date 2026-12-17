@@ -12,9 +12,8 @@ panel.
 
 The download-profile flow runs the existing ``SGP22Orchestrator`` in a
 background thread and tees stdout/stderr into the WebSocket so the GUI
-can render a live progress log. This matches the "smoke-test the
-real flow" requirement in §11.2 of ``V2_UNIVERSAL_GUI_PLAN.md``
-without forcing invasive instrumentation into the orchestrator itself.
+can render a live progress log, so the GUI runs the real flow without
+instrumentation inside the orchestrator.
 """
 
 from __future__ import annotations
@@ -145,7 +144,7 @@ def _session_atr_by_reader_name() -> dict[str, str]:
 # Session kinds that own a PC/SC handle. A SAIP authoring session holds
 # only a decoded document, so idling it out frees nothing and costs the
 # operator the package they were reading.
-_READER_BOUND_SESSION_KINDS = frozenset({"scp03"})
+_READER_BOUND_SESSION_KINDS = frozenset({"scp03", "esim-card"})
 
 
 def _holds_a_reader(session: Any) -> bool:
@@ -474,6 +473,40 @@ def _simulated_reader_row(session_atrs: dict[str, str]) -> ReaderInfo:
     return ReaderInfo(name=SIMULATED_READER_NAME, atr_hex=atr_hex, status=status_text, kind="sim")
 
 
+def _plugin_backend_reader_row(session_atrs: dict[str, str]) -> ReaderInfo | None:
+    """A plugin's card backend as the one reader there is while it is selected.
+
+    The ATR is the one a session holds, else the backend's ``atr`` answer,
+    else the one a short connection reads (handles share the card and do not
+    reset it); a backend that cannot start shows why on the row.
+    """
+    from yggdrasim_common.card_backend import active_plugin_card_backend, describe_card_backend
+
+    backend = active_plugin_card_backend()
+    if backend is None:
+        return None
+    atr_hex = session_atrs.get(backend.reader_name, "")
+    status_text = describe_card_backend()
+    if len(atr_hex) == 0:
+        connection = None
+        # Plugin contract: whatever the backend raises is shown on the row, never the route's error.
+        try:
+            if backend.atr is not None:
+                atr_hex = bytes(backend.atr() or b"").hex().upper()
+            else:
+                connection = backend.connect(protocol=None, reader_name=backend.reader_name)
+                atr_hex = bytes(connection.getATR()).hex().upper()
+        except Exception as error:  # noqa: BLE001
+            status_text = f"{backend.name} unavailable: {error}"
+        finally:
+            if connection is not None:
+                try:
+                    connection.disconnect()
+                except Exception:  # noqa: BLE001 -- the row is what matters
+                    pass
+    return ReaderInfo(name=backend.reader_name, atr_hex=atr_hex, status=status_text, kind="sim")
+
+
 @router.get("/api/live/readers", response_model=ReadersResponse)
 def list_readers() -> ReadersResponse:
     """Return a JSON list of available PCSC readers and simulated-card backends."""
@@ -488,6 +521,17 @@ def list_readers() -> ReadersResponse:
             backend="sim",
             readers=[_simulated_reader_row(_session_atr_by_reader_name())],
             note="card backend is SIM -- reader-backed surfaces use the simulated card.",
+        )
+    plugin_row = _plugin_backend_reader_row(_session_atr_by_reader_name())
+    if plugin_row is not None:
+        # A plugin's backend is one card behind one reader name, as the SIM backend is.
+        from yggdrasim_common.card_backend import get_card_backend
+
+        backend_name = get_card_backend()
+        return ReadersResponse(
+            backend=backend_name,
+            readers=[plugin_row],
+            note=f"card backend is {backend_name} -- reader-backed surfaces use its card.",
         )
     remote_row = None if _should_suppress_remote_rows_for_stubbed_pcsc() else _probe_remote_bridge_reader()
     session_atrs = _session_atr_by_reader_name()
@@ -571,6 +615,12 @@ def probe_single_atr(body: AtrProbeRequest) -> ReaderInfo:
     needle = body.reader.strip()
     if is_simulated_reader_name(needle):
         return _simulated_reader_row(_session_atr_by_reader_name())
+    from yggdrasim_common.card_backend import is_virtual_reader_name
+
+    if is_virtual_reader_name(needle):
+        plugin_row = _plugin_backend_reader_row(_session_atr_by_reader_name())
+        if plugin_row is not None:
+            return plugin_row
     try:
         from smartcard.System import readers as list_pcsc_readers
     except ImportError:
@@ -589,6 +639,80 @@ def probe_single_atr(body: AtrProbeRequest) -> ReaderInfo:
                 _close_scp03_sessions_for_reader_name(str(reader))
             return info
     raise HTTPException(status_code=404, detail=f"reader not found: {needle}")
+
+
+# --- eSIM Ports of a reader's card (the port strip) -----------------------
+
+
+def _atr_hex_for_ports(reader_name: str) -> str:
+    """The reader's ATR as the reader bar takes it (``/api/live/atr``): no APDU is sent."""
+    try:
+        return probe_single_atr(AtrProbeRequest(reader=reader_name)).atr_hex
+    except HTTPException as missing:
+        if missing.status_code != 404:
+            raise
+    for row in _registered_remote_reader_rows(_session_atr_by_reader_name()):
+        if row.name == reader_name:
+            return row.atr_hex
+    raise HTTPException(status_code=404, detail=f"reader not found: {reader_name}")
+
+
+@router.get("/api/live/ports")
+def list_esim_ports(reader: str) -> dict[str, Any]:
+    """The eSIM Ports of the card in ``reader`` (SGP.22 v3.1 clause 2.12), for the port strip.
+
+    With a card session open in this process the answer is the session's: the LSI
+    configuration agreed by MANAGE LSI (ETSI TS 102 221 v18.4 clause 11.1.25) and the
+    ports opened. Without one it is the ATR's alone (Table 6.7): "none" or "offered",
+    and no ports. This route never begins a card session; ``POST /api/live/ports/open``
+    does, on the operator's act.
+    """
+    from yggdrasim_common.gui_server import esim_binding
+
+    name = str(reader or "").strip()
+    if len(name) == 0:
+        raise HTTPException(status_code=400, detail="reader name is required.")
+    esim_binding.prune_closed_card_sessions()
+    esim_binding.adopt_open_card_sessions()
+    card_session = esim_binding.open_card_session_for(name)
+    if card_session is not None and card_session.begun:
+        return esim_binding.ports_from_session(card_session, name)
+    return esim_binding.ports_from_atr(name, _atr_hex_for_ports(name))
+
+
+class PortsOpenRequest(BaseModel):
+    reader: str
+    # A pre-agreed LSI configuration ("A1:3"), for a reader that cannot
+    # indicate LSIs (TS 102 221 v18.4 clause 7.5); empty sends configure LSIs.
+    preagreed: str = ""
+
+
+@router.post("/api/live/ports/open")
+def open_esim_ports(body: PortsOpenRequest) -> dict[str, Any]:
+    """Begin the card session of ``reader``'s card (the strip's "Open ports"), and answer as the GET does.
+
+    The reader is claimed for the configure LSIs exchange, as an action claims it.
+    A single-interface card gets no card session and the answer says why.
+    """
+    from yggdrasim_common import reader_claims
+    from yggdrasim_common.esim_ports import EsimPortError
+    from yggdrasim_common.gui_server import esim_binding
+
+    name = str(body.reader or "").strip()
+    if len(name) == 0:
+        raise HTTPException(status_code=400, detail="reader name is required.")
+    key = reader_claims.reader_key(name)
+    try:
+        token = reader_claims.claim(key, "eSIM card session: open ports")
+    except reader_claims.ReaderBusyError as busy:
+        raise HTTPException(status_code=409, detail=str(busy))
+    try:
+        _card_session, answer = esim_binding.begin_card_session(name, preagreed=body.preagreed)
+    except (EsimPortError, RuntimeError, ValueError) as refused:
+        raise HTTPException(status_code=409, detail=str(refused))
+    finally:
+        reader_claims.release(key, token)
+    return answer
 
 
 def _probe_reader(reader: Any, *, cached_atr: str = "") -> ReaderInfo:

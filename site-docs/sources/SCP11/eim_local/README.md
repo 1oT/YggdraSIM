@@ -33,6 +33,21 @@ the simpler shell.
   and Package files tabs of its action list)
 - background service without the shell: `python -m SCP11.eim_local.engine.server start`
 
+The card verbs (ASSOCIATE, DELIVER, EUICC READ and the rest) open the reader
+`--reader <name>` names: an exact PC/SC reader name or a Remote Lab reader
+name, as in the other shells. The name is looked up again when the card is
+opened, and a name that matches no reader is refused before any APDU
+(`[STARTUP ERROR]`, exit code 1). A PC/SC index is taken only when given,
+with `--reader-index <n>`: a virtual reader driver takes the first indices and
+moves the physical readers up, so an index names another card depending on
+what is installed. Without either, a card verb opens no reader and says how
+to name one; the simulated card, a card backend plugin and a card relay named
+in `YGGDRASIM_CARD_RELAY_URL` need neither.
+
+```bash
+python -m SCP11.eim_local --reader "Virtual PCD 00 00" --cmd "EUICC READ; DELIVER"
+```
+
 Batch automation examples:
 
 ```bash

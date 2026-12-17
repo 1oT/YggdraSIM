@@ -308,10 +308,48 @@
       setText("backend-current", data.backend);
       setText("backend-source", data.source);
       setText("backend-simulated", data.is_simulated ? "yes" : "no");
+      syncBackendOptions(data.available || []);
       syncBackendSwitch(data.backend);
     } catch (err) {
       // keep prior state; overview header already reports API state
     }
+  }
+
+  // Card backends a loaded plugin adds get a button of their own beside
+  // Reader and SIM, made from the state answer; one that is no longer
+  // offered loses its button.
+  function syncBackendOptions(available) {
+    var group = document.querySelector(".topbar-backend-switch");
+    if (!group) return;
+    var offered = {};
+    available.forEach(function (row) {
+      if (!row || !row.plugin) return;
+      var name = String(row.name || "").toLowerCase();
+      if (!name) return;
+      offered[name] = true;
+      var existing = group.querySelector('.topbar-backend-option[data-backend-plugin="' + name + '"]');
+      if (existing) {
+        existing.textContent = String(row.label || name);
+        return;
+      }
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "topbar-backend-option";
+      btn.setAttribute("data-backend", name);
+      btn.setAttribute("data-backend-plugin", name);
+      btn.setAttribute("aria-pressed", "false");
+      btn.title = "Card backend added by a plugin";
+      btn.textContent = String(row.label || name);
+      btn.addEventListener("click", function () {
+        setBackend(name);
+      });
+      group.appendChild(btn);
+    });
+    group.querySelectorAll(".topbar-backend-option[data-backend-plugin]").forEach(function (btn) {
+      if (!offered[String(btn.getAttribute("data-backend-plugin") || "")]) {
+        btn.remove();
+      }
+    });
   }
 
   function syncBackendSwitch(backend) {
@@ -634,8 +672,9 @@
     persistLabel.className = "env-flag-persist";
     var persistBox = document.createElement("input");
     persistBox.type = "checkbox";
-    persistBox.checked = flag.persist_scope !== "persist_session";
-    persistBox.disabled = flag.persist_scope === "persist_session";
+    // The registry's session scope ("session") is never written to a file.
+    persistBox.checked = flag.persist_scope !== "session";
+    persistBox.disabled = flag.persist_scope === "session";
     persistLabel.appendChild(persistBox);
     persistLabel.appendChild(document.createTextNode(" persist"));
 

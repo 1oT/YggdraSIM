@@ -17,6 +17,7 @@ import datetime
 import json
 import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +41,14 @@ TLS_HANDSHAKE_CAP = 2000
 # Event Records the local SM-DS holds (SGP.22 v3.1 3.6.1). A registry, not a history: a registration
 # past the cap is refused, so no pending Event Record is dropped to make room.
 SMDS_EVENT_CAP = 2000
+# sqlite3's busy timeout on every connection: how long one statement waits for a lock.
+BUSY_TIMEOUT_SECONDS = 15.0
+# How long a write transaction may wait in all for the write lock, one busy timeout after another, in a
+# process whose caller can wait (a protocol sweep; EimStore.patience) and for a handshake row no client waits
+# for. A writer whose commit waits for the file system's journal holds the lock meanwhile: 10-148 s, once over
+# 4 minutes, under other processes' writes, and a single busy timeout ended a protocol sweep in its run. A
+# store answering a device keeps one busy timeout (patience 0): its client would give up long before this.
+TRANSACTION_PATIENCE_SECONDS = 300.0
 HANDSHAKE_COMPLETED = "completed"
 HANDSHAKE_REFUSED = "refused"
 HANDSHAKE_FAILED = "failed"
@@ -357,13 +366,33 @@ class SmdsEvent:
     caller: str = ""
 
 
+def store_locked(error: BaseException) -> bool:
+    """Whether *error* is sqlite's "database is locked": another writer held the lock past the busy timeout."""
+    return isinstance(error, sqlite3.OperationalError) and "locked" in str(error).lower()
+
+
+def _begin_immediate(connection: sqlite3.Connection, patience: float) -> None:
+    """BEGIN IMMEDIATE, tried again while the database stays locked, until *patience* seconds have gone by."""
+    deadline = time.monotonic() + max(0.0, float(patience))
+    while True:
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            return
+        except sqlite3.OperationalError as error:
+            if not store_locked(error) or time.monotonic() >= deadline:
+                raise
+        time.sleep(min(0.5, max(0.0, deadline - time.monotonic())))
+
+
 class StoreError(RuntimeError):
     """A store request names an operation or eUICC that is not there, or one in the wrong state."""
 
 
 class EimStore:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, patience: float = 0.0) -> None:
         self.path = Path(path)
+        # Seconds a transaction() without its own patience waits past the first busy timeout (0: one try).
+        self.patience = float(patience)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
             connection.executescript(_SCHEMA)
@@ -383,7 +412,7 @@ class EimStore:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(str(self.path), timeout=15.0, isolation_level=None)
+        connection = sqlite3.connect(str(self.path), timeout=BUSY_TIMEOUT_SECONDS, isolation_level=None)
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA journal_mode=WAL")
@@ -392,10 +421,15 @@ class EimStore:
             connection.close()
 
     @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
-        """One write transaction; BEGIN IMMEDIATE serialises writers across processes."""
+    def transaction(self, patience: float | None = None) -> Iterator[sqlite3.Connection]:
+        """One write transaction; BEGIN IMMEDIATE serialises writers across processes.
+
+        A BEGIN that finds the write lock held past the busy timeout is tried again until *patience*
+        seconds (the store's own patience when None; 0 for one try) have gone by: nothing is written
+        before the BEGIN succeeds, so the retry is safe.
+        """
         with self._connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+            _begin_immediate(connection, self.patience if patience is None else patience)
             try:
                 yield connection
             except BaseException:
@@ -727,9 +761,12 @@ class EimStore:
         values["resumed"] = bool(values.get("resumed"))
         return TlsHandshake(**values)
 
-    def insert_handshake(self, record: TlsHandshake, cap: int = TLS_HANDSHAKE_CAP) -> int:
-        """Write one card-facing handshake and return its id; the rows past *cap* go in the same transaction."""
-        with self.transaction() as connection:
+    def insert_handshake(self, record: TlsHandshake, cap: int = TLS_HANDSHAKE_CAP, patience: float | None = None) -> int:
+        """Write one card-facing handshake and return its id; the rows past *cap* go in the same transaction.
+
+        *patience* is the transaction's: a caller whose client waits for an answer gives a short one.
+        """
+        with self.transaction(patience) as connection:
             cursor = connection.execute(
                 "INSERT INTO tls_handshake (at, peer_host, peer_port, listener_port, server_name, tls_setup, leaf, "
                 "leaf_sha256, outcome, alert, reason, tls_version, tls_cipher, resumed, requests, eid) "

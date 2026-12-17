@@ -8,7 +8,7 @@ Covered surfaces:
   * ``saip.open_package_with_variables`` -- DER + CSV sidecar combo
   * ``saip.add_variable_definition`` -- pre-define a placeholder
   * ``saip.remove_variable_definition`` -- drop one (with binding guard)
-  * ``saip.add_pe`` -- auto-renumber identification + auto-name on insert
+  * ``saip.add_pe`` -- next free identification + auto-name on insert
 """
 
 from __future__ import annotations
@@ -293,9 +293,9 @@ class AddPeRenumberTests(unittest.TestCase):
         result = self._actions._dispatch_add_pe(
             ctx=None, session_id=self._sid, pe_type="akaParameter", insert_at=1,
         )
-        # After renumber, the inserted PE should carry a positive
-        # identification: the renumber counts from 1, while
-        # TCA SAIP v3.4.1 §8.1.3 PE Header only asks for a unique UInt15.
+        # The inserted PE takes the next free identification, one above the
+        # highest in use; TCA SAIP v3.4.1 §8.1.3 PE Header asks for a unique
+        # UInt15 (tests/test_saip_pe_identification_kept.py pins the rest).
         self.assertIsNotNone(result["identification"])
         self.assertGreater(result["identification"], 0)
 

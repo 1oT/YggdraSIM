@@ -39,6 +39,7 @@ flowchart LR
 
     Launcher --> SCP03["SCP03<br/>admin shell"]
     Launcher --> SCP80["SCP80<br/>OTA shell"]
+    Launcher --> OtaLocal["SCP80.ota_local<br/>Local OTA platform"]
     Launcher --> Live["SCP11.live"]
     Launcher --> Local["SCP11.local_access"]
     Launcher --> EimLocal["SCP11.eim_local"]
@@ -48,22 +49,29 @@ flowchart LR
     Launcher --> Fuzz["Tools.ApduFuzz"]
     Launcher --> Eum["Tools.EumDiag"]
     Launcher --> Gui["yggdrasim_common.gui_server"]
+    Launcher --> CardBridge["Tools.CardBridge"]
+    Mcp["Tools.YggdraMCP<br/>MCP server"] --> Backend
+    Plugins["plugins/<br/>(opt-in)"] -. extend_target .-> Gui
+    Plugins -. extend_target .-> Launcher
 
     SCP03 --> Backend["card backend<br/>--card-backend reader|sim"]
     SCP80 --> Backend
     Live --> Backend
-    Test --> Backend
+    OtaLocal --> Backend
     Local --> Backend
     EimLocal --> Backend
 
-    Backend --> Card["PC/SC reader<br/>UICC / eUICC"]
+    Backend --> Locks["reader locks<br/>one per reader, across processes"]
+    Locks --> Card["PC/SC reader<br/>UICC / eUICC"]
+    Backend --> RemoteCard["Card Bridge / Remote Lab<br/>remote reader"]
+    CardBridge --> Card
     Backend --> Sim["SIMCARD<br/>in-process simulator"]
 
     Hil --> Card
     Hil --> Modem["host modem<br/>SIMtrace2 / AT+CSIM"]
 
     Live --> Network["ES9+ / SM-DP+ endpoints"]
-    Test --> Network
+    OtaLocal --> RasClient["SCP81 card agent<br/>(PSK TLS, Remote Administration Server)"]
     EimLocal --> LocalServices["Localized eIM / SM-DP+ endpoints"]
 
     Sim --> YggdraCore["Tools.YggdraCore<br/>AUSF / AAnF / Open5GS bridge"]
@@ -79,7 +87,15 @@ flowchart LR
     Gui --> ProfileTool
     Gui --> Sim
     Gui --> Hil
+    Gui --> OtaLocal
+    Gui --> EimLocal
 ```
+
+The plugins box is optional operator code behind `YGGDRASIM_ALLOW_PLUGINS`: a
+capability's `extend_target` adds GUI actions or a plugin console, shell verbs,
+launcher entries and MCP tools. A card call from the GUI claims its reader
+(`reader_claims`), and every local PC/SC reader is held across processes by
+`reader_locks`.
 
 ## 3. Repository structure
 
@@ -95,7 +111,7 @@ flowchart TB
         SCP80["SCP80/"]
         SCP11["SCP11/"]
         SIMCARD["SIMCARD/"]
-        Tools["Tools/<br/>(HilBridge, ApduFuzz, EumDiag, ProfilePackage, SuciTool, YggdraCore)"]
+        Tools["Tools/<br/>(HilBridge, CardBridge, CardClone, ApduFuzz, ApduDissector, Asn1TlvDecode,<br/>EumDiag, ProfilePackage, SuciTool, YggdraCore, YggdraMCP)"]
         GuiServer["yggdrasim_common/gui_server/"]
     end
 
@@ -106,6 +122,8 @@ flowchart TB
         PluginRuntime["yggdrasim_common/plugin_runtime.py"]
         CardBackend["yggdrasim_common/card_backend.py"]
         ApduRecorder["yggdrasim_common/apdu_recorder.py"]
+        ReaderLocks["yggdrasim_common/reader_locks.py"]
+        RemoteLab["yggdrasim_common/remote_lab/"]
         Plugins["plugins/"]
         StateDir["state/"]
         PySim["pysim/ (optional dev checkout)"]
@@ -138,6 +156,9 @@ flowchart TB
     PluginRuntime --> RuntimePaths
     Crypto --> StateDir
     CardBackend --> ApduRecorder
+    CardBackend --> RemoteLab
+    SCP11 --> ReaderLocks
+    GuiServer --> ReaderLocks
     GuiServer --> ApduRecorder
     SCP03 --> PySim
     SCP11 --> PySim
@@ -158,6 +179,7 @@ The table below shows the operational dependency shape of each major subsystem.
 |-----------|----------|-------|---------|----------|------------------|--------------------------|-------|
 | `SCP03` | Primary | Primary | No | Optional | Primary | Primary | GlobalPlatform admin shell and filesystem tools |
 | `SCP80` | Primary | Optional | Optional | No | Primary | Primary | OTA builder / send / decode shell |
+| `SCP80.ota_local` | Primary | Primary | Optional | No | No | No | Local OTA platform: SCP80 and SCP81 operation queues per card, PoRs, counters shared with the SCP80 shell, SCP81 Remote Administration Server |
 | `SCP11.live` | Primary | Primary | Primary | Primary | Primary | Primary | eSIM management relay shell; LPAd / eIM endpoint control |
 | `SCP11.relay` | Optional | Optional | Primary | Primary | Optional | Optional | Compatibility namespace |
 | `SCP11.local_access` | Primary | Primary | No | Primary | Primary | Primary | Direct `ISD-R` local flow |
@@ -169,6 +191,8 @@ The table below shows the operational dependency shape of each major subsystem.
 | `Tools.ApduFuzz` | Primary | Primary | No | No | No | No | Opt-in eUICC APDU mutation fuzzer with hard `--i-mean-it` + allow-list gates |
 | `Tools.EumDiag` | Primary | No | No | No | No | No | EUM / SM-DP+ session-key injection + Wireshark/tshark Lua dissector for BF36 BPPs |
 | `Tools.YggdraCore` | Library | No | Optional | No | No | No | In-process AUSF / AAnF stubs + BYO-Open5GS bridge; opt-in FastAPI loopback (`YGGDRASIM_5GCORE_MODE=stub`) |
+| `Tools.CardBridge` | Primary | Primary | Primary | No | No | No | Loopback PC/SC-to-HTTP APDU bridge for remote-card work; the Remote Lab agent serves rigs the same way |
+| `Tools.YggdraMCP` | Optional | Gated | No | Optional | No | No | MCP server: decoders, lint, spec lookups; card and write tools behind `YGGDRASIM_MCP_ALLOW_CARD` / `YGGDRASIM_MCP_ACCESS` |
 | `yggdrasim_common.gui_server` | Optional | No | Primary | No | Primary | Primary | Universal GUI Command Center (`--gui` desktop / `--web-server` remote-lab); requires the `gui` or `gui-server` extra |
 
 ## 5. Complete dependency graph
@@ -187,7 +211,7 @@ flowchart LR
     Registry["yggdrasim_common/registry.py"] --> SCP03
     Registry --> SCP80
     Registry --> Live
-    Registry --> Test
+    Registry --> OtaLocal["SCP80.ota_local"]
     Registry --> Relay
     Registry --> Local
     Registry --> EimLocal
@@ -195,9 +219,9 @@ flowchart LR
     Registry --> Suci
 
     SCP80 -. optional decode helpers .-> SCP03
+    OtaLocal --> SCP80
 
     Live --> Shared["SCP11/shared"]
-    Test --> Shared
     Relay --> Shared
     Local --> Shared
     EimLocal --> Shared
@@ -205,7 +229,6 @@ flowchart LR
     SCP03 --> Inventory["yggdrasim_common/device_inventory.py"]
     SCP80 --> Inventory
     Live --> Inventory
-    Test --> Inventory
     Local --> Inventory
     EimLocal --> Inventory
 
@@ -213,14 +236,12 @@ flowchart LR
     Crypto --> Gpg["gpg binary / agent<br/>optional"]
 
     Live --> PluginRuntime["yggdrasim_common/plugin_runtime.py"]
-    Test --> PluginRuntime
     EimLocal --> PluginRuntime
     PluginRuntime --> Plugins["plugins/"]
     PluginRuntime --> RuntimePaths["yggdrasim_common/runtime_paths.py"]
 
     SCP03 --> PySim["pysim/"]
     Live --> PySim
-    Test --> PySim
     Local --> PySim
     EimLocal --> PySim
     Profile --> PySim
@@ -232,6 +253,7 @@ Direct module entry points:
 
 - `python -m SCP03`
 - `python -m SCP80`
+- `python -m SCP80.ota_local`
 - `python -m SCP11`
 - `python -m SCP11.live`
 - `python -m SCP11.relay`
@@ -241,6 +263,11 @@ Direct module entry points:
 - `python -m Tools.HilBridge.supervisor`
 - `python -m Tools.ProfilePackage`
 - `python -m Tools.SuciTool`
+- `python -m Tools.CardBridge`
+- `python -m Tools.YggdraMCP.server`
+
+Every installed command and its module form are in the generated
+`site-docs/reference/cli-matrix.md`.
 
 `SIMCARD` and `Tools.YggdraCore` are library packages with no
 `__main__`; they are reached through the launcher (`--card-backend

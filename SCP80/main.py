@@ -49,13 +49,48 @@ def run_standalone():
         action="store_true",
         help="Read newline-separated commands from stdin for non-interactive execution",
     )
+    readers = parser.add_mutually_exclusive_group()
+    readers.add_argument(
+        "--reader",
+        type=str,
+        default="",
+        help=(
+            "Reader by name: a PC/SC reader or a Remote Lab reader (as 'set reader_name'). "
+            "Without --reader or --reader-index the reader transport opens no reader."
+        ),
+    )
+    readers.add_argument(
+        "--reader-index",
+        type=int,
+        default=None,
+        help=(
+            "Reader by PC/SC index for this run (as 'set reader_idx'); an index names another "
+            "reader once a reader driver is loaded or removed, so prefer --reader."
+        ),
+    )
     add_debug_argument(
         parser,
         help_text="Enable verbose debug output for this SCP80 session.",
     )
+    from yggdrasim_common.esim_port_args import FAMILY_PROFILE, add_esim_port_arguments, shell_startup
+
+    add_esim_port_arguments(parser, family=FAMILY_PROFILE)
     args = parser.parse_args()
     set_global_debug(bool(getattr(args, "debug", False)))
+    shell_startup(
+        args,
+        parser,
+        family=FAMILY_PROFILE,
+        reader_name=str(args.reader or ""),
+        reader_index=int(args.reader_index or 0),
+    )
     shell = OtaShell()
+    if str(args.reader or "").strip():
+        shell.config.set("reader_name", args.reader)
+    if args.reader_index is not None:
+        if args.reader_index < 0:
+            parser.error("--reader-index: a PC/SC index is 0 or more.")
+        shell.config.set("reader_idx", str(args.reader_index))
     # A batch in which a command failed ends with exit code 1.
     if args.cmd:
         if not shell.run_commands(args.cmd):

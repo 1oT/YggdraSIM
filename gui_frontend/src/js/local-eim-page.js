@@ -958,18 +958,36 @@
       section.tools.appendChild(lepButton("Link this eIM", function () {
         hooks.openForm("eim_local.associate", {});
       }, true));
-      var rows = (euicc.eims || []).map(function (entry) {
+      var linked = euicc.eims || [];
+      var rows = linked.map(function (entry) {
         var own = identity.eim_id && String(entry.eim_id) === String(identity.eim_id);
         var name = lepEl("span", "lep-mono", entry.eim_id);
         var cell = lepEl("span", "lep-eim-id");
         cell.appendChild(name);
         if (own) cell.appendChild(lepBadge("This eIM", "ok"));
+        // deleteEim, Deletion of eIM Configuration Data (SGP.32 v1.3 §3.5.1.2): signed by this eIM, it removes
+        // any eIM the card holds, itself included; the last one deleted is answered lastEimDeleted and leaves
+        // the card open to AddInitialEim again.
+        var actions = lepEl("div", "lep-row-actions");
+        var remove = lepButton("Remove", function () {
+          if (remove.getAttribute("data-armed") !== "1") {
+            remove.setAttribute("data-armed", "1");
+            remove.textContent = linked.length === 1
+              ? "Confirm remove (the card's last eIM)"
+              : (own ? "Confirm remove (this eIM)" : "Confirm remove");
+            remove.classList.add("lep-btn--danger");
+            return;
+          }
+          queue("DELETE-EIM", { value: String(entry.eim_id) }, "Remove queued for eIM " + entry.eim_id + ".");
+        });
+        actions.appendChild(remove);
         return {
           cells: [
             cell,
             entry.eim_fqdn,
             entry.counter_value,
             entry.association_token,
+            actions,
           ],
         };
       });
@@ -977,9 +995,11 @@
         "Add an eIM queues an addEim for the card: it keeps the eIMs it has and answers with the association "
         + "token the added eIM needs; a saved configuration (config) fills the fields. "
         + "Link this eIM resets the card's eIM configuration and adds this eIM as its only one "
-        + "(Associate); the form asks for a confirmation."));
+        + "(Associate); the form asks for a confirmation. "
+        + "Remove queues a deleteEim for that eIM, signed by this eIM; removing this eIM leaves it unable "
+        + "to sign for the card, and removing the last one lets the card take an AddInitialEim again."));
       section.node.appendChild(lepTable(
-        ["eIM ID", "FQDN", "Counter", "Association token"],
+        ["eIM ID", "FQDN", "Counter", "Association token", ""],
         rows,
         euicc.associated
           ? "The card's list has not been read. Use Refresh linked eIM list."

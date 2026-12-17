@@ -89,14 +89,16 @@ def test_build_returns_the_script_and_saves_the_typed_values(store_dir: Path) ->
         "80AA000005A903840101",
         "0070000001",
         "01A4040010A0000005591010FFFFFFFF8900000100",
-        "81E2910007BF640482020106",
+        "81E2910007BF64048202010600",
     ]
     assert result["request_hex"].startswith("BF57")
     # The request shows as one STORE DATA beside the script, not as a bare TLV.
     assert "raw_hex" not in result
     single = result["single_apdu"]["steps"]
     assert len(single) == 1 and single[0]["apdu"].startswith("81E29100")
-    assert single[0]["apdu"].endswith(result["request_hex"])
+    # Le after the request: '00', or '0000' after an extended Lc (SGP.22 v3.1 clause 5.7.2 Table 47).
+    le = "0000" if len(result["request_hex"]) // 2 > 255 else "00"
+    assert single[0]["apdu"].endswith(result["request_hex"] + le)
     assert any("one APDU" in line["value"] for line in result["validation_lines"])
     assert "nothing was sent" in result["note"] and "AddInitialEim send" in result["note"]
     assert any("MANAGE CHANNEL answers channel 01" in line["value"] for line in result["validation_lines"])
@@ -154,7 +156,8 @@ def test_frontend_offers_saved_values_and_renders_the_script() -> None:
         assert 'if (skipEdited && control.dataset && control.dataset.ccEimEdited === "true") return;' in text
         # The send lands in the SGP.32 IoT (IPA-d) tab of eSIM Management.
         assert '"get_eim_config", "add_initial_eim", "get_rat", "get_all_data",' in text
-        assert '|| suffix === "add_initial_eim"' in text
+        # The SGP.32 flavor reads that tab's suffix list; nothing names the action a second time.
+        assert '|| ccEsimSgp32Suffixes().indexOf(suffix) !== -1' in text
     assert ".cc-apdu-script-apdu" in css
 
 

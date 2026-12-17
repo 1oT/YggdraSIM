@@ -51,8 +51,10 @@ from SCP11.eim_local.engine.store import (
     HANDSHAKE_FAILED,
     HANDSHAKE_LOST,
     HANDSHAKE_REFUSED,
+    TRANSACTION_PATIENCE_SECONDS,
     TlsHandshake,
     TrafficRecord,
+    store_locked,
     utc_now_ms,
 )
 from SCP11.eim_local.engine.traffic import (
@@ -96,6 +98,9 @@ MAX_BODY_OCTETS = 1 << 20
 ESIPA_ADMIN_PROTOCOL = "gsma/rsp/v1.3.0"
 # On ES9+ the field is deprecated and fixed to v2.1.0 in request and response (SGP.22 v3.1 §6.1.1).
 ES9_ADMIN_PROTOCOL = "gsma/rsp/v2.1.0"
+# Retry-After of the HTTP 503 a request gets when a write its answer depends on found the eIM store locked
+# past the busy timeout (a slow commit of another writer; _Handler._store_busy).
+STORE_BUSY_RETRY_AFTER_SECONDS = 30
 
 
 def handle_asn1(
@@ -119,7 +124,7 @@ def handle_asn1(
     verdict = verdict if verdict is not None else Verdict()
     if data[:2] in esipa_download.DOWNLOAD_TAGS:
         verdict.note = "indirect download step"
-        return HTTPStatus.OK, (relay or default_relay(engine)).handle(data)
+        return HTTPStatus.OK, (relay or default_relay(engine)).handle(data, verdict=verdict)
     if data.startswith(codec.TAG_GET_EIM_PACKAGE):
         try:
             request = codec.decode_get_eim_package_request(data)
@@ -150,7 +155,7 @@ def handle_asn1(
             return HTTPStatus.BAD_REQUEST, b""
         if kind == "provide_result":
             _provide_result(engine, inner, route, log, verdict)
-        elif (relay or default_relay(engine)).forward_notification(inner):
+        elif (relay or default_relay(engine)).forward_notification(inner, verdict=verdict):
             # The ProfileInstallationResult of a relayed download went to its SM-DP+ inside the
             # download session (SGP.32 v1.3 §3.2.3.2 step 23), or is on the record for another attempt.
             verdict.note = "ProfileInstallationResult of an indirect download taken by its session"
@@ -236,10 +241,14 @@ class _Handler(BaseHTTPRequestHandler):
         body: bytes,
         content_type: str | None,
         admin_protocol: str = ESIPA_ADMIN_PROTOCOL,
+        headers: dict[str, str] | None = None,
     ) -> None:
+        self._answered = True
         self.send_response(status)
         if content_type is not None:
             self.send_header("Content-Type", content_type)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Admin-Protocol", admin_protocol)
         self.end_headers()
@@ -338,6 +347,35 @@ class _Handler(BaseHTTPRequestHandler):
         body = self._read_body()
         if body is None:
             return
+        self._answered = False
+        try:
+            self._post(body, started)
+        except sqlite3.OperationalError as error:
+            if not store_locked(error):
+                raise
+            self._store_busy(body, error)
+
+    def _store_busy(self, body: bytes, error: sqlite3.OperationalError) -> None:
+        """A write the answer depends on found the eIM store locked past its busy timeout: try again later.
+
+        SGP.32 v1.3 clause 6.1 binds ESipa over HTTP as SGP.22 v3.1 section 6 binds ES9+; SGP.22 v3.1
+        clause 6.3 lets the server answer '5xx' and leaves the retry policy out of scope, and clause 3.5
+        (step 10) has the device keep a Notification answered with '5xx'. Neither gives a function status
+        code for "busy, try again" (SGP.32 v1.3 clause 5.2.6), so the answer is HTTP 503 with Retry-After,
+        no body, and nothing is recorded: the store is what refused.
+        """
+        path = self.path.split("?", 1)[0].rstrip("/")
+        es9 = es9_asn1.is_wrapped(body) or path in ES9_PATHS
+        what = f"ES9+ {path}" if es9 else f"ESipa {body[:2].hex().upper() if path == ASN1_PATH else path}"
+        if getattr(self, "_answered", False):
+            self.server.log(f"{what}: the eIM store stayed locked after the answer went out ({error})")
+            return
+        self.server.log(f"{what}: the eIM store stayed locked ({error}); answered HTTP 503, "
+                        f"retry after {STORE_BUSY_RETRY_AFTER_SECONDS} s")
+        self._reply(HTTPStatus.SERVICE_UNAVAILABLE, b"", None, ES9_ADMIN_PROTOCOL if es9 else ESIPA_ADMIN_PROTOCOL,
+                    {"Retry-After": str(STORE_BUSY_RETRY_AFTER_SECONDS)})
+
+    def _post(self, body: bytes, started: float) -> None:
         path = self.path.split("?", 1)[0].rstrip("/")
         verdict = Verdict()
         # The answer is recorded before it is sent (_answer), so an IPAe terminal that reads the
@@ -348,6 +386,8 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 status, answer = es11_binding.handle_es11_asn1(self.server.smds, body)
             except (ValueError, OSError, RuntimeError, LookupError, sqlite3.Error) as error:
+                if store_locked(error):
+                    raise
                 self.server.log(f"ES11 ASN.1 {name} failed: {type(error).__name__}: {error}")
                 verdict.note = f"failed: {type(error).__name__}: {error}"
                 self._answer(BINDING_ES9_ASN1, path, body, HTTPStatus.INTERNAL_SERVER_ERROR, b"", None,
@@ -366,6 +406,8 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 status, answer, note = passthrough.handle(body, str(self.headers.get("X-Admin-Protocol", "") or ""))
             except (ValueError, OSError, RuntimeError, LookupError, sqlite3.Error) as error:
+                if store_locked(error):
+                    raise
                 self.server.log(f"ES9+ ASN.1 {name} pass-through failed: {type(error).__name__}: {error}")
                 verdict.note = f"failed: {type(error).__name__}: {error}"
                 self._answer(BINDING_ES9_ASN1, path, body, HTTPStatus.INTERNAL_SERVER_ERROR, b"", None,
@@ -444,6 +486,8 @@ class _Handler(BaseHTTPRequestHandler):
                 try:
                     answer = es11_binding.handle_es11_json(self.server.smds, path, claimed)
                 except sqlite3.Error as error:
+                    if store_locked(error):
+                        raise
                     self.server.log(f"ES11 {function} failed: {type(error).__name__}: {error}")
                     verdict.note = f"failed: {type(error).__name__}: {error}"
                     self._answer(BINDING_ES9_JSON, path, body, HTTPStatus.INTERNAL_SERVER_ERROR, b"", None,
@@ -587,18 +631,18 @@ class LocalEimHttpServer(ThreadingHTTPServer):
             duration_ms=int(round(seconds * 1000)), eid=verdict.eid, operation_id=verdict.operation_id,
             note=verdict.note, tls_leaf=str(getattr(connection, "yggdrasim_tls_leaf", "") or ""),
         )
+        pending = getattr(connection, "yggdrasim_tls_pending", None)
+        if isinstance(pending, TlsHandshake):
+            # The handshake's row, written when the connection ends, learns that the client went on to talk
+            # and which eUICC it was.
+            pending.requests += 1
+            if len(pending.eid) == 0:
+                pending.eid = str(verdict.eid or "")
         try:
             self.engine.store.insert_traffic(record)
-        except (OSError, ValueError, RuntimeError) as error:
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
             self.log(f"exchange not recorded: {type(error).__name__}: {error}")
             return None
-        handshake_id = getattr(connection, "yggdrasim_tls_handshake", None)
-        if isinstance(handshake_id, int):
-            # The handshake row learns that the client went on to talk, and which eUICC it was.
-            try:
-                self.engine.store.note_handshake_request(handshake_id, verdict.eid)
-            except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
-                self.log(f"handshake {handshake_id} not updated: {type(error).__name__}: {error}")
         return record
 
     def status(self) -> dict[str, Any]:
@@ -868,12 +912,18 @@ class LocalEimCardTlsServer(LocalEimHttpServer):
                 secured.close()
             except OSError:
                 pass
+        # A completed handshake's row is written once the session is over, in this connection's thread:
+        # no client waits for it, so it may wait out a store held by a slow commit.
+        pending = getattr(secured, "yggdrasim_tls_pending", None)
+        if isinstance(pending, TlsHandshake):
+            self._write_handshake(pending)
 
     def _record_handshake(self, secured: ssl.SSLSocket, client_address: Any, error: BaseException | None) -> None:
-        """Write one handshake to the engine store; a completed one leaves its id and leaf on the connection.
+        """Write one refused or failed handshake to the engine store; a completed one waits on the connection.
 
-        The exchanges that follow on the connection read both: each carries
-        the leaf's fingerprint and counts on the handshake's row.
+        A completed handshake leaves its row and its leaf on the connection: the exchanges
+        that follow carry the leaf's fingerprint and count on the row, which finish_request
+        writes when the session is over. No client waits for either write.
         """
         picked = getattr(secured, "yggdrasim_tls_setup", None)
         label = str(picked or self.tls_label)
@@ -907,11 +957,16 @@ class LocalEimCardTlsServer(LocalEimHttpServer):
             sent = str(getattr(secured, "yggdrasim_tls_alert", "") or "")
             if record.outcome == HANDSHAKE_FAILED and len(sent) > 0:
                 record.alert = sent
+        if error is None:
+            _note(secured, "yggdrasim_tls_pending", record)
+            _note(secured, "yggdrasim_tls_leaf", fingerprint)
+            if getattr(secured, "yggdrasim_tls_pending", None) is record:
+                return
+        self._write_handshake(record)
+
+    def _write_handshake(self, record: TlsHandshake) -> None:
+        """One handshake row, in the connection's own thread with no client waiting: it may wait out a stall."""
         try:
-            handshake_id = self.engine.store.insert_handshake(record)
+            self.engine.store.insert_handshake(record, patience=TRANSACTION_PATIENCE_SECONDS)
         except (OSError, ValueError, RuntimeError, sqlite3.Error) as failure:
             self.log(f"handshake not recorded: {type(failure).__name__}: {failure}")
-            return
-        if error is None:
-            _note(secured, "yggdrasim_tls_handshake", int(handshake_id))
-            _note(secured, "yggdrasim_tls_leaf", fingerprint)

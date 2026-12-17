@@ -25,6 +25,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from Tools.ApduFuzz.corpus import (
     Corpus,
@@ -224,6 +225,114 @@ class SimulatorTransportTests(unittest.TestCase):
         )
         with self.assertRaises(FuzzerSafetyError):
             assert_safety_gate(config, probed_iccid=iccid, probed_imsi=imsi)
+
+
+class _FakeCardConnection:
+    """A PC/SC connection that answers SELECT EF.ICCID and READ BINARY as told; no reader."""
+
+    def __init__(self, *, select_sw: int = 0x9000, read_sw: int = 0x9000, iccid: str = "8988201234567890123") -> None:
+        from SCP11.shared.iccid import encode_ef_iccid
+
+        self.ef = encode_ef_iccid(iccid)
+        self.select_sw = select_sw
+        self.read_sw = read_sw
+        self.sent: list[bytes] = []
+        self.connected = False
+
+    def connect(self, _protocol: int) -> None:
+        self.connected = True
+
+    def transmit(self, apdu: list[int]) -> tuple[list[int], int, int]:
+        command = bytes(apdu)
+        self.sent.append(command)
+        sw = 0x6D00
+        data = b""
+        if command[1] == 0xA4:
+            sw = self.select_sw
+        elif command[1] == 0xB0:
+            sw = self.read_sw
+            data = self.ef if sw == 0x9000 else b""
+        return list(data), sw >> 8, sw & 0xFF
+
+
+class _FakeReader:
+    def __init__(self, name: str, connection: _FakeCardConnection) -> None:
+        self.name = name
+        self.connection = connection
+
+    def __str__(self) -> str:
+        return self.name
+
+    def createConnection(self) -> _FakeCardConnection:  # noqa: N802 -- pyscard's name
+        return self.connection
+
+
+class PcscTransportTests(unittest.TestCase):
+    """The PC/SC transport names the card by its EF.ICCID and takes only the reader named exactly.
+
+    Without --probe-iccid the safety gate refused every PC/SC run with "Card
+    probe returned neither ICCID nor IMSI" (2026-12-13), and --reader took the
+    first reader whose name contained the text.
+    """
+
+    def _transport(self, connection: _FakeCardConnection, **probe: str):
+        from Tools.ApduFuzz.main import _PcscTransport
+
+        return _PcscTransport(connection, **probe)
+
+    def test_the_iccid_is_read_from_the_card(self) -> None:
+        connection = _FakeCardConnection()
+        iccid, imsi = self._transport(connection).probe_card_identity()
+        self.assertEqual((iccid, imsi), ("8988201234567890123", ""))
+        # TS 102 221 v18.4 clause 11.1.1.2: by path from the MF, no data returned; clause 13.2: EF.ICCID '2FE2'.
+        self.assertEqual(connection.sent, [bytes.fromhex("00A4080C022FE2"), bytes.fromhex("00B000000A")])
+        config = SafetyConfig(workspace_root=Path(tempfile.mkdtemp()), i_mean_it=True,
+                              allowed_iccids=build_allow_set(["8988201234567890123"]))
+        assert_safety_gate(config, probed_iccid=iccid, probed_imsi=imsi)
+
+    def test_the_card_read_wins_over_a_declared_iccid(self) -> None:
+        iccid, _imsi = self._transport(_FakeCardConnection(), probe_iccid="8988000000000000001").probe_card_identity()
+        self.assertEqual(iccid, "8988201234567890123")
+
+    def test_a_card_that_does_not_give_its_iccid_is_named_by_the_declaration_or_refused(self) -> None:
+        for connection in (_FakeCardConnection(select_sw=0x6A82), _FakeCardConnection(read_sw=0x6982)):
+            self.assertEqual(self._transport(connection).probe_card_identity(), ("", ""))
+            declared = self._transport(connection, probe_iccid="8988000000000000001", probe_imsi="001010000000001")
+            self.assertEqual(declared.probe_card_identity(), ("8988000000000000001", "001010000000001"))
+        config = SafetyConfig(workspace_root=Path(tempfile.mkdtemp()), i_mean_it=True,
+                              allowed_iccids=build_allow_set(["8988201234567890123"]))
+        with self.assertRaisesRegex(FuzzerSafetyError, "neither ICCID nor IMSI"):
+            assert_safety_gate(config, probed_iccid="", probed_imsi="")
+
+    def test_the_read_matches_the_simulated_cards_iccid(self) -> None:
+        from Tools.ApduFuzz.main import _read_card_iccid, _SimulatorTransport
+
+        simulator = _SimulatorTransport()
+        expected, _imsi = simulator.probe_card_identity()
+        self.assertEqual(_read_card_iccid(simulator.transmit), expected.upper().rstrip("F"))
+
+    def test_the_reader_is_taken_by_its_exact_name(self) -> None:
+        import argparse
+
+        from Tools.ApduFuzz.main import _build_pcsc_transport
+
+        wanted = _FakeCardConnection()
+        other = _FakeCardConnection(iccid="8988000000000000001")
+        available = [_FakeReader("Virtual PCD 00 00", other), _FakeReader("Virtual PCD 00 01", wanted)]
+
+        def build(name: str):
+            args = argparse.Namespace(reader=name, probe_iccid="", probe_imsi="")
+            with mock.patch("smartcard.System.readers", return_value=available):
+                return _build_pcsc_transport(args)
+
+        transport = build("Virtual PCD 00 01")
+        self.assertTrue(wanted.connected)
+        self.assertFalse(other.connected)
+        self.assertEqual(transport.probe_card_identity()[0], "8988201234567890123")
+        for name, reason in (("Virtual PCD", "is named"), ("virtual pcd 00 01", "is named"), ("", "needs --reader")):
+            with self.assertRaisesRegex(SystemExit, reason):
+                build(name)
+        self.assertFalse(other.connected)
 
 
 class MutatorDeterminismTests(unittest.TestCase):

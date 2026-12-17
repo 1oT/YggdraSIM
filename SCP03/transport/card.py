@@ -17,6 +17,7 @@
 
 """Physical card transport: PCSC and serial backend abstraction for C-APDU / R-APDU exchange."""
 
+import dataclasses
 import threading
 from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Tuple
@@ -26,9 +27,47 @@ from SCP03.config import Config
 from SCP03.core.utils import HexUtils
 from SCP03.crypto.session import Scp03ResponseProtectionError, Scp03Session
 from yggdrasim_common.card_backend import (
+    active_plugin_card_backend,
     create_card_connection,
     is_simulated_card_backend,
 )
+from yggdrasim_common.apdu_chunking import get_response_cla as shared_get_response_cla
+from yggdrasim_common.iso7816_speed import DI_TABLE as ISO7816_DI_TABLE
+from yggdrasim_common.iso7816_speed import FI_TABLE as ISO7816_FI_TABLE
+
+
+def atr_lsi_supported(atr: bytes) -> bool:
+    """True when the ATR offers LSIs: b8 and b1 of the first TB(i), i > 2, after T = 15.
+
+    TS 102 221 v18.4 §6.3.3, Table 6.7 (global interface bytes); the same reading
+    as ``CardTransporter._decode_global_interface_tb``. A truncated ATR offers none.
+    """
+    raw = bytes(atr or b"")
+    if len(raw) < 2:
+        return False
+    y = raw[1] >> 4
+    index = 2
+    group = 1
+    previous_protocol: Optional[int] = None
+    while True:
+        if y & 0x1:
+            index += 1
+        if y & 0x2:
+            if index >= len(raw):
+                return False
+            if group > 2 and previous_protocol == 15:
+                value = raw[index]
+                return (value & 0x81) == 0x81
+            index += 1
+        if y & 0x4:
+            index += 1
+        if (y & 0x8) == 0 or index >= len(raw):
+            return False
+        td = raw[index]
+        index += 1
+        previous_protocol = td & 0x0F
+        y = td >> 4
+        group += 1
 
 
 @dataclass(frozen=True)
@@ -97,33 +136,10 @@ class ApduTransportError(RuntimeError):
 
 
 class CardTransporter:
-    FI_TABLE = {
-        0x1: (372, 5),
-        0x2: (558, 6),
-        0x3: (744, 8),
-        0x4: (1116, 12),
-        0x5: (1488, 16),
-        0x6: (1860, 20),
-        0x9: (512, 5),
-        0xA: (768, 7.5),
-        0xB: (1024, 10),
-        0xC: (1536, 15),
-        0xD: (2048, 20),
-    }
-    # TS 102 221 v18.4 §6.3.2: (372,1) is the default, (512,8) and (512,16)
-    # are mandatory, and Table 6.6 covers the Di = 64 case; the remaining
-    # (F, D) codings come from ISO/IEC 7816-3.
-    DI_TABLE = {
-        0x1: 1,
-        0x2: 2,
-        0x3: 4,
-        0x4: 8,
-        0x5: 16,
-        0x6: 32,
-        0x7: 64,
-        0x8: 12,
-        0x9: 20,
-    }
+    # TS 102 221 v18.4 §6.3.2 speed enhancement; the tables live in
+    # yggdrasim_common.iso7816_speed, shared with the HIL bridge's TA1 cap.
+    FI_TABLE = ISO7816_FI_TABLE
+    DI_TABLE = ISO7816_DI_TABLE
 
     @property
     def connection(self) -> Optional[Any]:
@@ -150,9 +166,9 @@ class CardTransporter:
         self._connection = value
 
     def __init__(self, reader_index: int = 0, reader_name: str = ""):
-        # ``reader_name`` names a registered remote reader (or an exact PC/SC
-        # name already resolved to ``reader_index``); a remote one carries
-        # ``REMOTE_READER_INDEX`` and the name selects its relay.
+        # ``reader_name`` names a registered remote reader, which carries
+        # ``REMOTE_READER_INDEX`` and selects its relay, or a PC/SC reader by
+        # its exact name, which is resolved to its index at each connect.
         self.reader_index = int(reader_index)
         self.reader_name = str(reader_name or "").strip()
         self.connection: Optional[Any] = None
@@ -178,13 +194,19 @@ class CardTransporter:
         if hasattr(self, "session"):
             self._reset_session_state()
         try:
+            self._resolve_local_reader()
             self.connection = create_card_connection(
                 reader_index=getattr(self, "reader_index", 0),
                 reader_name=getattr(self, "reader_name", ""),
             )
+            plugin_backend = active_plugin_card_backend()
             if is_simulated_card_backend():
                 print(
                     f"{Config.Colors.CYAN}[*] CONNECTED (SIMULATED CARD){Config.Colors.ENDC}"
+                )
+            elif plugin_backend is not None:
+                print(
+                    f"{Config.Colors.CYAN}[*] CONNECTED ({plugin_backend.label}){Config.Colors.ENDC}"
                 )
             else:
                 print(f"{Config.Colors.CYAN}[*] CONNECTED{Config.Colors.ENDC}")
@@ -193,6 +215,24 @@ class CardTransporter:
             print(f"{Config.Colors.FAIL}[!] Connection failed: {e}{Config.Colors.ENDC}")
             self.connection = None
             return False
+
+    def _resolve_local_reader(self) -> None:
+        """Point ``reader_index`` at the PC/SC reader ``reader_name`` names.
+
+        The same rule as the shells' ``--reader`` (``resolve_reader_name``):
+        an exact name, looked up again at every connect since the PC/SC order
+        changes as readers come and go; a name no reader has is refused, and
+        the connection never falls back to index 0. A remote reader keeps its
+        binding, and the simulated card has no readers to name.
+        """
+        name = getattr(self, "reader_name", "")
+        if len(name) == 0 or is_simulated_card_backend():
+            return
+        from yggdrasim_common.remote_readers import is_remote_reader, resolve_reader_name
+
+        if is_remote_reader(name):
+            return
+        self.reader_index, self.reader_name = resolve_reader_name(name)
 
     def disconnect(self):
         self._reset_session_state()
@@ -242,6 +282,18 @@ class CardTransporter:
         self._reset_session_state()
         if self.connection is None:
             return self.connect()
+        from yggdrasim_common.esim_ports import port_view_of
+
+        view = port_view_of(self.connection)
+        if view is not None:
+            # A port of a card session: reset LSE on that port only (TS 102 221 v18.4
+            # §11.1.25), never a reset of the card under the other ports.
+            try:
+                view.esim_port_reset()
+                return True
+            except Exception as e:
+                print(f"{Config.Colors.FAIL}[-] Reset Error: {e}{Config.Colors.ENDC}")
+                return False
         try:
             self.connection.disconnect()
             self.connection.connect()
@@ -784,16 +836,26 @@ class CardTransporter:
         sequence: int,
         policy: ApduTransportPolicy,
         trace: List[ApduExchangeTrace],
+        plain: bool = False,
     ) -> Tuple[bytes, int, int]:
-        """Wrap, transmit, and unwrap exactly one physical APDU exchange."""
+        """Wrap, transmit, and unwrap exactly one physical APDU exchange.
+
+        *plain* sends *command* as it is and returns the response as it came:
+        a T=0 transport exchange (GET RESPONSE, or the '6C' retry of a command
+        already wrapped) that is no command of the secure channel.
+        """
         session = getattr(self, "session", None)
         authenticated = bool(
             session is not None and getattr(session, "is_authenticated", False)
         )
+        if plain:
+            session = None
+            authenticated = False
         wire_command = command
         if session is not None and hasattr(session, "wrap_apdu"):
             wire_command = bytes(session.wrap_apdu(list(command)))
         secure_messaging = wire_command != command
+        self._last_wire_command = wire_command
 
         try:
             response_data, sw1, sw2 = self.connection.transmit(list(wire_command))
@@ -859,6 +921,33 @@ class CardTransporter:
         )
         return clear_response, sw1, sw2
 
+    def _unwrap_reassembled(
+        self, data: bytes, sw1: int, sw2: int, trace: List[ApduExchangeTrace]
+    ) -> bytes:
+        """Verify and unwrap a response reassembled from T=0 exchanges.
+
+        The status is the command's own (GPCS v2.4 clause 11.1.5.2
+        puts the R-MAC over the response the command produced); the last trace
+        entry records whether it verified.
+        """
+        session = getattr(self, "session", None)
+        if session is None or not hasattr(session, "unwrap_response"):
+            return data
+        requires_verification = False
+        if hasattr(session, "response_requires_rmac"):
+            requires_verification = bool(session.response_requires_rmac(sw1, sw2))
+        try:
+            clear = bytes(session.unwrap_response(data, sw1, sw2))
+        except Exception as exc:
+            if trace and requires_verification:
+                trace[-1] = dataclasses.replace(
+                    trace[-1], response_verified=False, error=type(exc).__name__
+                )
+            raise
+        if trace and requires_verification:
+            trace[-1] = dataclasses.replace(trace[-1], response_verified=True)
+        return clear
+
     def transmit_detailed(
         self,
         apdu_hex: str,
@@ -874,12 +963,21 @@ class CardTransporter:
         apdu_hex: str,
         *,
         policy: Optional[ApduTransportPolicy] = None,
+        beside_session: bool = False,
     ) -> ApduTransmitResult:
         """Transmit one logical APDU and return per-exchange trace metadata.
 
-        Every ``6C`` retry and ``61``/``9F`` GET RESPONSE is treated as a new
-        command and therefore passes through the active secure-channel
-        wrapper and response verifier independently.
+        Under T=0 the ``6C`` retry and the ``61``/``9F`` GET RESPONSE are the
+        transport's (TS 102 221 v18.4 clause 7.3.1.1.4), not commands of the
+        secure channel: they go out plain (the retry repeats the wrapped
+        command with Le corrected), and the response they reassemble is
+        unwrapped once, with the command's own status, since GPCS v2.4
+        clause 11.1.5.2 computes the R-MAC "over the non-segmented response
+        data". A wrapped GET RESPONSE moved the host's MAC chain where the
+        card's did not.
+
+        *beside_session* sends every exchange plain and leaves the session
+        as it is (``transmit_beside_session`` checks the command first).
         """
         effective_policy = policy or ApduTransportPolicy()
         trace: List[ApduExchangeTrace] = []
@@ -896,7 +994,7 @@ class CardTransporter:
                     "Command APDU must contain at least CLA, INS, P1, and P2."
                 )
 
-            session = getattr(self, "session", None)
+            session = None if beside_session else getattr(self, "session", None)
             authenticated_at_start = bool(
                 session is not None and getattr(session, "is_authenticated", False)
             )
@@ -926,6 +1024,10 @@ class CardTransporter:
             # terminal might not send the GET RESPONSE step 4b calls for.
             search_record_no_match = original_ins == 0xA2
             pending_data_status: Optional[Tuple[int, int]] = None
+            # The wrapped command as it went on the wire; set after the first
+            # exchange, when every further exchange is the transport's.
+            wire_command: Optional[bytes] = None
+            deferred_unwrap = False
             while True:
                 sequence += 1
                 clear_data, sw1, sw2 = self._exchange_once(
@@ -934,7 +1036,11 @@ class CardTransporter:
                     sequence=sequence,
                     policy=effective_policy,
                     trace=trace,
+                    plain=beside_session or wire_command is not None,
                 )
+                if wire_command is None:
+                    wire_command = bytes(getattr(self, "_last_wire_command", current_command))
+                    deferred_unwrap = authenticated_at_start and wire_command != command
 
                 if sw1 == 0x6C and effective_policy.retry_wrong_length:
                     followups += 1
@@ -942,9 +1048,16 @@ class CardTransporter:
                         raise RuntimeError(
                             "Card returned too many APDU continuation responses."
                         )
-                    current_command = bytes(
-                        self._correct_apdu_le(list(current_command), sw2)
-                    )
+                    if phase == "command":
+                        # The same wrapped command again: Le is outside the
+                        # C-MAC (Amendment D v1.1.2 clause 6.2.4).
+                        current_command = bytes(
+                            self._correct_apdu_le(list(wire_command), sw2)
+                        )
+                    else:
+                        current_command = bytes(
+                            self._correct_apdu_le(list(current_command), sw2)
+                        )
                     phase = "correct-le"
                     continue
 
@@ -991,6 +1104,10 @@ class CardTransporter:
                 accumulated.extend(clear_data)
                 if pending_data_status is not None:
                     sw1, sw2 = pending_data_status
+                if deferred_unwrap and sequence > 1:
+                    accumulated = bytearray(
+                        self._unwrap_reassembled(bytes(accumulated), sw1, sw2, trace)
+                    )
                 invalidated = False
                 invalidation_reason = None
                 if authenticated_at_start and (sw1, sw2) in (
@@ -1095,6 +1212,54 @@ class CardTransporter:
             # Compatibility: legacy callers expect a tuple on local failure.
             # No unverified response bytes are ever returned.
             return b"", 0x6F, 0x00
+
+    def transmit_beside_session(
+        self, apdu_hex: str, silent: bool = False
+    ) -> Tuple[bytes, int, int]:
+        """Send one command plain, outside the open Secure Channel Session, which stays as it is.
+
+        A Secure Channel Session is bound to the logical channel it was opened
+        on (GPC v2.3.1 clause 10.2.3), so a command on another channel is no
+        command of it. MANAGE CHANNEL is processed by the OPEN and never
+        dispatched to the selected Security Domain (clauses 6.4.2.3 and
+        11.7.1), and its CLA carries no secure messaging (Table 11-61), so
+        it goes plain on any channel, except a close of the session's own
+        channel, which would end the session. Anything else on the
+        session's channel is refused (``ValueError``): it belongs to the
+        session and goes through ``transmit``.
+        """
+        command = bytes(HexUtils.to_bytes(apdu_hex))
+        if len(command) < 4:
+            raise ValueError("Command APDU must contain at least CLA, INS, P1, and P2.")
+        session = getattr(self, "session", None)
+        if session is not None and getattr(session, "is_authenticated", False):
+            bound = getattr(session, "authenticated_channel", None)
+            bound = 0 if bound is None else int(bound)
+            channel = 4 + (command[0] & 0x0F) if command[0] & 0x40 else command[0] & 0x03
+            manage_channel = command[1] == 0x70 and (command[0] & 0x80) == 0
+            if manage_channel and command[2] == 0x80 and command[3] == bound:
+                raise ValueError(
+                    f"MANAGE CHANNEL would close channel {bound}, the secure session's own."
+                )
+            if not manage_channel and channel == bound:
+                raise ValueError(
+                    f"Channel {bound} carries the secure session; this command belongs to it."
+                )
+        try:
+            with self._lock():
+                result = self._transmit_detailed_unlocked(apdu_hex, beside_session=True)
+        except ApduTransportError as exc:
+            if not silent:
+                print(
+                    f"{Config.Colors.FAIL}[!] Transmit Error: {exc}{Config.Colors.ENDC}"
+                )
+            return b"", 0x6F, 0x00
+        if not silent:
+            print(
+                f"{Config.Colors.BLUE}[<--]{Config.Colors.ENDC} "
+                f"{result.data.hex().upper()} {result.sw1:02X}{result.sw2:02X}"
+            )
+        return result.as_tuple()
 
     @staticmethod
     def _correct_apdu_le(apdu: List[int], correct_le: int) -> List[int]:
@@ -1209,18 +1374,11 @@ class CardTransporter:
     def _get_response_cla(command_cla: int) -> int:
         """Preserve the logical channel while clearing command-specific CLA bits.
 
-        TS 102 221 v18.4 Table 10.5 lists GET RESPONSE with CLA '0X', '4X' or
-        '6X', so proprietary ('8X', 'CX') and secure-messaging bits are dropped.
-        A GSM SIM answers class 'A0' commands with '9Fxx' and expects the GET
-        RESPONSE in the same class (TS 51.011 v4.15 §9.2 and §9.4.1; TS 102 221
-        Table 10.3 codes 'AX' as for '0X').
+        One implementation for every transport: yggdrasim_common.apdu_chunking
+        get_response_cla (TS 102 221 v18.4 Table 10.5 and clause 10.1.1; TS
+        51.011 v4.15 clause 9.4.1 for class 'A0').
         """
-        cla = int(command_cla) & 0xFF
-        if (cla & 0xE0) == 0xA0:
-            return 0xA0 | (cla & 0x03)
-        if cla & 0x40:
-            return 0x40 | (cla & 0x0F)
-        return cla & 0x03
+        return shared_get_response_cla(command_cla)
 
     def _transmit_recursive(self, apdu: List[int]) -> Tuple[List[int], int, int]:
         command = [int(byte) & 0xFF for byte in apdu]

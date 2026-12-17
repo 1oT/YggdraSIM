@@ -16,6 +16,18 @@ from Tools.HilBridge.live_decode_view import PacketSummary
 
 
 class HilBridgeLiveDecodeTuiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # An app mounted by run_test() starts its live stream after the first refresh: a real
+        # `tshark -i` on /tmp/live_capture.fifo, stopped at unmount a few hundred milliseconds
+        # later, while tshark forks dumpcap. No test here needs the process.
+        patcher = mock.patch(
+            "Tools.HilBridge.live_tshark_stream.LiveTsharkStream.start",
+            autospec=True,
+            return_value=False,
+        )
+        self.live_stream_start = patcher.start()
+        self.addCleanup(patcher.stop)
+
     @staticmethod
     def _summary_row(number: int, *, info: str = "APDU") -> PacketSummary:
         return PacketSummary(

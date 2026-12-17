@@ -9,7 +9,9 @@ responses 'BF4F' / 'BF50' (§6.3.2.6, §6.3.2.7). Decoded here: GetEimPackageReq
 ProvideEimPackageResult and HandleNotificationEsipa, EuiccPackageResult
 (§2.11.2.1), IpaEuiccDataResponse (§2.11.2.2), ProfileDownloadTriggerResult and
 the ES10b answers the direct route reads (GetCerts 'BF56', RetrieveNotificationsList
-'BF2B'). SGP32Definitions is AUTOMATIC TAGS; a component list that already tags
+'BF2B'). A card's own EuiccResultData alternatives under PRIVATE-class tags
+are read by the tables of SCP11/eim_local/private_alternatives.py.
+SGP32Definitions is AUTOMATIC TAGS; a component list that already tags
 a member gets no automatic tags, so its untagged members keep the universal tag.
 """
 
@@ -24,6 +26,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
 
+from SCP11.eim_local import private_alternatives
 from SCP11.shared.ber_tlv import encode_ber_length, read_ber_tlv, read_single_ber_tlv
 from SCP11.shared.eim_configuration_data import decode_der_integer, encode_der_integer
 from SCP11.shared.iccid import decode_ef_iccid
@@ -711,6 +714,13 @@ def decode_result_item(tag: bytes, value: bytes) -> ResultItem:
                 return ResultItem(name="setDefaultDpAddressResult", tag=tag_hex, ok=code == 0, code=code,
                                   text=_SET_DEFAULT_DP.get(code, "unknown"))
         raise CodecError("setDefaultDpAddressResult holds no result '80'.")
+    try:
+        private = private_alternatives.decode_result(tag, value)
+    except private_alternatives.PrivateAlternativeError as error:
+        raise CodecError(f"EuiccResultData {tag_hex}: {error}") from error
+    if private is not None:
+        # A card's own alternative under a PRIVATE-class tag (SGP.32 v1.3 is EXTENSIBILITY IMPLIED).
+        return ResultItem(tag=tag_hex, **private)
     return ResultItem(name="unknown", tag=tag_hex, ok=False, text="not an SGP.32 v1.3 EuiccResultData",
                       detail={"raw_hex": tlv(tag, value).hex().upper()})
 
@@ -922,10 +932,16 @@ class ProfileDownloadTriggerResult:
     error_reason: int | None = None
     installation_result: bytes = b""
     raw: bytes = b""
+    # profileDownloadError errorResponse, the octets the IPA put there (SGP.32 v1.3 §2.11.2.3).
+    error_response: bytes = b""
 
 
 def decode_profile_download_trigger_result(data: bytes) -> ProfileDownloadTriggerResult:
-    """Decode ProfileDownloadTriggerResult 'BF54' { '82' txid, 'BF37' PIR | '30' { '80' reason } }."""
+    """Decode ProfileDownloadTriggerResult 'BF54' { '82' txid, 'BF37' PIR | '30' { '80' reason, '04' errorResponse } }.
+
+    profileDownloadError tags its reason [0], so automatic tagging leaves the
+    errorResponse OCTET STRING its universal tag (SGP.32 v1.3 §2.11.2.3).
+    """
     value = _single(data, TAG_PROFILE_DOWNLOAD_TRIGGER, "ProfileDownloadTriggerResult")
     result = ProfileDownloadTriggerResult(ok=False, raw=bytes(data))
     for tag, item_value, item_raw in _children(value):
@@ -938,7 +954,61 @@ def decode_profile_download_trigger_result(data: bytes) -> ProfileDownloadTrigge
             for inner_tag, inner_value, _inner_raw in _children(item_value):
                 if inner_tag == b"\x80":
                     result.error_reason = _integer(inner_value, "profileDownloadErrorReason")
+                elif inner_tag == b"\x04":
+                    result.error_response = bytes(inner_value)
     return result
+
+
+def describe_download_error_response(data: bytes) -> str:
+    """Name what an IPA put in the errorResponse of a profileDownloadError (SGP.32 v1.3 §2.11.2.3).
+
+    An ES10b error response is read by its tag: AuthenticateServerResponse
+    'BF38' with authenticateResponseError, PrepareDownloadResponse 'BF21'
+    with downloadResponseError, CancelSessionResponse 'BF41' with
+    cancelSessionResponseError (SGP.22 v3.1 §5.7.13, §5.7.5, §5.7.14). 'BF41'
+    holding a transactionId and a reason is the CancelSessionRequest of an
+    explicit cancellation, the form SGP.32 v1.3 adds. Anything else, the ES9+
+    answers in the ASN.1 binding among them, is named by tag and length.
+    """
+    from SCP11.shared.gsma_error_codes import (
+        describe_sgp22_authenticate_error,
+        describe_sgp22_cancel_session_reason,
+        describe_sgp22_cancel_session_response_error,
+        describe_sgp22_download_error,
+    )
+
+    octets = bytes(data or b"")
+    size = f"{len(octets)} byte{'' if len(octets) == 1 else 's'}"
+    try:
+        tag, value, _raw = read_single_ber_tlv(octets)
+        children = _children(value)
+    except (ValueError, CodecError):
+        return f"{size} that do not read as one TLV"
+    by_tag = {child_tag: child_value for child_tag, child_value, _child_raw in children}
+    try:
+        if tag == b"\xBF\x38" and b"\xA1" in by_tag:
+            code = _error_code(by_tag[b"\xA1"], "authenticateErrorCode")
+            return f"AuthenticateServer refused by the eUICC: authenticateErrorCode {describe_sgp22_authenticate_error(code)}"
+        if tag == b"\xBF\x21" and b"\xA1" in by_tag:
+            code = _error_code(by_tag[b"\xA1"], "downloadErrorCode")
+            return f"PrepareDownload refused by the eUICC: downloadErrorCode {describe_sgp22_download_error(code)}"
+        if tag == b"\xBF\x41" and set(by_tag) == {b"\x81"}:
+            code = _integer(by_tag[b"\x81"], "cancelSessionResponseError")
+            return f"CancelSession refused by the eUICC: {describe_sgp22_cancel_session_response_error(code)}"
+        if tag == b"\xBF\x41" and b"\x80" in by_tag and b"\x81" in by_tag:
+            reason = _integer(by_tag[b"\x81"], "CancelSessionReason")
+            return f"the IPA cancelled the session: CancelSessionRequest reason {describe_sgp22_cancel_session_reason(reason)}"
+    except CodecError:
+        pass
+    return f"tag {tag.hex().upper()}, {size}"
+
+
+def _error_code(error_value: bytes, label: str) -> int:
+    """The INTEGER '02' that follows the transactionId [0] in an ES10b response error SEQUENCE."""
+    for tag, value, _raw in _children(error_value):
+        if tag == b"\x02":
+            return _integer(value, label)
+    raise CodecError(f"{label}: no INTEGER in the error response.")
 
 
 def _installation_succeeded(pir_value: bytes) -> bool:

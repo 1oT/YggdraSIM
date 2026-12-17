@@ -454,6 +454,8 @@ class SaipToolBridge:
         self.default_transcode_dir = self.workspace_root / "Workspace" / "SAIP" / "transcode"
         self.current_input_file: Optional[Path] = None
         self.last_input_open_directory: Optional[Path] = None
+        # The shell's AUTOLINT: lint summary after USE / OPEN <file>; off by default.
+        self.auto_lint = False
         self._load_config()
         self._seed_tree_if_missing(
             self.bundle_root / "Tools" / "ProfilePackage" / "profile",
@@ -521,6 +523,12 @@ class SaipToolBridge:
         self.default_transcode_dir = resolved_path
         self._save_config()
         return resolved_path
+
+    def set_auto_lint(self, enabled: bool) -> bool:
+        """Set and persist whether the shell lints a package it selects."""
+        self.auto_lint = bool(enabled)
+        self._save_config()
+        return self.auto_lint
 
     def list_default_profiles(self) -> list[Path]:
         """List non-hidden, non-sidecar files in the default profile directory."""
@@ -1129,6 +1137,10 @@ class SaipToolBridge:
             except (OSError, ValueError):
                 pass
 
+        auto_lint_value = payload.get("auto_lint")
+        if isinstance(auto_lint_value, bool):
+            self.auto_lint = auto_lint_value
+
         last_input_open_directory_value = str(payload.get("last_input_open_directory", "")).strip()
         if len(last_input_open_directory_value) > 0:
             try:
@@ -1201,5 +1213,6 @@ class SaipToolBridge:
             "default_profile_dir": stored_profile_dir,
             "default_transcode_dir": stored_transcode_dir,
             "last_input_open_directory": stored_last_input_open_directory,
+            "auto_lint": bool(self.auto_lint),
         }
         self.config_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

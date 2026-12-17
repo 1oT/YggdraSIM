@@ -17,6 +17,1007 @@ SAIP wrappers) may change without notice between minor releases.
 
 ## [Unreleased]
 
+## [3.0.0] -- 2026-12-18
+
+### Changed
+
+- Local eIM console and OTA shell: a PC/SC reader index is taken only when
+  it is given. Without `--reader <name>` (or the OTA shell's
+  `set reader_name`) the card verbs used the first PC/SC reader, and a
+  virtual reader driver takes the first indices, so the reader at index 0
+  could hold another card. Both now take `--reader-index <n>` (the OTA shell
+  also `set reader_idx <n>`, for that run: a saved index is not loaded), and
+  without a name or an index a card verb opens no reader and says how to
+  name one. A shell the GUI terminal starts still takes the top-bar reader
+  (`YGGDRASIM_READER`); the simulated card, a card backend plugin and a card
+  relay named in `YGGDRASIM_CARD_RELAY_URL` need no reader. `tests/test_eim_local_reader_name.py`,
+  `tests/test_scp80_reader_by_name.py`.
+- `yggdrasim_common/action_cli.py`: a plugin's Command Center actions run from
+  the command line and a launcher entry through the same specs (inputs coerced
+  as the routes coerce them, the reader claimed for the call, Ctrl-C as the
+  stop flag; card sessions and page-only fields refused). See *Command line
+  from action specs* in the plugin contract.
+
+- The pinned pySim moves to hampushellsberg-dev/pysim `8b5cde6`, which adds
+  one fix: a DF or ADF that a generic file management PE creates becomes the
+  current DF for the files after it, and a file with a `dfName` (an ADF) is
+  created at the MF level (TCA SAIP V3.4.1 section 8.3.5; osmocom Gerrit
+  44216). Before, the files after a created DF decoded as its siblings. The
+  SAIP tools refuse a pySim without the fix (`require_pinned_pysim_fixes`).
+- Simulator: ES10b.ImmediateEnable follows SGP.32 v1.2 section 5.9.15.
+  It answers noSessionContext (4) unless the ES10 function before it,
+  Notification retrieval aside, ended an installation, and
+  immediateEnableNotAvailable (1) unless AuthenticateServer granted the
+  immediate enabling for the Profile that installation added (section 5.9.6:
+  the flag on, no MatchingID in CtxParams1, the SM-DP+ OID and address equal to
+  the stored default SM-DP+ data, the address without case) or when that
+  Profile is an Emergency Profile with ecallIndication TRUE. Otherwise the
+  downloaded Profile is enabled and the one enabled before disabled, with
+  their Notifications. Before, it enabled the most recently installed
+  disabled Profile whenever the flag was on. catBusy (5), a MAY, is not
+  answered. `tests/test_simcard_immediate_enable.py`.
+- Simulator: SetDefaultDpAddress, the ES10b function and the eIM's
+  setDefaultDpAddress, is refused with undefinedError (127) while immediate
+  Profile enabling is on (SGP.32 v1.2 section 5.9.25 takes it only while
+  immediate enable is not configured), and a malformed setDefaultDpAddress
+  in an eUICC Package is answered undefinedError (127) where it gave 1, a value
+  setDefaultDpAddressResult does not have.
+- A reader name given while the card backend is the simulator (or a plugin's
+  card) selects that backend's one reader, so a rehearsal on the simulator
+  runs the command lines of a real-card run unchanged (`--reader "<name>"`);
+  before, the name was looked up among the PC/SC readers and refused.
+  `tests/test_remote_reader_cli_surfaces.py`.
+
+### Added
+
+- Documentation: a section on UrdOS, a SIM operating system that runs as a
+  card behind a PC/SC virtual reader or on a Raspberry Pi Pico 2. Its
+  repository is a git submodule at `external/urdos`, pinned to one commit;
+  its pages build under `urdos/` with its own navigation and without edit
+  buttons (the mkdocs hook `scripts/mkdocs_urdos_section.py`), and the pages
+  on using it with YggdraSIM are under `urdos-tools/`. A checkout builds the
+  site after `git submodule update --init external/urdos`; the docs jobs of
+  `build.yml` and `main-test-release.yml` fetch it.
+- Multiple Enabled Profiles across YggdraSIM: the card session
+  `yggdrasim_common/esim_ports.py` reaches each eSIM Port of an MEP eUICC as its
+  own connection over one card, through MANAGE LSI (TS 102 221 v18.4 §11.1.25):
+  configure LSIs once per card session with the MEP modes and the number of
+  Profiles (SGP.22 v3.1 §3.4.1.1), select LSI only on a port change, reset LSE for
+  a port's reset, the wire kept on one LSI while a GET RESPONSE or a proactive
+  command is owed (§12.1.1), a raw MANAGE LSI refused. A card without LSIs in its
+  ATR, or one that refuses configure, is reported and keeps port 0.
+  `create_card_connection(esim_port=...)`, `PcscApduChannel(esim_port=...)`;
+  reader claims and the APDU recorder carry the port. Enable and Disable follow
+  each mode's Command Port, `targetEsimPort` and refreshFlag (`es10c_port_fields`,
+  §3.2.1, §3.2.2, §5.7.16, §5.7.17), with TERMINAL PROFILE first where a REFRESH
+  will arrive; auto-disable looks only at the Target Port; the port list comes
+  from `enabledOnEsimPort` ('9F24') asked with a tag list; under MEP-B the ISD-R
+  moves only between RSP sessions. Every card shell takes `--esim-port
+  {N|isdr|ask}`, `--mep-preagreed` and `--mep-modes`, prints the port under its
+  banner and has `PORTS` and `PORT <n>|RESET`; ENABLE-PROFILE takes `port=N` and
+  `refresh=yes|no`. The GUI has a port strip and runs each action on its tab's
+  port. The card bridge (`--esim`), the APDU relay (`port`, per-port leases) and
+  the HIL bridge (pass-through tracking of the modem's LSI, `--esim-port N`
+  binding) carry ports. The simulator offers LSIs and the three modes once an
+  `"mep"` configuration is in its eUICC store. The dissector names MANAGE LSI's
+  P1 from `apdu_tables.MANAGE_LSI_OPERATIONS`. Concept page *eSIM Ports and
+  Multiple Enabled Profiles*. `tests/test_esim_ports.py`,
+  `tests/test_esim_isdr_view.py`, `tests/test_esim_port_args.py`,
+  `tests/test_esim_shells.py`, `tests/test_simcard_manage_lsi.py`,
+  `tests/test_simcard_lse_split.py`, `tests/test_simcard_mep_modes.py`,
+  `tests/test_gui_esim_ports.py`, `tests/test_relay_card_connection_esim.py`,
+  `tests/test_apdu_dissector_manage_lsi.py`.
+- LSI COMMAND in the terminal (TS 102 223 V18.3 §6.4.45): a
+  Proactive Session Request is answered with TERMINAL RESPONSE OK and STATUS on
+  each LSI it names; a UICC Platform Reset gets no TERMINAL RESPONSE and is a
+  physical reset; a reserved qualifier is "command data not understood" ('32'),
+  a missing LSI numbers object '36', and an LSI no interface can reach '20'.
+  `answer_proactive_command` is the one rule for the SCP11 transport, the
+  orchestrator and the card session. `tests/test_stk_terminal.py`,
+  `tests/test_scp11_refresh_card_restart.py`.
+
+- Local OTA platform: the bridge route. A card record with `route=bridge`
+  sits in a modem behind a live HIL bridge started with ENVELOPE injection;
+  `SEND` (shell, GUI Send) puts each ENVELOPE of the operation on it through
+  the bridge's `POST /envelope` (`Tools.HilBridge.envelope_inject`), in
+  order, and holds no reader of this machine. A first ENVELOPE the bridge
+  refuses (injection off, no live session, the modem's command pending), an
+  unreachable bridge, or a busy toolkit (`93xx`) leaves the operation
+  CREATED with its counter unspent; a later segment refused or a card error
+  is not delivered (ERROR), the counter unspent. A PoR in the last
+  ENVELOPE's answer (the UICC acknowledgement, 3GPP TS 31.111 v19.4 clause
+  7.1.1.2) is read at once; a PoR by SMS-SUBMIT (`91xx`) goes to the modem
+  with the card's next proactive command and is imported with `POR`.
+  `tests/test_ota_local_bridge_route.py`.
+- HIL session: the GUI's HIL workbench and the CLI menu start the supervised
+  bridge with `--allow-envelope-injection` when the operator turns it on for
+  that start: an **ENVELOPE injection** switch beside Start in the workbench
+  (`hil.session_start` takes `allow_envelope_injection`, off by default), and
+  in the CLI menu a question after the start mode, No by default. A running
+  session started the other way is restarted, since its unit changes. No
+  environment variable turns it on. `tests/test_hil_envelope_injection_switch.py`.
+- OTA counters: an INSTALL [for install] the SCP03 shell or the GUI sends
+  logs the TAR Value(s) its install parameters give (ETSI TS 102 226 v19
+  clause 8.2.1.3.2.7, in the 'EA' object's '80' field or the 'EF' object's
+  'CA' field) in `SCP80/ota_counters.json`, under the card's EID and ICCID
+  and the OTA configuration's active key set, as `counters import` does. The
+  EID and the ICCID are read only when a TAR is given, plain on a logical
+  channel of their own beside the secure session, which stays open; a card
+  that gives neither falls back to `card_eid` and `card_iccid`. The OTA
+  shell's `set card_port <n>` names the eSIM Port the packets go to under
+  Multiple Enabled Profiles (SGP.22 v3.1 clause 2.12): the ICCID a counter
+  is keyed by is then the one GetProfilesInfo shows enabled on that port
+  (enabledOnEsimPort), not EF.ICCID of the reader's own port.
+  `tests/test_scp80_counters_install_and_port.py`.
+- HIL bridge: ENVELOPE injection. A bridge started with
+  `--allow-envelope-injection` (off by default, no environment variable)
+  offers `POST /envelope` on its relay, and `python -m
+  Tools.HilBridge.envelope_inject <hex>` sends one ENVELOPE (SMS-PP
+  DOWNLOAD) of the workstation's to it, so a Command Packet the Local OTA
+  platform exports reaches a card in a modem without the radio (3GPP TS
+  31.111 v19.4 clause 7.1.1.1). The bridge refuses it, with the reason,
+  unless the command is an ENVELOPE in class '80' with P1 P2 '0000' (ETSI
+  TS 102 221 v18.4 clause 11.2.2.2) whose data is one SMS-PP download
+  BER-TLV, tag 'D1' (TS 31.111 v19.4 clause 7.1.1.2 and clause 9.1), a
+  board is connected on the bankd link with a card session under way, and
+  the modem's last command was not answered '61xx', '6Cxx' or '9Fxx'. The
+  relay's bearer token and card lease hold as for `POST /apdu`. The
+  ENVELOPE and the GET RESPONSEs for its answer reach the card as one unit
+  between two modem commands, and nothing of it goes to the modem; a
+  '91xx' answer leaves the proactive command with the card for the modem
+  to fetch. The relay status says `envelopeInjection` and names
+  `envelopeUrl`. `tests/test_hil_bridge_envelope_injection.py`;
+  `tests/test_hil_bridge_envelope_injection_live.py` runs in an operator's
+  live session only.
+- HIL bridge: `--modem-max-ta1` (bridge and supervisor, default `96`, F=512
+  D=32) caps the speed the emulated ATR offers the modem. The modem
+  negotiates PPS with the SIMtrace2 board, so a card offering D=64 drew the
+  board link to 8 clock cycles per bit; in some sessions there the modem's
+  command bytes arrived corrupted and it reset the SIM every few seconds
+  (cause not located). A faster TA1 is
+  presented with the cap, TCK recomputed, in the client's seed ATR and in
+  every `setAtrReq`; the card keeps its own speed with the reader. `off`
+  presents the card's ATR unchanged.
+- SAIP Tool: the package is linted when it opens and after every save. In
+  the GUI this happens whether the Validation panel is folded or not (the
+  panel head shows the score and the counts per severity, and the element
+  cards get their severity chips); the panel's AUTO switch, beside STRICT and
+  kept per browser, turns it off. The editor (`INSPECT`, `OPEN <file>`) lints
+  on open as well as on save, and its pane menu (F10) switches both off,
+  saved with the layout. The shell's `AUTOLINT ON` (off by default, saved
+  with the profile directory) prints a one-line summary after `USE`; the
+  verbs that write a new file do not lint it. Edits are not linted as they
+  are typed: the GUI lints again at once only while the panel is open, the
+  editor at the next save or Ctrl+L.
+- Local eIM: a card's own PSMOs, eCOs and results under PRIVATE-class tags
+  (SGP.32 v1.3's module is EXTENSIBILITY IMPLIED), as tables in
+  `SCP11/eim_local/private_alternatives.py`. Each row becomes a queue
+  operation, signed, counted and served as every eUICC Package, built through
+  `build_psmo` / `build_eco` (so the package lint and import take typed rows),
+  its result read by the codec and named in the traffic view. The first module
+  is "Card OS extensions v1" (`CardOsSgp32ExtensionsV1`, the SGP.32
+  extensions of an external card OS): `QUEUE
+  IPAE-READ-SETTINGS`, `IPAE-SET-SETTINGS [poll_seconds= ... flags=]`,
+  `IPAE-FALLBACK` and `IPAE-ROLLBACK` (eCO `F0`/`F1`, PSMO `F2`/`F3`, results
+  `F0`/`F1`/`D2`/`D3`), with the card's capability element `F4` in EUICCInfo2
+  read for a warning. Another card's alternatives are a `PrivateModule` passed
+  to `register()`, which refuses tags that are not PRIVATE class or are taken
+  (eIM-local guide, section 11.5). Held to that module's published vectors
+  (`tests/test_local_eim_private_alternatives.py`).
+
+- Card backends from plugins: a plugin adds a backend beside `reader` and
+  `sim` through the plugin contract, on the `CardBackendRegistry` target its
+  `extend_target` receives (`add_backend(name=, label=, connect=,
+  reader_name=, status=, on_select=, on_deselect=, aliases=, atr=)` in
+  `yggdrasim_common/card_backend.py`). Such a backend is one card behind one
+  reader name, as the simulator is: `create_card_connection` hands every
+  connection to the plugin's `connect`, the SCP03, SCP11 and SCP80
+  transports, the reader claims and the GUI reader list treat it as a card
+  without PC/SC (`is_virtual_card_backend`, `virtual_reader_name`), and
+  `is_simulated_card_backend` keeps meaning the Python simulator alone. It is
+  chosen as the built-in backends are: the saved setting and
+  `YGGDRASIM_CARD_BACKEND`, `--card-backend` (checked against the loaded
+  backends; an unknown name is refused instead of falling back to the
+  reader), the launcher's Card Backend menu (keys `P1`, `P2`, ...), the GUI's
+  top-bar switch (a button per plugin backend from `GET /api/backend/state`,
+  which now lists `available`) and the MCP `card_backend_select` tool. The
+  plugin's GUI module and launcher entry use the existing
+  `PluginConsoleRegistry` and `LauncherMenu` targets.
+- Local OTA platform (`SCP80/ota_local/`, `python -m SCP80.ota_local`,
+  `yggdrasim-ota-local`, launcher `[2B]`, the Command Center leaf Local OTA,
+  the MCP shell `ota_local`): card records with
+  their EID, ICCID and route; SCP80 key sets per card, security domain and
+  TAR; RFM and RAM scripts in the compact and expanded formats (ETSI TS 102
+  226 v19 clause 5) queued per card; Command Packets sent over a reader or the
+  simulated card, or exported, with the PoR deciphered and its checksum
+  verified (ETSI TS 102 225 v19 clause 5.2, 3GPP TS 31.115 v19 clause 4.4).
+  The counters are the OTA shell's (`SCP80/ota_counters.json`) and are
+  confirmed only by a PoR that verifies. SCP81 (GP Amendment B v1.2): the
+  triggering message and the session parameters as operations, and a Remote
+  Administration Server over PSK TLS (the TLS 1.2 and TLS 1.3 suites of Table
+  3-2; Python 3.13 or later) that serves the queue by the HTTP
+  admin protocol, keeps a broken session for its resume and holds resumes to
+  the domain's retry policy. Store: `YGGDRASIM_LOCAL_OTA_STORE`. The MCP gate
+  refuses KEYSET in every shell, since it carries key values.
+
+- OTA shell: the counter of a secured packet is kept per card and profile,
+  key set and TAR: every entry is keyed by the EID, the ICCID of the profile
+  the packet goes to, the key versions of KIc and KID and the TAR, in the
+  workspace file `SCP80/ota_counters.json`. Over a reader the EID (ES10c
+  GetEUICCData through the ISD-R, on a logical channel of its own) and the
+  ICCID (EF.ICCID) are read once per connection; a pair not seen before is
+  reported, and a profile on another eUICC counts on its own. Offline,
+  `set card_eid` and `set card_iccid` name them. A TAR enters the database
+  when it is set, when a Response Packet names it (TS 102 225 v19 clause 5.2:
+  status '00' confirms the counter sent; '02', '03' and '04' are reported, and
+  on '02' the shell asks before the stored counter moves), or by `counters
+  import <package.der>` (TAR Value(s), TS 102 226 v19 clause 8.2.1.3.2.7). The
+  next counter follows the SPI's counter mode (clause 5.1.1); `set cntr`
+  corrects the entry. The single counter of earlier versions seeds the first
+  entry used. Before, one counter served every TAR and card, so the
+  "exactly one higher" mode failed after a second TAR or profile.
+- SAIP workbench: a file that generic file management creates can be copied
+  and pasted into the same or another open package (TCA SAIP V3.4.1 section
+  8.3.5). Copy takes an EF with its fill commands, or a DF with every file a
+  generic file management PE of the profile creates below it; the clip is
+  kept on the workbench, so it survives a package switch. Paste sits under
+  the Add-file bar of the Generic File Management card and above the detail
+  of a DF in the file-system tree: it takes the destination DF, the PE
+  (an existing generic file management PE or a new one) and an optional new
+  file ID, shows what it will create and what the files still reference
+  (EF.ARR records, PIN references, link paths) before it writes, and is one
+  undo step. Refused: a file ID the destination already holds, a destination
+  DF the profile lacks or creates after the chosen PE, a path deeper than a
+  `filePath` holds, an ADF or MF as the copied file, and a file with
+  unresolved placeholders. Actions `saip.gfm_copy_files` and
+  `saip.gfm_paste_files`.
+- SAIP workbench: an edit no longer needs Apply. An editor whose fields were
+  changed is marked with an edge in the warning colour and holds the edit
+  until it leaves the view (another element, package or tab) or the package
+  is saved, closed or handed to an action; then the workbench applies it to
+  the open package, where it stays until the package is saved or closed
+  without saving. Before, clicking another element dropped what was typed.
+  Each editor's Apply and its Ctrl+Enter still apply at once; its Cancel,
+  Discard and Revert drop the edit, and so do Undo and Redo. An edit refused
+  after its editor has gone is reported in the message dock.
+- Local SM-DP+: the profile metadata JSON carries the SGP.32 v1.3 members of
+  StoreMetadataRequest (section 5.5): `profile.fallback_allowed` writes
+  fallbackAllowed '9F67' and `profile.ecall_indication` writes ecallIndication
+  '9F7B', both in LOAD-PROFILE's Bound Profile Package and in STORE-METADATA;
+  UPDATE-METADATA carries fallbackAllowed (section 5.4.2). Before, no field
+  wrote '9F67', so no downloaded Profile could become a Fallback Profile and
+  every setFallbackAttribute was answered fallbackNotAllowed. iotSpecificMetadata
+  defines no data object in v1.3 and is not written.
+- Local eIM: a seventh fault for negative tests, `damaged-list` (QUEUE
+  `--fault damaged-list`, EDIT `fault=`, and Inject fault in the GUI's Queue
+  operation): the first PSMO or eCO of the signed list keeps its tag and
+  carries command data that cannot be interpreted, and the package is signed
+  over it, so the eUICC reaches PSMO execution and should answer
+  processingTerminated with unknownOrDamagedCommand (SGP.32 v1.3 section
+  5.9.1). QUEUE's help lists the faults. The GUI's fault choices are held
+  equal to the engine's table by a test.
+- Local eIM: every operation of a queue now reaches the eUICC when INJECT and
+  DELIVER take turns on one card. INJECT carries the eIM Packages and passes
+  over the device-side functions, DELIVER on a reader named with `--reader`
+  runs those (the IPA calls ES10b.ProfileRollback, ExecuteFallbackMechanism
+  and ReturnFromFallback itself; SGP.32 v1.3 section 5.14.4 Table 18 has no
+  eIM Package for them), and a Profile loaded with `profile.fallback_allowed`
+  can be made the Fallback Profile. The GUIDE (section 6.4.5) shows the
+  sequence. A download trigger still waits for an IPA that polls.
+- Local eIM: `QUEUE DEFAULT-SMDP <eid> remove=on` removes the eUICC's default
+  SM-DP+ address with an empty defaultDpAddress (SGP.32 v1.3 section 5.9.25);
+  the builder sends the empty address only when the removal is named, and
+  refuses `address=` beside it. The New operation form gets the field.
+- eSIM Management IPAd: ES10b.ImmediateEnable (SGP.32 v1.2 section 5.9.15).
+  In a download that a profile download trigger started, where CtxParams1
+  went without a MatchingID and the result is a successResult, the IPAd asks
+  the eUICC to enable the downloaded Profile at once, with refreshFlag FALSE:
+  on the direct route after ES9+.HandleNotification of the
+  ProfileInstallationResult and before RemoveNotificationFromList (section
+  3.2.3.1 steps 14 and 15), on the indirect route right after the
+  installation (section 3.2.3.2 steps 20 to 23). The eUICC enables it only for
+  a download it granted the immediate enabling to at AuthenticateServer
+  (section 5.9.6). A refusal or an answer that does not read is printed and
+  the download still counts as done; after ok on the basic channel the ISD-R
+  is selected again, since the eUICC selected the MF there. A contactDefaultSmdp
+  trigger goes through the eIM when the IPA prefers and declares the indirect
+  download. `tests/test_scp11_ipad_immediate_enable.py`.
+- eSIM Management IPAd: the profileDownloadError of a
+  ProfileDownloadTriggerResult carries errorResponse (SGP.32 v1.2 section
+  2.11.2.3): the first ES10b error response of the download (AuthenticateServer,
+  PrepareDownload, a refused CancelSession) and, for an eUICC whose EUICCInfo2
+  declares SGP.32 v1.3 or later, the CancelSessionRequest of a cancellation the
+  IPAd made, endUserRejection aside (SGP.32 v1.3 section 2.11.2.3). An ES9+
+  error in the JSON binding is not sent, since the specification leaves it
+  FFS. The field keeps the OCTET STRING tag '04': the [0] on the reason turns
+  automatic tagging off for the whole SEQUENCE (ITU-T X.680 (02/2021) clause
+  25.3). The Local eIM names the error response in the operation's error, its
+  result and the traffic rows, and `SCP11/shared/gsma_error_codes.py` gains the
+  SGP.22 v3.1 tables it is read with: AuthenticateErrorCode (15 values),
+  CancelSessionReason (21) and cancelSessionResponseError (2).
+  `tests/test_scp11_ipad_download_error_response.py`.
+
+### Fixed
+
+- HIL bridge supervisor: `--allow-envelope-injection` reaches the bridge it
+  starts. The supervisor's parser took the bridge's option into its
+  configuration (off by default) and left it out of the bridge's command
+  line, so a supervised bridge never offered `POST /envelope`. The status
+  file says `envelopeInjectionEnabled`. `tests/test_hil_bridge_envelope_injection.py`.
+- APDU fuzzer, PC/SC transport: the card's ICCID is read from EF.ICCID
+  (ETSI TS 102 221 v18.4 clause 13.2; SELECT by path from the MF, clause
+  11.1.1.2, then READ BINARY) for the safety gate. The probe returned only
+  what `--probe-iccid` and `--probe-imsi` gave, so without them the gate
+  refused every PC/SC run; a card that does not give its EF.ICCID is still
+  named by `--probe-iccid`. `--reader` now takes the reader's exact name
+  and is required for the pcsc transport: it took the first reader whose
+  name contained the text, or the first reader when none was given.
+  `tests/test_apdu_fuzzer.py`.
+- Local eIM store: a store given patience (`EimStore(path, patience=...)`)
+  begins a write transaction again when it finds the write lock held past
+  sqlite's 15 s busy timeout, until the patience runs out, before it gives
+  up with "database is locked"; nothing is written before the BEGIN
+  succeeds. A writer whose commit waits for the file system's journal holds
+  the lock meanwhile, which under other processes' writes took 10-148 s and
+  once over 4 minutes. The card-facing listener records a refused or failed
+  handshake with up to 300 s of patience (it lost such rows under a stall:
+  "handshake not recorded"); a completed handshake and everything else that
+  answers a device keep one busy timeout, as their client waits, and still
+  fail after it under a stall. `tests/test_local_eim_store_lock.py`.
+- Local eIM card-facing listener: a completed TLS handshake's row is written
+  when the connection ends, in the connection's own thread with up to 300 s
+  of patience, and counts the connection's exchanges in memory meanwhile; no
+  client waits for it, so a slow commit of another writer no longer loses it.
+  A request whose answer needs a store write that stays locked past the
+  busy timeout is answered HTTP 503 with `Retry-After: 30` and one log line,
+  in place of a traceback and a dropped connection (SGP.32 v1.3 clause 6.1;
+  SGP.22 v3.1 clause 6.3 leaves the retry policy for '5xx' out of scope, and
+  clause 3.5 has the device keep a Notification answered with '5xx'). An
+  exchange the store refuses to record no longer ends the connection.
+  `tests/test_local_eim_tls_leaves.py`.
+- Start-up: the runtime root's write probe writes, closes and removes its
+  file without an fsync. Every entry point that resolves a runtime root (an
+  override in `YGGDRASIM_RUNTIME_ROOT`, an installed or frozen build) waited
+  for the file system's journal there: under other processes' writes that
+  took 10-56 s and once over 4 minutes, so the Local eIM service missed its
+  15 s start deadline and shell calls ran past their callers' timeouts.
+  `tests/test_runtime_paths.py`.
+- Local eIM console: `TLS-SETUP NEW <name> ... --associate` re-runs
+  ASSOCIATE, as `--apply` does and as `--associate` does on `USE`. NEW read
+  only `--apply`, so `--associate` built and served the setup without a
+  word and the card kept trusting the certificate of its last
+  AddInitialEim, refusing the new leaf with `bad_certificate`. NEW now
+  refuses a flag it does not take, before it builds anything.
+  `tests/test_local_eim_tls_setup.py`.
+- OTA counters and the simulated card: the TAR Value(s) of a UICC toolkit
+  application specific parameters field are read with the layout ETSI TS
+  102 226 v19 clause 8.2.1.3.2.2.1 gives it (priority first, no Access
+  Domain), the field SAIP's uiccToolkitApplicationSpecificParametersField
+  and the 'EA' object's '80' carry. It was read with the Access Domain of
+  the 'CA' field (clause 8.2.1.3.2.1) in front, so `counters import` found
+  no TAR in the TS.48 v7.0 test profile's toolkit field (B20100) and the
+  simulated card did not hold it. The 'CA' layout stays available.
+  `tests/test_scp80_counters.py`, `tests/test_simcard_scp80_receiving_entity.py`.
+- Documentation: `site_url` in `mkdocs.yml` and `mkdocs.oneot.yml` is the
+  address the site is served at, `https://yggdrasim.1ot.com/`. They named
+  `https://1ot.github.io/YggdraSIM/` and `.../oneot/`, so every page's
+  canonical link and the sitemap pointed at another host, and the 404 page
+  loaded its styles from `/YggdraSIM/assets/`, which the served site does
+  not have.
+  `tests/test_docs_site_address.py`.
+- HIL bridge, simulated modem: MANAGE CHANNEL with a P1 other than '00'
+  (open) and '80' (close), RFU by ETSI TS 102 221 v18.4 Table 11.19, is
+  answered '6A86' (incorrect parameters P1 to P2), as the simulated card
+  behind answers it. It had been answered '6881', which ETSI TS 102 221
+  v18.4 Table 10.12 gives as "logical channel not supported", a word about
+  the class byte; both are in MANAGE CHANNEL's column of Table 10.16.
+  `tests/test_hil_bridge_sim_modem_manage_channel.py`.
+- HIL bridge, simulated modem: the close of a logical channel that is not
+  open is answered '6A86', as the simulated card behind answers it (ETSI TS
+  102 221 v18.4 clause 11.1.17 names no word for it; '6A86' is in MANAGE
+  CHANNEL's column of Table 10.16); it had been answered '9000'. A test sends
+  the same MANAGE CHANNEL grid (every coded and some RFU P1, P2 '00' to '13'
+  and beyond, with and without Le, with none, one and all channels open) to
+  the modem and to the simulated card and finds the same answers. The
+  extended channel test's close of channel 5, which is not open, takes
+  '6A86'. `tests/test_hil_bridge_sim_modem_manage_channel.py`.
+- eIM client: the last eIM response of a poll answered without a package
+  (`eim_last_response.bin`, `eim_last_response_hex.txt`) is written to
+  `Workspace/SCP11/live/debug/` under the runtime root, or to
+  `EIM_DEBUG_DIR` when that is set. It went to `SCP11/eim_local/` under the
+  runtime root, which in a source checkout is the Local eIM's own package
+  folder, so a run changed the sources and two copies of a checkout differed
+  by chance. `tests/test_scp11_es9_client.py`.
+- ES9/eIM client: the CA bundles it learns for a new TLS endpoint and its
+  host lookup (`es9_ca_lookup.json`) are kept in `Workspace/SCP11/live/`
+  (`dynamic_ca/` and the lookup) under the runtime root. They went to
+  `SCP11/live/` under the runtime root, which in a source checkout is the
+  client's source folder, so a run changed it. A lookup and bundles learnt
+  there before are still read and never written: the lookup is read when
+  the Workspace has none, its bundle paths resolve where they are, and the
+  first host learnt afterwards writes the old entries with the new one to the
+  Workspace lookup. The live configuration creates the Workspace's
+  `dynamic_ca/` in place of `SCP11/live/dynamic_ca/`.
+  `tests/test_scp11_es9_client.py`, `tests/test_runtime_paths.py`.
+- HIL bridge, simulated modem: MANAGE CHANNEL is held to ETSI TS 102 221
+  v18.4 Table 11.20 and a command on a channel that is not open is refused.
+  An open (P1 '00') with P2 other than '00' is answered '6A86' (NOTE 2 gives
+  '01' to '13' with P1 '80' only), an open without an Le '6C01' as the
+  simulated card behind answers it (the channel number is the response
+  data, clause 11.1.17.2), and a close with P2 '00' '6A86' (reserved when P1
+  is not '00'); before, the open assigned a channel for any P2 and without
+  an Le, and the close with P2 '00' closed the command's own channel. A
+  command whose class names a channel other than the basic one that is not
+  open is answered '6881' (logical channel not supported, Table 10.12)
+  before it reaches the card; before, it ran on a selection of its own.
+  `tests/test_hil_bridge_sim_modem_manage_channel.py`; the extended channel
+  test that selected on channel 4 without opening it opens it first.
+- Simulated card: MANAGE CHANNEL answers an open with every channel the
+  terminal may have taken with '6A81' (function not supported), and the
+  close of a channel that is not open, or of a number Table 11.20 does not
+  code, with '6A86' (incorrect parameters P1 to P2); both words are in
+  MANAGE CHANNEL's column of ETSI TS 102 221 v18.4 Table 10.16. Both had
+  been answered '6882', which Table 10.12 gives as "secure messaging not
+  supported", so a tool reading the status word reported a secure
+  messaging problem for a full channel table. The HIL bridge's simulated
+  modem answers '6A81' to a full table too.
+  `tests/test_simcard_extended_logical_channels.py`.
+- Simulated card: MANAGE CHANNEL refuses an open by number with '6A86'.
+  ETSI TS 102 221 v18.4 Table 11.20 NOTE 2 gives P2 '01' to '13' with P1
+  '80' (close) only; with P1 '00' the card assigns the number (P2 '00',
+  clause 11.1.17.1). The card opened the channel P2 named, an ISO/IEC 7816-4
+  form the UICC specification does not take over.
+  `tests/test_simcard_extended_logical_channels.py`.
+- Simulated card: a TERMINAL CAPABILITY object sent outside the 'A9'
+  template is read with the tag meanings ETSI TS 102 221 v18.4 clause
+  11.1.19.2 gives it inside the template: '82' additional interfaces, '83'
+  and '84' the eUICC capabilities of GSMA SGP.22 and SGP.32, and an '81'
+  of any length declares the extended logical channels without its value
+  byte being kept (clause 11.1.19.2.2). The bare objects had kept an older
+  mapping in which '83' was the additional interfaces and '87' or 'A1' the
+  eUICC capabilities, tags the clause does not define; those are skipped
+  now. The simulator page's table gives the clause's tags.
+  `tests/test_simcard_gap13_coverage.py`.
+- Local SM-DP+ metadata: a named BIT STRING (NotificationEvent, PprIds,
+  RpmType, enterpriseRuleBits, ServiceDescription) is encoded with its
+  trailing 0 bits removed (ITU-T X.690 (02/2021) clause 11.2.2), so
+  {enable, disable, delete} goes out as '04 70' instead of '00 70', and an
+  UPDATE-METADATA that clears every policy rule sends '99 01 00'. asn1tools'
+  DER encoder keeps the bits it is given; the evidence and a patch are in
+  `upstream_patches/eerimoq-asn1tools-der-named-bits/`.
+- Documentation: magiclink's repository shorthand is off in both site
+  configurations. With it on, "#201", "issue #10", "PKCS#7" and "PKCS#11"
+  in the change log and the configuration guide became links to issues of
+  a repository and a user that are not this project's
+  (`hampushellsberg-dev/YggdraSIM`, `hampushellsberg-dev/PKCS`). A URL
+  written out still becomes a link. `tests/test_docs_magiclink.py`.
+- Local eIM, indirect download: a function execution status the SM-DP+ or
+  the SM-DS answered reaches the IPA as the ESipa error value its row has in
+  the SGP.22 v2.7 status code tables (8.2.6 / 3.8 at AuthenticateClient is
+  matchingIdRefused, 8.1 / 6.1 at ES11 AuthenticateClient
+  euiccSignatureInvalid); before, every relayed failure was undefinedError
+  (127), so neither the IPA nor the operation could tell a refused Matching ID
+  from a lost connection. A status without a value there, a transport failure
+  and a refusal of the eIM's own stay 127. The tables are whole in
+  `SCP11/shared/esipa_status_codes.py`, with the rows that have no ESipa value
+  and the values no row reaches beside them. Where SGP.32 v1.2 and v1.3
+  differ (8.8.5 / 4.10, an expired download order: 127 at AuthenticateClient
+  and 6 at GetBoundProfilePackage in v1.2, 18 and 127 in v1.3) the value
+  follows the version the EUICCInfo2 on record declares, and an eUICC with
+  none on record is answered 127.
+  `tests/test_esipa_status_codes.py`.
+- Local eIM, indirect download: the Matching ID of a queued Activation Code
+  reaches the SM-DP+ when the IPA sends smdpAddress itself. Only an
+  InitiateAuthenticationRequest without smdpAddress took the eIM's held
+  address and Matching ID, so an IPA without eimDownloadDataHandling, which
+  names the SM-DP+ (GSMA SGP.32 v1.3 clause 5.14.1), got ctxParams1 with
+  deviceInfo alone and the SM-DP+ served its default profile. The Matching
+  ID goes out when the IPA names the Activation Code's own SM-DP+; for
+  another SM-DP+ the operation's timeline says it was held back.
+  `tests/test_local_eim_indirect_matching_id.py`.
+- Local eIM: the exchange records of a relayed download (InitiateAuthentication,
+  AuthenticateClient, GetBoundProfilePackage, CancelSession, HandleNotification)
+  were stored with an empty EID and no operation, so `TRAFFIC <eid>` and the
+  operation view left them out. Each relayed step names its eUICC and
+  operation now.
+- Local eIM: a fault's warning names only what was made wrong in the
+  package. The texts carried the answer each fault expects ("counterValue
+  above 0x7FFFFF (expect counterValueOutOfRange or replayError)"), and a
+  tool reading the QUEUE or OP output for the card's answer found it there
+  before the card had answered. The answers are in `HELP QUEUE` and the
+  naming conventions guide, and counter-overflow's now include `accepted`:
+  GSMA SGP.32 v1.3 clause 2.11.1.1 has an eUICC handle counter values up to
+  0x7FFFFF at least, and clause 2.11.1.1.1 gives counterValueOutOfRange only
+  above the eUICC's own maximum, so an eUICC with a wider range stores
+  0x800000 and answers later packages of that eIM with replayError.
+  `tests/test_local_eim_fault_expectation.py`.
+- eSIM Management IPAd: the RSP session a failed download leaves open on the
+  eUICC is closed with ES10b.CancelSession. After an ESipa.AuthenticateClient
+  error (SGP.32 v1.2 section 3.2.3.2 step 15 and section 3.2.3.3):
+  pprNotAllowed with that reason, sent on as ESipa.CancelSession; any other
+  error with undefinedReason, whose eUICC answer goes no further. After a
+  GetBoundProfilePackage call that brought no answer, the connection lost on
+  the way among them, the Download Rejection of SGP.22 v2.7 section 3.1.3.1
+  runs with reason timeout, which keeps the order Released for another
+  attempt, and the eUICC's answer goes on to the SM-DP+ or the eIM; the eIM's
+  metadataMismatch is cancelled with that reason, and an error the server
+  answered is left as it was. Before, only a failed installation was
+  cancelled, and always with timeout: an installation error is now cancelled
+  with 'Load BPP execution error' on both routes (SGP.22 v2.7 section 3.1.3.3,
+  SGP.32 v1.2 section 3.2.3.3), which puts the order in Error at the SM-DP+.
+  `tests/test_scp11_ipad_cancel_session.py`.
+- Local eIM traffic view: a PSMO or eCO whose command
+  data cannot be read (the `damaged-list` fault, '800500') is shown as "not
+  readable" instead of raising. The narration of a served package raised
+  "TLV value overruns input.", so the shell's OP and the GUI's overview
+  failed on such an operation.
+  `tests/test_local_eim_traffic_damaged_list.py`.
+- eSIM Management IPAd: a GetBoundProfilePackage answer without a Bound
+  Profile Package (a connection lost after the headers of an answer sent
+  without Content-Length reads that way) ended the flow without a
+  cancellation and left the RSP session open on the eUICC. It is rejected as
+  a lost answer now, with reason timeout (SGP.22 v2.7 section 3.1.3.1), on
+  both routes.
+- Local eIM: the eUICC's default SM-DP+ and Root SM-DS addresses on a record.
+  An IPA data response that was asked for them (tags '81' and '83', the
+  default tag list included) and carries none clears the stored address, and
+  a card read of EuiccConfiguredData without defaultDpAddress (OPTIONAL,
+  SGP.22 v2.7 section 5.7.3) reads as no address. Before, an address the card
+  no longer held stayed on the record, and a request with the default tag list
+  was read as one that asked for nothing. The shell prints `-` for none.
+- SCP03 shell: TERMINAL CAPABILITY declares extended
+  logical channels ('81', ETSI TS 102 221 v18.4 clause 11.1.19.2.2) beside
+  the LPAd and the IPAd, and the ES10 retry ladder's logical channel rung
+  sends it before MANAGE CHANNEL.
+  Without '81' a UICC opens no more than 3 logical channels besides the
+  basic one (clause 11.1.17.1), and without '84' an eUICC does not enable
+  ES10 (GSMA SGP.32 v1.3 clause 3.8.2): the rung got no
+  channel beside three held ones, and every STORE DATA came back '6985'.
+  `tests/test_scp03_ladder_declares_terminal.py`.
+- eSIM Management IPAd, indirect download: a transactionId of 8 octets from
+  the SM-DP+ (16 hex digits) was read back as base64, which those digits also
+  are, so ESipa.AuthenticateClient carried 12 other octets and the eIM
+  answered invalidTransactionId. Hex of 1 to 16 octets is read as hex first
+  (TransactionId is OCTET STRING (SIZE(1..16)), SGP.22 v2.7 section 2.4a.1.0).
+- SCP03 shell: the ES10 retry ladder's STK rung sends its STORE DATA on
+  the basic channel only. It tried class '81' (channel 1) first, on a
+  channel no command had opened (the logical channel rung closes its own,
+  and a card reset comes between): ETSI TS 102 221 v18.4 Table 10.12 has a
+  card answer '6881', and one that ran the command would run it with no
+  ISD-R selected on that channel.
+  `tests/test_scp03_ladder_stk_rung_channel.py`.
+- Local eIM shell: the notice before an eIM reset of a card (`ASSOCIATE`,
+  `ASSOCIATE HANDOVER`) printed as a bare `[!]`, so a confirmed run ended its
+  `--cmd` batch with exit code 1. It reads `[!] Warning:` now.
+- SCP03 file system: the shipped `SCP03/seeds/fids.txt` lacked DF GSM
+  ('7F20') under the MF. It now carries the tree of 3GPP TS 51.011 v4.15
+  clause 10.7 Figure 8: the 53 EFs of DF GSM, its eight DFs (IRIDIUM,
+  GLOBALSTAR, ICO, ACES, MEXE, EIA_TIA_553, CTS, SOLSA) with the EFs of
+  DF MExE and DF SoLSA, and '7F21' as the DCS 1800 fallback the same
+  clause gives. The rest of that figure came with it: DF IS-41 ('7F22') and
+  DF FP-CTS ('7F23') under the MF, which the figure names without EFs, and
+  EF CMI ('6F58', clause 10.5.16) under DF TELECOM. A workspace `fids.txt` seeded earlier gets it too: the scan
+  tree now takes a seed DF that is missing under a DF both files name,
+  unless a workspace sibling holds its name or one of its FIDs, and never
+  adds a leaf, so a renamed or deleted EF stays as the operator left it.
+  The files of a DF taken in that way select by their listed path, since
+  their FIDs join the name map after the workspace's own (EF_KC selects
+  '4F20' in DF GSM-ACCESS and '6F20' in DF GSM). `tests/test_scp03_fids_df_gsm.py`.
+- HIL bridge, simulated modem: a '4X'/'CX' class names channel X plus
+  four (ETSI TS 102 221 v18.4 clause 10.1.1, Table 10.4a), through the
+  shared `logical_channel_from_cla`; the modem channel took the low nibble
+  alone, so channel 4 shared the basic channel's selection, pending GET
+  RESPONSE and application, channel 5 channel 1's, and so on. MANAGE
+  CHANNEL close takes P2 '01' to '13' as channel 1 to 19 (Table 11.20) and
+  refuses a P2 above '13' with '6A86'; it took P2 & '03', so closing
+  channel 5 closed channel 1. The modem channel assigns channels 4 to 19
+  after 1 to 3 when the simulated card behind it offers them (its extended
+  logical channel switch and a tag '81' in this card session, clause
+  11.1.17.1), and keeps to 1 to 3 otherwise.
+  `tests/test_hil_bridge_sim_modem_extended_channels.py`.
+- Simulated card: TERMINAL CAPABILITY is read as ETSI TS 102 221 v18.4
+  clause 11.1.19.2 codes it, inside the constructed template 'A9': '80'
+  terminal power supply, '81' extended logical channels terminal support,
+  '82' additional interfaces, '83' and '84' the eUICC capabilities of GSMA
+  SGP.22 and SGP.32 (clause 11.1.19.2.4, the new
+  `terminal_sgp32_euicc_capabilities` for '84'), private objects skipped.
+  Any '81', '8100' among them, sets
+  `terminal_extended_logical_channels_declared` (clause 11.1.19.2.2 has the
+  UICC read every '81' as zero length). The parser walked the command data
+  flat: it kept 'A9' whole as an "E-UTRAN secure-channel keyset hint" (the
+  field is gone), so a terminal's capabilities were never decoded, and it
+  latched '81' only with a value byte. Objects outside an 'A9' are read
+  with the same tags. The decoded fields are cleared at card reset with the
+  raw blobs, and the extended logical channel switch of the entry further
+  below reads the latch in place of its own walk of the blobs.
+  `tests/test_simcard_terminal_capability_template.py`.
+- Tests: the SCP11 relay shell's notification and start snapshot tests
+  hold the Le '00' that ES10 STORE DATA carries since the SCP11 live entry
+  below (GSMA SGP.22 v3.1 clause 5.7.2 Table 47); three of them still held
+  the case 3 bytes and failed. `tests/test_scp11_relay_shell_help.py`.
+- SCP03 shell, GP guide: the logical channel section gives the class of
+  channels 4 to 19, '40' | (channel - 4) and 'C0' | (channel - 4) for GP
+  commands (ETSI TS 102 221 v18.4 clause 10.1.1, Table 10.4a), with the
+  classes of channels 1, 3, 4 and 19 as examples. It gave
+  "CLA = 0x00 | (channel & 0x03)", which for channel 4 is the basic
+  channel, while the shell takes channels up to 19.
+  `tests/test_scp03_utility_modules.py`.
+- SCP03 GUI raw APDU sender: the GET RESPONSE that follows a '61xx' or
+  '9Fxx' takes its class from `get_response_cla` in
+  `yggdrasim_common/apdu_chunking.py`, the rule the SCP03 and SCP11
+  transports call, in place of a third copy that kept the '4X' form only
+  for a command with b8 clear. A command on channel 4 to 19 in a
+  proprietary class ('CX', ETSI TS 102 221 v18.4 clause 10.1.1, Table
+  10.4a) had its answer asked for on the basic channel or on channel 1 to
+  3: 'C0' gave '00C0', 'C5' gave '01C0'; it goes out as '40C0' and '45C0'
+  now. A GSM class 'A0' command's '9Fxx' is collected with 'A0C0' (TS
+  51.011 v4.15 clause 9.4.1), as the transports do; the sender had sent
+  '00C0', and the test that held those bytes holds 'A0C0'.
+  `tests/test_gui_scp03_send_apdu.py`.
+- Simulated card: a switch, off by default, opens the extended logical
+  channels 4 to 19 (ETSI TS 102 221 v18.4 clause 11.1.17.1): once channels
+  1 to 3 are taken, MANAGE CHANNEL assigns 4 to 19 in order when the
+  terminal declared tag '81' in a TERMINAL CAPABILITY
+  of the card session (clause 11.1.19.2.2; inside the 'A9' template or
+  bare, any length); the card then takes the 'CX'/'EX' classes of clause
+  10.1.1 as well as '4X'. The card opened channels 1 to 3 only, which
+  clause 11.1.17.1 allows, so no end-to-end test reached the '4X'/'CX'
+  paths of the SCP03 ES10 ladder and the SCP11 live orchestrator; one now
+  drives each of them on channel 4 against the
+  simulated card and reads the class of every command on the wire, since
+  the card keeps one selection for all channels and would answer a
+  command sent to the wrong one. The switch is
+  `YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS` (Simulator behaviour, read at
+  each MANAGE CHANNEL by the process's card; persona cards on private
+  engines keep to their own state) or `state.extended_logical_channels`.
+  Off, the card answers as before.
+  `tests/test_simcard_extended_logical_channels.py`.
+- SCP11 live and the local eIM's export script: ES10 STORE DATA carries
+  Le '00' (GSMA SGP.22 v3.1 clause 5.7.2 Table 47), as local access and
+  the eIM configuration script do since the entry further below: the
+  orchestrator's single-block ES10b builder (`_build_es10b_store_data_apdu`,
+  behind every ES10b command it sends itself, the eIM package relay and
+  the recovery rungs among them), its personalisation and
+  LoadBoundProfilePackage blocks (`_send_personalization_store_data`), the
+  live console's builder and its block sequence, and every STORE DATA
+  block of the local eIM's `EXPORT` script. Without the Le the command was
+  case 3 (ETSI TS 102 221 v18.4 Table 10.2), and a T=1 card is right to
+  return its status alone: GetEID, the notification list and the package
+  results came back empty. The tests that held the case 3 bytes now hold
+  the Le. `tests/test_scp11_live_es10_case4_le.py`.
+- SCP11 live: a logical channel from 4 to 19 gets the '4X'/'CX' class of
+  ETSI TS 102 221 v18.4 clause 10.1.1 (Table 10.4a) on every command these
+  paths send on it, as the SCP03 shell's ES10 ladder does since the entry
+  further below: the class comes from `cla_for_logical_channel`. Before, the
+  SCP11 live console and orchestrator masked the channel with '03'. The
+  paths that refused a channel above 3 (the console's logical channel rung,
+  the orchestrator's ES10b bootstrap and its two recovery rungs) take 1 to
+  19 now, and the bootstrap closes such a channel when it fails. Channels 1
+  to 3 go out as before. `tests/test_es10_channel_cla_paths.py`.
+- SCP11 transport: the GET RESPONSE that collects a '61xx' answer, and the
+  one after a '91xx' to a case 4 STORE DATA, goes out on the command's own
+  logical channel. Both took the class from `command[0] & 0x03`, so a
+  command on channel 4 to 19 ('4X'/'CX', ETSI TS 102 221 v18.4 clause
+  10.1.1 and Table 10.4a) had its answer asked for on the basic channel.
+  The rule is now one function, `get_response_cla` in
+  `yggdrasim_common/apdu_chunking.py` beside `cla_for_logical_channel`,
+  which the SCP03 transport's `CardTransporter._get_response_cla` and the
+  SCP11 transport both call: the channel kept, the proprietary and secure
+  messaging bits cleared (Table 10.5 gives GET RESPONSE '0X', '4X' or
+  '6X'), and a GSM class 'A0' command's '9Fxx' collected in class 'A0'
+  (TS 51.011 v4.15 clause 9.4.1), which the SCP11 live console's raw
+  transmit had sent as '00'. `tests/test_scp11_get_response_channel.py`.
+- Simulated card: a switch, off by default, answers an SMS-PP Command
+  Packet with a low counter by status '06' (Unidentified security error)
+  in clear, CNTR zero and no CC, as a test eUICC did where ETSI TS 102 225
+  v19 Table 5 gives '02' (CNTR low): the unsecured answer of clause 4.1
+  rule 4 from a card that cannot secure the PoR as SPI2 asks. The Local
+  OTA platform's and the OTA shell's handling of that answer could only be
+  tried against the test double; now it runs end to end on the simulated
+  card. The switch is `YGGDRASIM_SIM_OTA_LOW_COUNTER_06` (Simulator
+  behaviour, read at each packet by the process's card; persona cards on
+  private engines keep to their own state) or
+  `scp80_security.low_counter_unsecured_06`. The answer is the same for
+  every SPI2; the counter does not move. Off, the card answers '02' as
+  before. `tests/test_simcard_ota_low_counter_06.py`.
+- Local OTA platform GUI: the action Counters -- set (`ota_local.cntr_set`,
+  Queue tab) sets a key set's next counter, as the shell's `COUNTERS SET`
+  does: the correction a PoR of '02' (CNTR low, ETSI TS 102 225 v19
+  Table 5) or an unsecured '06' with CNTR zero calls for. The GUI showed
+  the counters and the hint but could set none, so the correction meant
+  leaving for the shell. Both surfaces call `OtaPlatform.set_next_counter`,
+  which takes 5 octets as 10 hexadecimal digits; nothing moves until the
+  operator sets it, and a PoR that verifies confirms it. The platform's
+  hint names both. The module's action titles use `--` for the dash.
+  `tests/test_ota_local_counter_set.py`.
+- SCP03 shell and GUI: the eUICC export (`EXPORT-EUICC SGP.02`) and the
+  ECASD issuer read leave an open SCP03 session alone. Their SGP.02
+  domain probe selected the ECASD and the ISD-R on the basic channel, the
+  session's own, where a SELECT ends the session (GPC v2.3.1 clause
+  10.2.3), and its GET DATA went wrapped to the session's domain; the
+  logical channel mode sent MANAGE CHANNEL through the session too. With a
+  session open the probe runs plain on a logical channel of its own in
+  both modes, as ES10 does since the MANAGE-PROFILE entry below, and the
+  report names the session's channel and the one used; a transport that
+  cannot send beside the session is refused and sends nothing. The
+  SGP.22 and SGP.32 exports already reached the ISD-R that way. The GUI's
+  MF restore after an SCP03 action (`_restore_fs_root_best_effort`) no
+  longer falls back to a card reset while a session is open: the reset
+  ended the session; the SELECT MF before it still goes, as a command of
+  the session, and a refusal is reported as skipped.
+  `tests/test_scp03_sgp02_probe_beside_session.py`.
+- SCP11 local access and the eIM configuration script: ES10 STORE DATA
+  carries Le '00' (GSMA SGP.22 v3.1 clause 5.7.2 Table 47), as the SCP03
+  shell's ES10 does (further below): the local ISD-R session's commands
+  (GetEUICCInfo1, GetEUICCChallenge, GetEuiccConfiguredData,
+  ListNotifications, the retrievals, CancelSession, the profile state and
+  metadata blocks, LoadBoundProfilePackage), the blocks
+  `PcscApduChannel.send_chunked` sends whenever P1 b1 declares case 4
+  (GPC v2.4 Table 11-89; the live IPAd's chunked commands go through it
+  too), and every STORE DATA of the AddInitialEim script. The single
+  AddInitialEim APDU ends in '00', or in the two-octet '0000' after an
+  extended Lc, and `plan_oversized_command` gives every block of an
+  extended case 4 command the Le, so the single APDU still splits into
+  exactly the script's blocks. Without Le the command was case 3 (ETSI
+  TS 102 221 v18.4 Table 10.2) and a T=1 card was right to answer its
+  status alone. `tests/test_scp11_es10_case4_le.py`.
+- SCP03 shell: the ES10 retry ladder's logical channel rung and the SGP.02
+  domain probe code a channel above 3 as ETSI TS 102 221 v18.4 clause
+  10.1.1 does, '4X'/'CX' (channel 4 is '40' and 'C0'), through
+  `cla_for_logical_channel`. The channel number was written into the low
+  bits of the class byte, so channel 4 went out as '04'/'84', a command on
+  the basic channel, when a card had channels 1 to 3 in use.
+  `tests/test_scp03_es10_channel_cla.py`.
+- Local OTA platform and OTA shell: a Proof of Receipt of status '06'
+  (Unidentified security error) sent without security and with CNTR zero
+  is reported as possibly the counter (or another security check), with
+  the last counter the card confirmed for that key set and TAR, and the
+  correction offered for '02' (CNTR low) is offered for it too: the
+  platform names `COUNTERS SET` and the shell asks for the counter to
+  store. A test eUICC answered a counter below its own so when SPI2 asked
+  for a ciphered PoR with a CC ('39'), and '02' when SPI2 asked for a PoR
+  in clear ('21'): a card that cannot secure the PoR as SPI2 asks sends
+  the unsecured answer of ETSI TS 102 225 v19 clause 4.1 rule 4. Nothing
+  moves until the operator sets it, and a PoR that verifies confirms it.
+  The tests' receiving entity can be told to answer a low counter so.
+  `tests/test_ota_counter_unsecured_06.py`.
+- SCP03 shell: ES10 while a secure session to another domain is open
+  (`AUTH-SD; APPS; MANAGE-PROFILE`) goes to the ISD-R plain on a logical
+  channel of its own, and the session keeps its channel, MAC chain and
+  counter. The wizard's STORE DATA went out wrapped in the session to the
+  ISD-A, which was still selected, and GetEID found no EID. MANAGE CHANNEL
+  is processed by the OPEN (GPC v2.3.1 clauses 6.4.2.3 and 11.7.1), so it
+  goes plain; the retry ladder's basic-channel SELECT, card reset and STK
+  rung, each of which ends the session (clause 10.2.3), are skipped then.
+  With a session open, a card that opens no logical channel is now
+  refused with a message naming LOGOUT as the way on, and nothing goes
+  inside the session (before, a SELECT on the session's channel could end
+  the session and let the command through). The scan sequences run beside
+  the session the same way, and the prompt keeps naming the session's
+  domain. `CardTransporter.transmit_beside_session` is the plain send; on
+  the session's channel it takes MANAGE CHANNEL only, never the close of
+  that channel.
+  `tests/test_scp03_es10_beside_session.py`.
+- SCP03 shell: ES10 STORE DATA carries Le '00' (GSMA SGP.22 v3.1 clause
+  5.7.2 Table 47), and so do the SGP.22 scan's STORE DATA rows and the
+  SGP.02 scan's GET DATA with a tag list. Without Le the command was case 3
+  (ETSI TS 102 221 v18.4 Table 10.2), and over T=1 a card is right to
+  answer its status alone: GetEID printed "No EID in response". Over T=0
+  the reader still cuts Le off and the data comes by '61xx' and GET
+  RESPONSE; a warning or an application status ('62xx', '63xx', '9xxx'
+  other than '9000') to the command now draws the GET RESPONSE with Le
+  '00' of clause 7.3.1.1.4 step 4b, and the command's own status is kept.
+  `tests/test_scp03_es10_case4_le.py`.
+- Tests: no test saves the SAIP bridge's configuration into the checkout's
+  `Workspace/SAIP/saip_tool_config.json`. The profile shell's inspect test
+  rooted its bridge at the checkout and `set_input_file` saved the file
+  there; it now uses the shell of its own temporary workspace. The
+  transcode TUI tests keep the checkout root (they open the bundled
+  reference profile) and give the bridge a `config_path` in a temporary
+  directory. `tests/test_saip_tool_config_isolation.py` records where those
+  tests save.
+- Simulated card: the SMS-PP Receiving Entity checks a redundancy check
+  (CRC 16 or CRC 32 as the KID names, ETSI TS 102 225 v19 clause 5.1.3.2)
+  and discards a packet whose check fails; a DS, reserved in clause 5.1.1,
+  is a header it cannot interpret. A packet asking for a PoR without a CC
+  is discarded unprocessed (3GPP TS 31.115 v19 clause 4.2: only a CC
+  authenticates the sender). The TAR is held against the card's own (its
+  OTA TAR, the RFM instances and the toolkit parameters' TARs of the
+  enabled profile's domains and applications); an authenticated packet to
+  another is answered '09' and runs nothing. The secured data runs as ETSI
+  TS 102 226 v19 clause 5.3 detects its format: compact, or an expanded
+  'AA' or 'AE' script answered 'AB' or 'AF' (Tables 5.10, 5.10a), with the
+  Bad format TLV of Table 5.12 for an unknown tag or a wrong length. It
+  took compact strings only and refused RC and DS outright. The Local OTA
+  platform's simulator test runs without its xfail.
+- OTA shell: a Proof of Receipt is deciphered and its checksum verified
+  before it is read (ETSI TS 102 225 v19 clause 5.2 Table 4, 3GPP TS 31.115
+  v19 clauses 4.4 and 4.5). `Transport.decode_por` read CNTR, PCNTR, the
+  status and the data at fixed offsets, so under SPI2 b5 (SGP.02 v4.3
+  clause 2.4.3's '39') they came out of the ciphertext, and no checksum was
+  checked. It now takes the command's keys (`security=`; the shell's own
+  sends pass them) and opens the packet with the Local OTA platform's
+  `open_response_packet`; the decoded PoR says `security` (verified, failed,
+  unsecured, not checked) and the `[POR]` line shows it. The counter store
+  takes a PoR only when `counter_admitted` holds, the one rule the shell and
+  the platform share: its checksum verifies, or SPI2 asked for none, or it
+  is the unsecured error answer of clause 4.1 rule 4. A failed PoR, a
+  success without the checksum asked for, or one read without the keys
+  leaves the store as it was.
+- SCP80 builder: the Command Packet follows SPI1 (ETSI TS 102 225 v19
+  clause 5.1.1). b3 decides whether it is ciphered (without ciphering PCNTR
+  is zero and nothing is padded); b2-b1 whether it carries no checksum, a
+  redundancy check (CRC 16 or CRC 32 as the KID names, clause 5.1.3.2,
+  held to Annex B's examples) or the 8-octet CC; CHL counts the checksum it
+  carries ('0D', '0F', '11', '15'), and KIc or KID is zero when the SPI
+  leaves it unused (clause 5.1). A digital signature, reserved in clause
+  5.1.1, is refused, and so is a redundancy check whose KID names no CRC.
+  Every packet used to be ciphered with a CC and CHL '15' whatever SPI1
+  asked. `single_sms_payload_limit` and `estimate_segment_count` take the
+  checksum length and ciphering as keywords. The Local OTA platform's
+  `KEYSET ADD` takes every SPI the builder writes (it took ciphering with a
+  CC only), and its PoR reader verifies a redundancy check as well as a CC.
+- MCP server: the OTA shell's `COUNTERS` verb is classified (write tier,
+  since `COUNTERS IMPORT` writes the counter file and the gate reads the
+  leading verb only); the gate refused it as unknown.
+- SCP03 transport: `CardTransporter(reader_name=...)` with an exact local
+  PC/SC name and no index opened index 0; the transporter now resolves the
+  name at each connect as `resolve_reader_name` does, and refuses a name no
+  reader has instead of falling back to index 0. A registered remote reader
+  and the simulated card are unchanged.
+- OTA shell: every PoR that reads prints its `[POR]` line (status, TAR,
+  CNTR), with or without `-v`; a single short message with PoR OK and
+  '90 00' printed none, compact or expanded, while a concatenated send did.
+  `set tar` no longer logs a counter entry: an entry is made when a packet is
+  built or a PoR is read, so a TAR set before `set kic_indicator` and
+  `set kid_indicator` leaves no entry under the key set in force before them.
+- Simulated card, SCP80: the Receiving Entity reads an SMS-DELIVER field by
+  field (TS 23.040 v19 clause 9.2.2.1) and its user data header element by
+  element, and takes a single Command Packet and a concatenated one, the CPI
+  in the first segment only (TS 31.115 v19 clauses 4.2, 4.3), as the OTA
+  shell and pySim build them. It matched a fixed TPDU prefix with a fixed
+  TP-UDL, so a packet of the shell answered the stub PoR without running.
+  The Command Packet is unpacked by its SPI (ciphering, CC, the counter rules
+  of TS 102 225 v19 clause 5.1.4: '02', '03', '04'); a sender that does not
+  authenticate draws no Response Packet (TS 31.115 v19 clause 4.2). The
+  Response Packet has the layout of TS 102 225 v19 Table 3 under the RPI
+  '71', with CC over '02 71 00', RPL and RHL and ciphering as SPI2 asks, the
+  compact additional data of TS 102 226 v19 Table 5.1, and goes in the
+  ENVELOPE's response (SMS-DELIVER-REPORT; '0B' and SMS-SUBMIT when it passes
+  128 octets) or in SEND SHORT MESSAGE with an SMS-SUBMIT, concatenated over
+  140 octets (TS 31.115 v19 clauses 4.4, 4.5). RC and DS are not supported.
+- SCP80 builder: `secured_short_message_tp_ud` takes a later segment of a
+  concatenated command packet, whose header holds the concatenation element
+  alone (TS 31.115 v19 clause 4.3: "The CPI, CPL and Command Header shall not
+  be present"); it refused it for the missing CPI. The new
+  `concatenated_series` holds a run of short messages together: the segments
+  of one packet in sequence order under one reference, the first one's CPL
+  equal to the octets of all of them.
+- Simulated eUICC: a PSMO or eCO that cannot be interpreted is answered
+  processingTerminated unknownOrDamagedCommand (SGP.32 v1.3 clause 5.9.1)
+  after the items before it ran, in a signed result that takes the counter.
+  Each of the 13 alternatives of the Psmo and Eco CHOICEs is held to the
+  members its SEQUENCE has; content that does not read as DER, a member the
+  alternative lacks or a missing iccid or eimId is such a command, where a
+  damaged listProfileInfo was answered incorrectInputValues and a damaged
+  getRAT, unsetFallbackAttribute or listEim ok. A list item whose length runs
+  past the list ends the list the same way; LoadEuiccPackage raised
+  ValueError on it.
+- SCP03 shell over T=0: GET RESPONSE after '61 xx', and the retry after
+  '6C xx', are sent plain by the transport (TS 102 221 v18.4 clause
+  7.3.1.1.4), outside the secure channel; the retry repeats the wrapped
+  command with Le corrected, and the reassembled response is verified once,
+  with the command's own status, as GPCS v2.4 clause 11.1.5.2 has the R-MAC
+  computed over the non-segmented response. Before, each GET RESPONSE went out
+  as a command of the session ('04 C0' with a C-MAC), which a card refuses
+  ('68 82') and which moved the host's MAC chain where the card's did not.
+- OTA shell: a local PC/SC reader is taken by name (`set reader_name <name>`
+  or `--reader <name>`) and resolved with `resolve_reader_name` at each
+  connect, the rule the other shells share; a name that matches no reader is
+  refused before any APDU. Before, a name reached Remote Lab readers only and
+  a local reader was an index, which moves when another reader driver (a
+  virtual reader) is loaded. `set reader_idx` stays the explicit index.
+- OTA shell: a PoR answering a command in the expanded remote format is read
+  as a Response Scripting template ('AB' definite, 'AF' indefinite; TS 102
+  226 v19 clause 5.2.2, Tables 5.10 and 5.10a): the number of executed command
+  TLV objects, each R-APDU (data, then status), the Immediate Action
+  Response, the Script Chaining Response and the Bad format TLV. Before, its
+  additional data was read in the compact format, so 'AB' read as 171
+  commands. The command's first octet decides the reading (clause 5.3);
+  without it, a response opening with 'AB' or 'AF' is read as a template.
+  `send_ota_sequence` takes `payload_hex` for this, and the compact-only
+  helpers (the "N of M" count, the '6C' retry, the context sniffer) leave an
+  expanded payload alone.
+- OTA shell: a Command Packet over concatenated short messages carries the
+  Command Packet Identifier '70' in its first segment only (UDHL '07'); the
+  later segments carry the concatenation element alone (UDHL '05'), as TS
+  31.115 v19 clause 4.3 has it. Before, every segment carried the CPI, which a
+  card that follows the clause may refuse. A packet of three or more segments
+  could not be built at all: the plan also made one reassembled short message
+  for the reader, whose TP-UD did not fit TP-UDL. The reader transport now
+  sends one ENVELOPE per segment, as a modem delivers them (TS 31.111 v19.4
+  clause 7.1.1.2); `set reader_concat reassembled` keeps the single extended
+  ENVELOPE, which needs T=1. `estimate_segment_count` counts the shorter
+  header of the later segments.
+- SAIP workbench: each open package keeps its place when another one is
+  selected and it is selected again: the scroll offset of the PE list or
+  file tree and of the detail pane. Switching emptied the panes before their
+  offsets were read, so every package came back at the top.
+- SAIP workbench: the File data tab of the Generic File Management card shows
+  the body a file is created with, its fillPattern or repeatPattern expanded
+  under the fill commands (TS 102 222 V17.1.0 section 6.3.2.2.2 Table 4a),
+  with the decoded view of it, as the file tree does; before, a file with no
+  fill commands read as all FF there.
+- SAIP workbench: the Generic File Management card shows an edit applied to
+  one of its files when that file is selected again; before, the card kept the
+  file data it was drawn with until the PE was opened again, so an applied
+  edit looked undone. The card also opens on the file selected last time.
+- SAIP file tree: a DF or ADF that generic file management creates stays the
+  current DF for every file after it, a DF included, until a `filePath`
+  selects another, across the PE's FileManagement entries, and an ADF itself
+  is placed at the MF level (TCA SAIP V3.4.1 section 8.3.5). Before, a DF
+  created right after a DF was shown beside it. The decoded-field names
+  follow the same reading.
+- SAIP filesystem materializer: a generic file management PE selects the
+  parent DF again after each DF it creates, so the files listed after that DF
+  are created beside it by an eUICC that selects a created DF (TCA SAIP V3.4.1
+  section 8.3.5); before, they were created inside it. A DF with an AID is
+  refused: `dfName` is forbidden for Create DF, and an Fcp with one creates
+  an ADF.
+- SAIP workbench: Undo and Redo update the PE count in the top tab and the
+  package list when they take a PE away or bring one back.
+- SAIP workbench: two profile elements added with Insert PE in one server run
+  no longer share their header and content. The defaults table handed the
+  same objects to every PE of a type (the PE-GenericFileManagement command
+  list, every header), so an edit of one showed in the other.
+- SAIP transcode TUI: a message still queued when the app exits, such as a
+  selection change in the JSON editor, no longer reaches its handler after the
+  screens are gone. Textual clears the running flag and removes the screens
+  before the queued messages and timers stop, and the handler's lookup of the
+  editor ended the run on `NoMatches`. The app's message handlers and its
+  token-file watcher now do nothing once the app has stopped running.
+- Local eIM shell: the card verbs (ASSOCIATE, ASSOCIATE HANDOVER, DELIVER,
+  EUICC READ) reached the PC/SC reader at an index only, so with a virtual
+  reader driver loaded an index named another card, and ASSOCIATE resets the
+  eIM configuration of the card it reaches. `python -m SCP11.eim_local`
+  takes `--reader <name>` as the other shells do: a PC/SC reader of exactly
+  that name or a Remote Lab reader, looked up again when the card is opened.
+  A name that matches no reader is refused before any APDU, with exit code 1.
+- Local SM-DP+ shell: LOAD-PROFILE without a metadata file names the profile
+  and its service provider after the package header's profileType, and a TCA
+  test package's profileType holds 100 characters: the eUICC refused the
+  StoreMetadata (incorrectInputValues) for a profileName over SIZE(0..64) and
+  a serviceProviderName over SIZE(0..32) (SGP.22 v2.7 section 5.5.3). A name
+  derived from the header is now cut to its bound and the cut is said once; a
+  name the metadata file gives is refused before the card, naming the field.
+  The metadata codec's refusal of a long profileName names the field it came
+  from and, for `profile.profile_type`, points at `profile.name`.
+- Local eIM INJECT: one operation injection cannot carry stopped the whole
+  queue. A device-side function (ES10b.ProfileRollback,
+  ExecuteFallbackMechanism, ReturnFromFallback; SGP.32 v1.3 sections 5.9.16,
+  5.9.20, 5.9.21) or a profile download trigger first in the queue ended the
+  run with "injection does not carry it", and the operations behind it stayed
+  CREATED for good. INJECT now passes over such an operation, leaves it queued
+  in its place, says once per operation which route carries it (DELIVER on the
+  reader for a device-side function, an IPA that polls for a download) and
+  sends the operations behind it. The polling route is unchanged.
+- OBJECT IDENTIFIER values under arc 2 with a second arc of 40 or more read
+  wrong in four decoders, and from 48 on the SAIP encoder wrote them wrong:
+  the first subidentifier is (X*40)+Y in base 128 (ITU-T X.690 (02/2021)
+  section 8.19.4), and the first octet was split by 40 alone. The SGP.26 test
+  SM-DP+ OID 2.999.10, contents '88 37 0A', read as {3 16 55 10}, so the
+  simulator never took it as its default SM-DP+ OID. The decoders read
+  through `SCP11.shared.ber_tlv.decode_object_identifier` now, apart from the
+  standard-library-only copy of the TLV decoder, which is fixed the same way.
+  `tests/test_oid_first_arc.py` holds five decoders and four encoders to one
+  vector set.
+- Local eIM: an ES9+ session a card's IPAe opens on the eIM's own address for
+  the default SM-DP+ of a contactDefaultSmdp trigger is passed through to
+  that SM-DP+ (the address the eUICC's record holds as its default, SGP.32
+  v1.2 section 2.11.1.3); before, only an address an Activation Code names
+  was, and this one was refused with invalidDpAddress.
+  `tests/test_local_eim_es9_passthrough.py`.
+
 ## [2.3.0] -- 2026-11-20
 
 ### Added
@@ -2991,7 +3992,7 @@ previously appeared to succeed.
   padded result is not a valid verdict; it is now run for its timing
   and discarded.
 
-## [2.1.0] -- 2026-08-18
+## [2.1.0] -- 2026-09-05
 
 ### Added
 

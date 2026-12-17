@@ -304,39 +304,152 @@ def reorder_files(
     }
 
 
-def remove_file(pe_value: dict[str, Any], *, position: int) -> dict[str, Any]:
-    """Remove the file at the given 0-based position inside the GFM."""
+_FILE_OPS = ("createFCP", "updateFCP", "deleteFile")
+# TCA SAIP v3.4.1 §8.3.5: the fill commands write into the EF the last
+# createFCP (or filePath) selected, so they belong to that file.
+_FILL_OPS = ("fillFileOffset", "fillFileContent")
+
+
+def _opcode(entry: Any) -> str:
+    if isinstance(entry, (tuple, list)) and len(entry) == 2:
+        return str(entry[0])
+    return ""
+
+
+def _fcp_file_id_hex(fcp: Any) -> str:
+    raw = fcp.get("fileID") if isinstance(fcp, dict) else None
+    if isinstance(raw, (bytes, bytearray)):
+        return bytes(raw).hex().upper()
+    if isinstance(raw, dict):
+        inner = raw.get("__ygg_saip_bytes__") or raw.get("hex")
+        if isinstance(inner, str):
+            return inner.upper()
+    if isinstance(raw, str) and _HEX_RE.match(raw):
+        return raw.upper()
+    return ""
+
+
+def file_locations(pe_value: dict[str, Any]) -> list[tuple[int, int]]:
+    """``(transaction, command)`` of every file operation, in ``list_files`` order."""
+
+    fmc = pe_value.get("fileManagementCMD") if isinstance(pe_value, dict) else None
+    locations: list[tuple[int, int]] = []
+    if isinstance(fmc, list) is False:
+        return locations
+    for t_index, transaction in enumerate(fmc):
+        if isinstance(transaction, list) is False:
+            continue
+        for c_index, entry in enumerate(transaction):
+            if _opcode(entry) in _FILE_OPS:
+                locations.append((t_index, c_index))
+    return locations
+
+
+def remove_file_at(
+    pe_value: dict[str, Any],
+    *,
+    transaction_index: int,
+    command_index: int,
+    is_container: Any = None,
+) -> dict[str, Any]:
+    """Remove the file whose operation sits at ``fileManagementCMD[t][c]``, with its content.
+
+    TCA SAIP v3.4.1 §8.3.5: the fill commands after a createFCP write into
+    that file, so they go with it; the filePath before it stays, since the
+    current DF it selects carries on to the files that follow. A created DF
+    or ADF becomes the current DF, so one that files are created in before
+    the next filePath is refused (``is_container`` tells a container
+    payload). FileManagement and fileManagementCMD are SIZE (1..MAX): an
+    emptied transaction is dropped, and the PE's last command is refused.
+    """
     if isinstance(pe_value, dict) is False:
         raise ValueError("PE-GFM value must be a dict.")
     fmc = pe_value.get("fileManagementCMD")
-    if isinstance(fmc, list) is False or len(fmc) == 0:
-        raise IndexError("GFM has no transactions.")
-    transaction = fmc[0]
-    if isinstance(transaction, list) is False:
-        raise IndexError("GFM transaction malformed.")
-    file_positions = [
-        idx for idx, entry in enumerate(transaction)
-        if isinstance(entry, (tuple, list)) and len(entry) == 2
-        and str(entry[0]) in ("createFCP", "updateFCP", "deleteFile")
-    ]
-    if position < 0 or position >= len(file_positions):
-        raise IndexError(
-            f"position {position} out of range 0..{len(file_positions) - 1 if file_positions else 0}.",
+    if isinstance(fmc, list) is False or not (0 <= transaction_index < len(fmc)):
+        raise IndexError(f"no transaction {transaction_index} in this GFM.")
+    transaction = fmc[transaction_index]
+    if isinstance(transaction, list) is False or not (0 <= command_index < len(transaction)):
+        raise IndexError(f"no command {command_index} in transaction {transaction_index}.")
+    entry = transaction[command_index]
+    opcode = _opcode(entry)
+    if opcode not in _FILE_OPS:
+        raise ValueError(
+            f"fileManagementCMD[{transaction_index}][{command_index}] is a {opcode or 'malformed'} "
+            "command, not a file."
         )
-    src_pos = file_positions[position]
-    removed = transaction.pop(src_pos)
+    end = command_index + 1
+    while end < len(transaction) and _opcode(transaction[end]) in _FILL_OPS:
+        end += 1
+    if opcode == "createFCP" and callable(is_container) and is_container(entry[1]):
+        following = list(transaction[end:]) + [
+            item for later in fmc[transaction_index + 1:] if isinstance(later, list)
+            for item in later
+        ]
+        fid = _fcp_file_id_hex(entry[1])
+        selected_elsewhere = False
+        for item in following:
+            later_opcode = _opcode(item)
+            if later_opcode == "filePath":
+                selected_elsewhere = True
+                path = _filepath_value_to_hex(item[1])
+                hops = [path[i:i + 4] for i in range(0, len(path), 4)]
+                if fid and fid in hops:
+                    raise ValueError(
+                        f"a later filePath ({path}) selects a path through this DF or ADF; "
+                        "remove the files created there first."
+                    )
+                continue
+            if later_opcode in _FILE_OPS and not selected_elsewhere:
+                raise ValueError(
+                    "the files after this DF or ADF are created inside it; remove them first."
+                )
+    remaining = sum(len(t) for t in fmc if isinstance(t, list)) - (end - command_index)
+    if remaining <= 0:
+        raise ValueError(
+            "this is the only file of the PE, and a PE-GenericFileManagement needs at least "
+            "one command; remove the PE instead."
+        )
+    removed = transaction[command_index:end]
+    del transaction[command_index:end]
+    dropped_transaction = len(transaction) == 0
+    if dropped_transaction:
+        del fmc[transaction_index]
     return {
-        "removed_position": int(position),
-        "remaining_files": len(file_positions) - 1,
-        "removed_opcode": str(removed[0]) if isinstance(removed, (tuple, list)) else "",
+        "removed_opcode": opcode,
+        "removed_commands": len(removed),
+        "removed_content_commands": len(removed) - 1,
+        "dropped_transaction": dropped_transaction,
+        "remaining_files": len(file_locations(pe_value)),
     }
 
 
+def remove_file(
+    pe_value: dict[str, Any], *, position: int, is_container: Any = None
+) -> dict[str, Any]:
+    """Remove the file at the given 0-based position of ``list_files``, with its content."""
+    locations = file_locations(pe_value)
+    if position < 0 or position >= len(locations):
+        raise IndexError(
+            f"position {position} out of range 0..{len(locations) - 1 if locations else 0}.",
+        )
+    transaction_index, command_index = locations[position]
+    summary = remove_file_at(
+        pe_value,
+        transaction_index=transaction_index,
+        command_index=command_index,
+        is_container=is_container,
+    )
+    summary["removed_position"] = int(position)
+    return summary
+
+
 __all__ = [
+    "file_locations",
     "get_df_context",
     "list_files",
     "normalise_df_path",
     "remove_file",
+    "remove_file_at",
     "reorder_files",
     "set_df_context",
 ]

@@ -114,3 +114,25 @@ def test_the_reader_backend_keys_a_name_and_names_the_default(monkeypatch) -> No
     assert reader_claims.reader_key("") == "Example USB Reader 0"
     smartcard_system.readers = lambda: []
     assert reader_claims.reader_key("") == ""
+
+
+def test_a_port_key_names_the_port_and_takes_no_lock_across_processes(monkeypatch):
+    # yggdrasim_common/esim_ports.py: the card session holds the reader's lock for its life;
+    # two ports of one card are two keys, claimed side by side.
+    monkeypatch.setattr("yggdrasim_common.card_backend.virtual_reader_name", lambda: "")
+    assert reader_claims.reader_key("Example USB Reader 0", 2) == "Example USB Reader 0#P2"
+    assert reader_claims.reader_key("Example USB Reader 0", "isdr") == "Example USB Reader 0#ISDR"
+    assert reader_claims.reader_key("Example USB Reader 0", None) == "Example USB Reader 0"
+    assert reader_claims.is_port_key("Example USB Reader 0#P2") is True
+    assert reader_claims.is_port_key("Example USB Reader 0") is False
+    taken = []
+    monkeypatch.setattr(reader_claims.reader_locks, "acquire", lambda *args, **kwargs: taken.append(args))
+    first = reader_claims.claim("Example USB Reader 0#P1", "one", long_running=True)
+    second = reader_claims.claim("Example USB Reader 0#P2", "two", long_running=True)
+    try:
+        assert taken == []
+        with pytest.raises(reader_claims.ReaderBusyError):
+            reader_claims.claim("Example USB Reader 0#P1", "three", wait_s=0)
+    finally:
+        reader_claims.release("Example USB Reader 0#P1", first)
+        reader_claims.release("Example USB Reader 0#P2", second)

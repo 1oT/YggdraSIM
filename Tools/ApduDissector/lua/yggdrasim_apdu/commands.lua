@@ -41,6 +41,7 @@ M.INS_DISABLE_PIN = 0x26
 M.INS_ENABLE_PIN = 0x28
 M.INS_UNBLOCK_PIN = 0x2C
 M.INS_MANAGE_CHANNEL = 0x70
+M.INS_MANAGE_LSI = 0x7C
 M.INS_INTERNAL_AUTHENTICATE = 0x88
 M.INS_GET_DATA = 0xCA
 M.INS_PUT_DATA = 0xDA
@@ -336,6 +337,21 @@ local function describe_manage_channel(command)
     }
 end
 
+-- ------------------------------------------------------------- MANAGE LSI
+-- ETSI TS 102 221 clause 11.1.25.2: P1 the operation (Table 11.34c), P2 the LSI.
+-- CLA '80' only; INS '7C' of another class is not MANAGE LSI.
+local function describe_manage_lsi(command)
+    if command.cla == nil or (command.cla - (command.cla % 16)) ~= 0x80 then
+        return nil
+    end
+    return {
+        kind = "lsi",
+        operation = tables.MANAGE_LSI_OPERATIONS[command.p1]
+            or string.format("reserved P1 0x%02X", command.p1),
+        lsi = command.p2,
+    }
+end
+
 -- ------------------------------------------------------------- data object
 local function describe_data_object(command)
     local tag = command.p2
@@ -376,6 +392,9 @@ function M.describe(payload, command)
     if ins == M.INS_GET_DATA or ins == M.INS_PUT_DATA then
         return describe_data_object(command)
     end
+    if ins == M.INS_MANAGE_LSI then
+        return describe_manage_lsi(command)
+    end
     return nil
 end
 
@@ -411,6 +430,9 @@ function M.summary(description)
             return "open, card allocates"
         end
         return string.format("%s channel %d", description.operation, description.channel)
+    end
+    if description.kind == "lsi" then
+        return string.format("%s, LSI %d", description.operation, description.lsi)
     end
     if description.kind == "data_object" then
         if description.name ~= "" then

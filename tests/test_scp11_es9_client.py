@@ -323,7 +323,7 @@ class TrustPathBundleFlagClient(RecordingEimBinaryClient):
 
 
 class Es9LikeClientEimTests(unittest.TestCase):
-    def test_dump_eim_response_for_debug_defaults_to_eim_local_runtime_dir(self):
+    def test_dump_eim_response_for_debug_defaults_to_the_workspace(self):
         client = RecordingEs9Client(base_url="https://rsp.example.com")
         raw = bytes.fromhex("BF4F03020101")
 
@@ -334,7 +334,8 @@ class Es9LikeClientEimTests(unittest.TestCase):
                 os.environ["YGGDRASIM_RUNTIME_ROOT"] = temp_root
                 os.environ.pop("EIM_DEBUG_DIR", None)
                 client._dump_eim_response_for_debug(raw)
-                dump_dir = Path(temp_root) / "SCP11" / "eim_local"
+                self.assertFalse((Path(temp_root) / "SCP11" / "eim_local").exists())
+                dump_dir = Path(temp_root) / "Workspace" / "SCP11" / "live" / "debug"
                 hex_path = dump_dir / "eim_last_response_hex.txt"
                 bin_path = dump_dir / "eim_last_response.bin"
                 self.assertTrue(hex_path.exists())
@@ -350,6 +351,203 @@ class Es9LikeClientEimTests(unittest.TestCase):
                     os.environ.pop("EIM_DEBUG_DIR", None)
                 else:
                     os.environ["EIM_DEBUG_DIR"] = previous_debug_dir
+
+    def test_a_poll_answered_without_a_package_leaves_the_source_checkout_unchanged(self):
+        # In a source checkout the runtime root is the checkout itself
+        # (yggdrasim_common.runtime_paths._editable_source_root), so a run
+        # without YGGDRASIM_RUNTIME_ROOT wrote the last eIM response into
+        # SCP11/eim_local beside the Local eIM's sources. A checkout is built
+        # in a temporary folder and stands in for the repository.
+        from yggdrasim_common import runtime_paths
+
+        class NoPackageEimClient(Es9LikeClient):
+            def _post_eim_binary_raw(self, base_url, body, pinned_tls_public_key_data):
+                # eimPackageError noEimPackageAvailable (SGP.32 v1.3 §6.3.2.6).
+                return bytes.fromhex("BF4F03020101")
+
+        def files_outside_run_folders(root: Path) -> dict:
+            snapshot = {}
+            for path in sorted(root.rglob("*")):
+                relative = path.relative_to(root)
+                if relative.parts[0] in ("Workspace", "state") or path.is_file() is False:
+                    continue
+                snapshot[str(relative)] = path.read_bytes()
+            return snapshot
+
+        with tempfile.TemporaryDirectory() as temp_root:
+            checkout = Path(temp_root) / "checkout"
+            for relative, content in (
+                ("pyproject.toml", b"[project]\nname = 'yggdrasim'\n"),
+                ("main/main.py", b""),
+                ("yggdrasim_common/__init__.py", b""),
+                ("SCP11/eim_local/README.md", b"Local eIM\n"),
+                ("SCP11/live/es9_ca_lookup.json", b"{}\n"),
+            ):
+                (checkout / relative).parent.mkdir(parents=True, exist_ok=True)
+                (checkout / relative).write_bytes(content)
+            (checkout / "SCP11" / "live" / "dynamic_ca").mkdir()
+            before = files_outside_run_folders(checkout)
+
+            environment = {
+                name: value
+                for name, value in os.environ.items()
+                if name not in ("YGGDRASIM_RUNTIME_ROOT", "EIM_DEBUG_DIR")
+            }
+            with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(
+                runtime_paths, "bundle_root", return_value=str(checkout)
+            ):
+                self.assertEqual(runtime_paths.runtime_root(), str(checkout.resolve()))
+                client = NoPackageEimClient(base_url="https://rsp.example.com")
+                response = client.get_eim_package(
+                    EimPollRequest(
+                        eim_fqdn="eim.example.com",
+                        eim_id="1.2.3",
+                        eim_id_type="1",
+                        counter_value="2",
+                        association_token="AA",
+                        supported_protocol="3",
+                        euicc_ci_pkid="BB",
+                        indirect_profile_download="0",
+                        euicc_configured_data="cfg",
+                        eim_configuration_data="eimCfg",
+                        raw_body=bytes.fromhex("BF4F00"),
+                    )
+                )
+
+            self.assertEqual(response.euicc_package_list, [])
+            self.assertEqual(response.eim_result_code, 1)
+            self.assertEqual(files_outside_run_folders(checkout), before)
+            dump_dir = checkout / "Workspace" / "SCP11" / "live" / "debug"
+            self.assertEqual((dump_dir / "eim_last_response.bin").read_bytes(), bytes.fromhex("BF4F03020101"))
+
+    def _learn_ca_bundle_in_checkout(self, checkout: Path, hostname: str) -> str:
+        """Construct a client in *checkout* as the runtime root and let it learn the chain *hostname* presents."""
+        from yggdrasim_common import runtime_paths
+
+        leaf_der, ca_der = build_test_ca_and_leaf(hostname)
+        expected_subject = crypto_x509.load_der_x509_certificate(ca_der).subject.rfc4514_string()
+
+        def fake_verify(certificate_der: bytes, bundle_path: str) -> str:
+            bundle_certificates = crypto_x509.load_pem_x509_certificates(Path(bundle_path).read_bytes())
+            if ca_der not in [item.public_bytes(serialization.Encoding.DER) for item in bundle_certificates]:
+                raise ValueError("issuer not in bundle")
+            return expected_subject
+
+        environment = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in ("YGGDRASIM_RUNTIME_ROOT", "EIM_DEBUG_DIR")
+        }
+        with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(
+            runtime_paths, "bundle_root", return_value=str(checkout)
+        ), mock.patch.object(es9_module, "verify_certificate_against_ca_bundle", fake_verify):
+            self.assertEqual(runtime_paths.runtime_root(), str(checkout.resolve()))
+            client = RecordingDynamicDiscoveryClient(base_url=f"https://{hostname}")
+            client.chain_der = [leaf_der, ca_der]
+            resolved = client._resolve_dynamic_ca_bundle_for_endpoint(
+                endpoint=f"https://{hostname}/gsma/rsp2/asn1",
+                trust_hint_ci_pkid="",
+                initial_error=urllib.error.URLError("certificate verify failed"),
+            )
+        return resolved
+
+    @staticmethod
+    def _workspace_lookup(checkout: Path) -> dict:
+        lookup_path = checkout / "Workspace" / "SCP11" / "live" / "es9_ca_lookup.json"
+        return json.loads(lookup_path.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _checkout_outside_run_folders(root: Path) -> dict:
+        """Every file (its bytes) and folder (None) of *root* outside Workspace/ and state/."""
+        snapshot = {}
+        for path in sorted(root.rglob("*")):
+            relative = path.relative_to(root)
+            if relative.parts[0] in ("Workspace", "state"):
+                continue
+            snapshot[str(relative)] = path.read_bytes() if path.is_file() else None
+        return snapshot
+
+    @staticmethod
+    def _make_checkout(root: Path) -> Path:
+        checkout = root / "checkout"
+        for relative, content in (
+            ("pyproject.toml", b"[project]\nname = 'yggdrasim'\n"),
+            ("main/main.py", b""),
+            ("yggdrasim_common/__init__.py", b""),
+            ("SCP11/live/__init__.py", b""),
+        ):
+            (checkout / relative).parent.mkdir(parents=True, exist_ok=True)
+            (checkout / relative).write_bytes(content)
+        return checkout
+
+    def test_a_learnt_ca_bundle_goes_to_the_workspace_not_the_source_checkout(self):
+        # The client created SCP11/live/dynamic_ca, wrote the learnt bundles
+        # there and rewrote SCP11/live/es9_ca_lookup.json, which in a source
+        # checkout is the sources' folder.
+        hostname = "new-eim.example.test"
+        with tempfile.TemporaryDirectory() as temp_root:
+            checkout = self._make_checkout(Path(temp_root))
+            before = self._checkout_outside_run_folders(checkout)
+
+            resolved = self._learn_ca_bundle_in_checkout(checkout, hostname)
+
+            self.assertEqual(self._checkout_outside_run_folders(checkout), before)
+            lookup = self._workspace_lookup(checkout)
+            learnt_dir = checkout / "Workspace" / "SCP11" / "live" / "dynamic_ca"
+            self.assertEqual(Path(resolved).parent, learnt_dir)
+            self.assertTrue(resolved.endswith("_auto_ca_bundle.pem"))
+            self.assertEqual(
+                lookup[hostname]["selected_ca_bundle"],
+                str(Path(resolved).relative_to(checkout)),
+            )
+
+    def test_a_lookup_and_bundles_learnt_in_scp11_live_before_are_still_found(self):
+        # A checkout used before keeps its learnt bundles and lookup in
+        # SCP11/live (the user's held 18 bundles). They are read where they
+        # are, never written; the first host learnt afterwards carries the old
+        # entries into the Workspace lookup.
+        old_host = "old-eim.example.test"
+        new_host = "new-eim.example.test"
+        _old_leaf, old_ca_der = build_test_ca_and_leaf(old_host)
+        old_ca_pem = crypto_x509.load_der_x509_certificate(old_ca_der).public_bytes(serialization.Encoding.PEM)
+        old_entry = {
+            "selected_ca_bundle": "SCP11/live/dynamic_ca/old-eim_example_test_auto_ca_bundle.pem",
+            "notes": ["Learnt before the lookup moved to the Workspace."],
+        }
+        with tempfile.TemporaryDirectory() as temp_root:
+            checkout = self._make_checkout(Path(temp_root))
+            legacy_dir = checkout / "SCP11" / "live"
+            (legacy_dir / "dynamic_ca").mkdir()
+            old_bundle = legacy_dir / "dynamic_ca" / "old-eim_example_test_auto_ca_bundle.pem"
+            old_bundle.write_bytes(old_ca_pem)
+            (legacy_dir / "es9_ca_lookup.json").write_text(
+                json.dumps({old_host: old_entry}, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            before = self._checkout_outside_run_folders(checkout)
+
+            def preferred_bundle_for_old_host() -> str:
+                from yggdrasim_common import runtime_paths
+
+                environment = {
+                    name: value for name, value in os.environ.items() if name != "YGGDRASIM_RUNTIME_ROOT"
+                }
+                with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(
+                    runtime_paths, "bundle_root", return_value=str(checkout)
+                ):
+                    client = Es9LikeClient(base_url=f"https://{old_host}")
+                    return client._preferred_ca_bundle_for_endpoint(f"https://{old_host}/gsma/rsp2/asn1")
+
+            # Found before anything is learnt: the old lookup is the fallback.
+            self.assertEqual(Path(preferred_bundle_for_old_host()).resolve(), old_bundle.resolve())
+
+            self._learn_ca_bundle_in_checkout(checkout, new_host)
+
+            self.assertEqual(self._checkout_outside_run_folders(checkout), before)
+            lookup = self._workspace_lookup(checkout)
+            self.assertEqual(lookup[old_host], old_entry)
+            self.assertIn(new_host, lookup)
+            # Found again from the Workspace lookup, the bundle where it was.
+            self.assertEqual(Path(preferred_bundle_for_old_host()).resolve(), old_bundle.resolve())
 
     def test_open_http_response_logs_request_send_and_header_wait_stages(self):
         client = RecordingHttpStageClient(base_url="https://rsp.example.com")

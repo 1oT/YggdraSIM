@@ -74,7 +74,7 @@ registered flag names are read back.
 
 <!-- env-flags:start -->
 
-83 flags in 13 categories, generated from `yggdrasim_common/env_flags.py`.
+91 flags in 13 categories, generated from `yggdrasim_common/env_flags.py`.
 
 ### Build / runtime
 
@@ -90,8 +90,10 @@ registered flag names are read back.
 | --- | --- | --- | --- | --- | --- |
 | `YGGDRASIM_CARD_BACKEND` | `reader`, `sim` | reader unless the saved selection picks sim | immediately | runtime root | Force reader vs simulated SIM |
 | `YGGDRASIM_CARD_RELAY_URL` | text | unset (no relay) -- local PC/SC or simulator | immediately | runtime root | Remote HIL card-relay URL |
+| `YGGDRASIM_READER` | text | unset -> reader index 0, or the reader the command names | immediately | session only | Reader of a shell started from the GUI terminal |
 | `YGGDRASIM_CARD_RELAY_TOKEN_FILE` | path | unset -> the relay marker's token, else no token | immediately | runtime root | Path to the remote card relay's bearer-token file |
 | `YGGDRASIM_SIM_QUIRKS` | path | Workspace/SIMCARD/sim_quirks.py (reseeded from template on first run) | immediately | runtime root | Override the simulated-SIM quirks file |
+| `YGGDRASIM_SIM_BEHAVIOUR_PROFILE` | path | Workspace/SIMCARD/behaviour_profiles/card_behaviour_profile.json when present | next launch | runtime root | Override the simulated card's behaviour profile |
 | `YGGDRASIM_SIM_ISDR_CONFIG` | path | Workspace/SIMCARD/isdr_config.json | immediately | runtime root | Override the simulated-ISD-R personality JSON |
 | `YGGDRASIM_SIM_EIM_IDENTITY` | path | Workspace/SIMCARD/eim_identity.json | immediately | runtime root | Override the simulated default BF55 eIM identity |
 | `YGGDRASIM_SIM_EUICC_STORE` | path | Workspace/SIMCARD/euicc_store | immediately | runtime root | Override the simulated eUICC store root |
@@ -105,6 +107,11 @@ registered flag names are read back.
 | `YGGDRASIM_DISABLE_QUIRKS` | `1` / unset | unset → quirks are loaded per YGGDRASIM_ALLOW_QUIRKS | immediately | runtime root | Kill switch for simulator quirks |
 | `YGGDRASIM_SIM_DEBUG_FAULTS` | `1` / unset | unset → quiet | immediately | runtime root | Log simulator fault-injection decisions verbosely |
 | `YGGDRASIM_ENABLE_TUAK` | `1` / unset | unset → MILENAGE only | immediately | runtime root | Enable TUAK auth algorithm in the simulator |
+| `YGGDRASIM_SIM_HISTORY_CAP` | integer | unset -> 256 | next launch | runtime root | Simulated card: entries kept per history list |
+| `YGGDRASIM_SIMCARD_ALLOW_LIVE_BIP` | `1` / unset | unset -> offline, no channel opened | immediately | runtime root | (sensitive) Simulated card: let its BIP bootstrap reach the network |
+| `YGGDRASIM_SIMCARD_BIP_DNS_RESOLVER` | text | unset -> 192.0.2.53 | immediately | runtime root | Simulated card: DNS resolver of the live BIP bootstrap |
+| `YGGDRASIM_SIM_OTA_LOW_COUNTER_06` | `1` / unset | unset -> '02' (CNTR low, Table 5) | immediately | runtime root | Simulated card: answer a low OTA counter with an unsecured '06' |
+| `YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS` | `1` / unset | unset -> channels 1 to 3 | immediately | runtime root | Simulated card: open logical channels 4 to 19 |
 
 ### Plugins
 
@@ -175,6 +182,7 @@ registered flag names are read back.
 | `YGGDRASIM_EIM_BUILDER_STORE` | path | ~/.yggdrasim/eim_builder/ | immediately | runtime root | Store of the AddInitialEim builder: certificates and typed values |
 | `YGGDRASIM_LOCAL_EIM_STORE` | path | ~/.yggdrasim/local_eim/ | immediately | runtime root | Store of the Local eIM: identity, keys, eUICC records and the operation queue |
 | `YGGDRASIM_LOCAL_EIM_HISTORY_CAP` | integer | 10000 | immediately | runtime root | Finished Local eIM operations kept before the oldest are pruned |
+| `YGGDRASIM_LOCAL_OTA_STORE` | path | ~/.yggdrasim/local_ota/ | immediately | runtime root | Store of the Local OTA platform: cards, key sets, operation queues and SCP81 sessions |
 | `YGGDRASIM_SAIP_UNIVERSAL_DEFAULTS` | `1` / unset | unset → templates are seeded from the list | immediately | runtime root | Seed opened templates from the universal test-value list |
 | `YGGDRASIM_SUCI_TOOL` | text | suci-keytool.py or suci-keytool on PATH | immediately | runtime root | (sensitive) Explicit suci-keytool binary or command |
 | `YGGDRASIM_SUCI_TIMEOUT` | number | built-in default (see Tools/SuciTool/tool.py) | immediately | runtime root | Default timeout for suci-keytool subprocess calls |

@@ -9,7 +9,8 @@ it becomes: a PSMO or an eCO inside a signed eUICC Package (§2.11.1.1.2,
 ProfileDownloadTriggerRequest. Parameter values arrive as text from the
 shell and the GUI and are normalised here. The checks against the eUICC
 record are warnings only: the Local eIM is a test rig and queues what it is
-asked to queue.
+asked to queue. A card's private PSMOs and eCOs (SCP11/eim_local/
+private_alternatives.py) add one operation type each, from their table rows.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from cryptography.hazmat.primitives import serialization
 from SCP11.eim_local.engine import codec
 from SCP11.eim_local.engine.identity import EimIdentity
 from SCP11.eim_local.engine.store import EuiccRecord
+from SCP11.eim_local import private_alternatives
 from SCP11.eim_local.psmo_builders import PsmoBuildError, build_eco, build_psmo
 from SCP11.shared.ber_tlv import read_ber_tlv, retag_sequence
 from SCP11.shared.eim_configuration_data import (
@@ -64,16 +66,41 @@ REFUSED_TAG_LIST = "profile_info_tag_list_refused"
 RECOVERY_TAGS = "A2"
 CERTIFICATE_TAGS = "A5 A6 BF22 84 81 83"
 
+# What each fault does to the package. An operation that carries one says so in its warnings with this
+# text alone: what the eUICC may answer is kept apart (FAULT_ANSWERS), so a log of the operation never
+# names a result the card did not give.
 FAULTS: dict[str, str] = {
-    "stale-counter": "counterValue reused instead of incremented (expect replayError)",
-    "wrong-eid": "eidValue of another eUICC (expect invalidEid)",
-    "bad-signature": "eimSignature with one octet flipped (expect euiccPackageErrorUnsigned)",
-    "wrong-token": "signed with associationToken + 1 (expect euiccPackageErrorUnsigned)",
-    "unknown-eim": "eimId the eUICC does not know (expect euiccPackageErrorUnsigned)",
-    # SGP.32 v1.3 §5.9.1 (p.123-124) names no range check for a package counterValue, only that it
-    # exceed the stored one; a live eUICC answered replayError, the simulator counterValueOutOfRange.
-    "counter-overflow": "counterValue above 0x7FFFFF (expect counterValueOutOfRange or replayError)",
+    "stale-counter": "counterValue reused instead of incremented",
+    "wrong-eid": "eidValue of another eUICC",
+    "bad-signature": "eimSignature with one octet flipped",
+    "wrong-token": "signed with associationToken + 1",
+    "unknown-eim": "eimId the eUICC does not know",
+    "counter-overflow": "counterValue 0x800000, one past the values every eUICC handles",
+    "damaged-list": "first PSMO or eCO of the signed list with command data that cannot be interpreted",
 }
+# The answer for an eUICC that accepts the package (counter-overflow only).
+FAULT_ACCEPTED = "accepted"
+# What SGP.32 v1.3 lets the eUICC answer to each fault, for HELP and the documentation.
+FAULT_ANSWERS: dict[str, tuple[str, ...]] = {
+    # §5.9.1 (p.124): a counterValue not greater than the stored one is a replayError.
+    "stale-counter": ("replayError",),
+    "wrong-eid": ("invalidEid",),
+    # §5.9.1 (p.123-124): an unknown eimId or a signature that does not verify is euiccPackageErrorUnsigned.
+    "bad-signature": ("euiccPackageErrorUnsigned",),
+    "wrong-token": ("euiccPackageErrorUnsigned",),
+    "unknown-eim": ("euiccPackageErrorUnsigned",),
+    # §2.11.1.1 (p.31): an eUICC handles counter values "at least up to value of 8388607 (0x7FFFFF)";
+    # §2.11.1.1.1: counterValueOutOfRange "in case the counterValue exceeds the maximum value supported
+    # by the eUICC". An eUICC with a wider range accepts 0x800000 and stores it (§5.9.1, p.124), and
+    # every later package of this eIM, counted from its own record, is a replayError until the eIM is
+    # associated anew. A live eUICC answered replayError, the simulator counterValueOutOfRange.
+    "counter-overflow": ("counterValueOutOfRange", "replayError", FAULT_ACCEPTED),
+    # §5.9.1 (p.124): "If a PSMO or an eCO in the eUICC Package is unknown or unsupported, or the
+    # command data cannot be interpreted, the error code SHALL be unknownOrDamagedCommand."
+    "damaged-list": ("processingTerminated unknownOrDamagedCommand",),
+}
+# Command data that no PSMO or eCO can interpret: one TLV whose length claims five octets and carries one.
+DAMAGED_COMMAND_DATA = bytes.fromhex("800500")
 
 
 class OperationError(ValueError):
@@ -148,6 +175,10 @@ OPERATION_TYPES: dict[str, OperationType] = {
                           "Matching ID (SGP.22 v3.1 §3.1.3)"),
                 ParamSpec("smds_oid", "text", False,
                           "set by the eIM with event_id: the OID of the SM-DS that provided the EventID"),
+                ParamSpec("corrupt_bpp", "bool", False,
+                          "test drill, with indirect: the eIM inverts the last octet of the first '86' segment of "
+                          "the Bound Profile Package it relays, so the eUICC refuses it (bspSecurityError) and "
+                          "the order is spent"),
             ),
         ),
         OperationType(
@@ -179,7 +210,8 @@ OPERATION_TYPES: dict[str, OperationType] = {
         OperationType("UNSET_FALLBACK_ATTRIBUTE", "UNSET-FALLBACK", PACKAGE_PSMO, "Unset fallback profile"),
         OperationType(
             "SET_DEFAULT_DP_ADDRESS", "DEFAULT-SMDP", PACKAGE_PSMO, "Set default SM-DP+ address",
-            (ParamSpec("address", "text", True, "default SM-DP+ address (FQDN)"),),
+            (ParamSpec("address", "text", False, "default SM-DP+ address (FQDN)"),
+             ParamSpec("remove", "bool", False, "remove the default SM-DP+ address (an empty address)")),
         ),
         OperationType(
             "ADD_EIM", "ADD-EIM", PACKAGE_ECO, "Add eIM",
@@ -222,6 +254,27 @@ DEVICE_FUNCTION_TAGS: dict[str, bytes] = {
     "EXECUTE_FALLBACK": codec.TAG_EXECUTE_FALLBACK,
     "RETURN_FROM_FALLBACK": codec.TAG_RETURN_FROM_FALLBACK,
 }
+
+
+
+def _private_operation_type(module: private_alternatives.PrivateModule,
+                            alternative: private_alternatives.Alternative) -> OperationType:
+    """A queue operation for a card's private PSMO or eCO (private_alternatives): one per table row."""
+    params = tuple(
+        ParamSpec(item.param, "text" if item.kind == private_alternatives.FIELD_BITS else "int", False, item.help)
+        for item in alternative.fields
+    )
+    package = PACKAGE_PSMO if alternative.list_kind == private_alternatives.LIST_PSMO else PACKAGE_ECO
+    return OperationType(alternative.type_name, alternative.verb, package, f"{alternative.title} ({module.label})", params)
+
+
+for _module, _alternative in private_alternatives.alternatives():
+    if _alternative.type_name in OPERATION_TYPES or any(
+        entry.verb == _alternative.verb for entry in OPERATION_TYPES.values()
+    ):
+        raise RuntimeError(f"{_module.label}: {_alternative.type_name} / {_alternative.verb} is an operation already")
+    OPERATION_TYPES[_alternative.type_name] = _private_operation_type(_module, _alternative)
+del _module, _alternative
 
 VERB_TYPES: dict[str, str] = {entry.verb: entry.name for entry in OPERATION_TYPES.values()}
 
@@ -543,6 +596,17 @@ def ipa_data_tag_list(params: dict[str, Any]) -> str:
     return " ".join(IPA_DATA_TAGS) if tags == TAG_LIST_ALL else tags
 
 
+def _default_dp_address_spec(params: dict[str, Any]) -> dict[str, Any]:
+    """setDefaultDpAddress with an address, or with remove=on the empty one that removes it (SGP.32 v1.3 §5.9.25)."""
+    address = str(params.get("address") or "")
+    remove = bool(params.get("remove"))
+    if remove and len(address) > 0:
+        raise OperationError("SET_DEFAULT_DP_ADDRESS takes address or remove=on, not both.")
+    if not remove and len(address) == 0:
+        raise OperationError("SET_DEFAULT_DP_ADDRESS needs address, or remove=on to remove the default SM-DP+ address.")
+    return {"operation": "set_default_dp_address", "default_dp_address": address, "remove": remove}
+
+
 _PSMO_SPECS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "ENABLE_PROFILE": lambda p: {"operation": "enable", "iccid": p["iccid"], "rollback": bool(p.get("rollback"))},
     "DISABLE_PROFILE": lambda p: {"operation": "disable", "iccid": p["iccid"]},
@@ -556,7 +620,7 @@ _PSMO_SPECS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     },
     "SET_FALLBACK_ATTRIBUTE": lambda p: {"operation": "set_fallback_attribute", "iccid": p["iccid"]},
     "UNSET_FALLBACK_ATTRIBUTE": lambda p: {"operation": "unset_fallback_attribute"},
-    "SET_DEFAULT_DP_ADDRESS": lambda p: {"operation": "set_default_dp_address", "default_dp_address": p["address"]},
+    "SET_DEFAULT_DP_ADDRESS": _default_dp_address_spec,
 }
 
 
@@ -587,6 +651,11 @@ def build_items(
             return build_eco({"operation": "delete_eim", "eim_id": params["eim_id"]})
         if kind.name == "LIST_EIM":
             return build_eco({"operation": "list_eim"})
+        private = private_alternatives.by_type(kind.name)
+        if private is not None:
+            # Through the one builder: psmo_builders holds every private alternative as an operation.
+            builder = build_psmo if kind.package == PACKAGE_PSMO else build_eco
+            return builder({**params, "operation": private[1].operation})
     except (PsmoBuildError, ValueError) as error:
         if isinstance(error, OperationError):
             raise
@@ -629,6 +698,9 @@ def build_unsigned_request(
         smds = bool(params.get("contact_smds"))
         if len(code) == 0 and not default and not smds:
             raise OperationError("A download needs activation_code, contact_default_smdp or contact_smds.")
+        if params.get("corrupt_bpp") and not params.get("indirect"):
+            # Only a package the eIM relays can be changed: a direct download runs inside the IPA's own TLS.
+            raise OperationError("corrupt_bpp needs indirect: the eIM changes only a package it relays.")
         if trigger_served_empty(params, ipa_features):
             # No profileDownloadData: the eIM keeps it and relays the download
             # (SGP.32 v1.3 §2.11.1.3, §3.2.3.2).
@@ -694,6 +766,8 @@ def describe(kind: OperationType, params: dict[str, Any]) -> str:
     if kind.name == "CONFIGURE_IMMEDIATE_ENABLE":
         return "Configure immediate profile enabling: " + ("on" if params.get("enabled") else "off")
     if kind.name == "SET_DEFAULT_DP_ADDRESS":
+        if params.get("remove"):
+            return "Remove the default SM-DP+ address"
         return f"Set default SM-DP+ address {params.get('address', '')}"
     if kind.name in ("ADD_EIM", "UPDATE_EIM", "DELETE_EIM"):
         return f"{kind.title} {params.get('eim_id', '')}"
@@ -708,6 +782,10 @@ def describe(kind: OperationType, params: dict[str, Any]) -> str:
         return f"Download profile (contact default SM-DP+{route})"
     if kind.package == PACKAGE_DEVICE:
         return f"{kind.title}, refreshFlag {'on' if device_refresh_flag(params) else 'off'}"
+    private = private_alternatives.by_type(kind.name)
+    if private is not None:
+        fields = private_alternatives.describe_params(private[1], params)
+        return kind.title + (f": {fields}" if fields else "")
     return kind.title
 
 
@@ -794,8 +872,22 @@ def precondition_warnings(
                             "Activation Code (SGP.32 v1.3 §2.11.1.3) and the IPA chooses whether the eIM relays it")
         if params.get("contact_default_smdp") and (record is None or not record.data.get("default_smdp_address")):
             warnings.append("no default SM-DP+ address on record for the eIM to use (queue IPA-DATA first)")
+        if params.get("corrupt_bpp"):
+            warnings.append("corrupt_bpp: the eIM changes one octet of the Bound Profile Package it relays; the "
+                            "eUICC refuses it and the order at the SM-DP+ is spent")
+            if features is not None and 2 not in features:
+                warnings.append("corrupt_bpp: the trigger carries the Activation Code, so the IPA may download "
+                                "directly and nothing is changed")
     if kind.signed and identity is not None and record.data.get("associated") is False:
         warnings.append("the record says the Local eIM is not associated with this card (run ASSOCIATE)")
+    private = private_alternatives.by_type(kind.name)
+    if private is not None:
+        warnings.extend(private_alternatives.range_warnings(private[1], params))
+        try:
+            info2 = bytes.fromhex(str(record.data.get("euicc_info2_hex") or ""))
+        except ValueError:
+            info2 = b""
+        warnings.extend(private_alternatives.capability_warnings(private[0], private[1], info2))
     if kind.name == "PROFILE_INFO_LIST" and not params.get("tags"):
         refused = refused_tag_list(record)
         if len(refused) > 0 and refused == full_profile_info_tag_list(record):
@@ -837,12 +929,39 @@ def ipa_features(record: EuiccRecord | None) -> set[int] | None:
     return None
 
 
+def damaged_items(items: bytes) -> bytes:
+    """*items* (a psmoList or ecoList's contents) with the first item's command data made uninterpretable.
+
+    The item keeps its tag, so the eUICC finds a PSMO or eCO it knows and
+    fails on its data; the items after it are kept. The package is signed
+    over the damaged list, so it reaches the PSMO and eCO execution of
+    SGP.32 v1.3 §5.9.1 past the signature, eID and counter checks.
+    """
+    raw = bytes(items)
+    if len(raw) == 0:
+        raise OperationError("The damaged-list fault needs at least one PSMO or eCO in the list.")
+    try:
+        tag, _value, _raw_item, end = read_ber_tlv(raw, 0)
+    except ValueError as error:
+        raise OperationError(f"The list does not read as PSMOs or eCOs: {error}") from None
+    return bytes(tag) + bytes([len(DAMAGED_COMMAND_DATA)]) + DAMAGED_COMMAND_DATA + raw[end:]
+
+
 def fault_warning(fault: str) -> str:
+    """The warning an operation with *fault* carries: what was made wrong, never what the eUICC may answer."""
     if len(fault) == 0:
         return ""
     if fault not in FAULTS:
         raise OperationError(f"Unknown fault {fault!r}; known: {', '.join(FAULTS)}.")
     return f"fault injected: {FAULTS[fault]}"
+
+
+def fault_answers_text(fault: str) -> str:
+    """The answers SGP.32 v1.3 lets the eUICC give to *fault*, for help text: 'replayError or accepted'."""
+    answers = FAULT_ANSWERS[fault]
+    if len(answers) == 1:
+        return answers[0]
+    return ", ".join(answers[:-1]) + " or " + answers[-1]
 
 
 def eim_id_type_code(name: str | None) -> int | None:

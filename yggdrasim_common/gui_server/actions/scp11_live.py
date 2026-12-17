@@ -86,13 +86,13 @@ def _resolve_reader_index(reader_name: str) -> int:
     A registered remote reader resolves first, to ``REMOTE_READER_INDEX``;
     ``_build_apdu_channel`` opens the relay channel for that name.
     """
-    from yggdrasim_common.card_backend import is_simulated_reader_name
+    from yggdrasim_common.card_backend import is_virtual_reader_name
     from yggdrasim_common.remote_readers import REMOTE_READER_INDEX, is_remote_reader
 
     cleaned = str(reader_name or "").strip()
     if is_remote_reader(cleaned):
         return REMOTE_READER_INDEX
-    if len(cleaned) == 0 or is_simulated_reader_name(cleaned):
+    if len(cleaned) == 0 or is_virtual_reader_name(cleaned):
         return 0
     try:
         from smartcard.System import readers as list_pcsc_readers
@@ -2507,6 +2507,43 @@ async def _dispatch_stream_eim_download(
         yield event
 
 
+async def _dispatch_stream_device_function(
+    ctx: ActionContext,
+    *,
+    reader: Any = None,
+    function: Any = None,
+    refresh: Any = None,
+    report: Any = None,
+    confirm: Any = None,
+) -> AsyncIterator[dict[str, Any]]:
+    if not bool(confirm):
+        yield {"level": "error", "message": _CONFIRM_ERROR}
+        yield {"level": "done", "message": "DEVICE-FUNCTION refused (unconfirmed).", "ok": False}
+        return
+    name = str(function or "").strip().lower()
+    if name not in ("rollback", "fallback", "return"):
+        yield {"level": "error", "message": "function must be rollback, fallback or return."}
+        yield {"level": "done", "message": "DEVICE-FUNCTION refused.", "ok": False}
+        return
+    argument = (
+        f"{name} refresh={'yes' if bool(refresh) else 'no'} "
+        f"report={'no' if report is False else 'yes'}"
+    )
+    reader_name = str(reader or "")
+    async for event in _stream_console(
+        _resolve_reader_index(reader_name),
+        "_cmd_device_function",
+        argument=argument,
+        connect_first=False,
+        command_name="DEVICE-FUNCTION",
+        start_message=f"DEVICE-FUNCTION {argument}: reader={_reader_label(reader_name)}",
+        done_message="DEVICE-FUNCTION complete.",
+        cancel_event=_cancel_event_from(ctx),
+        reader_name=reader_name,
+    ):
+        yield event
+
+
 async def _dispatch_stream_download_profile_live(
     ctx: ActionContext,
     *,
@@ -3621,6 +3658,52 @@ EIM_DOWNLOAD_SPEC = ActionSpec(
 )
 
 
+DEVICE_FUNCTION_SPEC = ActionSpec(
+    id="scp11_live.device_function",
+    subsystem="eSIM Management",
+    title="Device rollback / fallback (SGP.32)",
+    description=(
+        "As the IoT Device's IPA: ES10b.ProfileRollback, ExecuteFallbackMechanism or "
+        "ReturnFromFallback, a card reset, then the eIM is told (the rollback's eUICC "
+        "Package Result, or notifyStateChange with stateChangeCause)."
+    ),
+    inputs=(
+        _reader_input_field(),
+        ActionField(
+            name="function",
+            label="Function",
+            kind="enum",
+            required=True,
+            choices=["rollback", "fallback", "return"],
+            default="rollback",
+            help="rollback: ProfileRollback; fallback: ExecuteFallbackMechanism; return: ReturnFromFallback.",
+        ),
+        ActionField(
+            name="refresh",
+            label="refreshFlag",
+            kind="bool",
+            required=False,
+            default=False,
+            help="Off: the eUICC switches at once. The card is reset afterwards either way.",
+        ),
+        ActionField(
+            name="report",
+            label="Tell the eIM now",
+            kind="bool",
+            required=False,
+            default=True,
+            help="Run the eIM poll that reports the change right after the function.",
+        ),
+        _confirm_field(),
+    ),
+    output_kind="log_stream",
+    dispatcher=_dispatch_stream_device_function,
+    requires_card=True,
+    streams=True,
+    tags=("scp11", "stream", "device-function", "destructive"),
+)
+
+
 DOWNLOAD_PROFILE_LIVE_SPEC = ActionSpec(
     id="scp11_live.download_profile",
     subsystem="eSIM Management",
@@ -3724,6 +3807,7 @@ VERIFY_SCP11_SPEC = ActionSpec(
 get_registry().register(DISCOVER_SPEC)
 get_registry().register(EIM_AUTHENTICATE_SPEC)
 get_registry().register(EIM_DOWNLOAD_SPEC)
+get_registry().register(DEVICE_FUNCTION_SPEC)
 get_registry().register(EIM_LISTEN_SPEC)
 get_registry().register(DOWNLOAD_PROFILE_LIVE_SPEC)
 get_registry().register(FLOW_SPEC)

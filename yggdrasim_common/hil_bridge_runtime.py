@@ -78,6 +78,9 @@ class HilBridgeUserServiceOptions:
     uhubctl_port: str = ""
     modem_diag_device: str = ""
     apdu_timeout_ms: int = 0
+    # Offer POST /envelope (Tools/HilBridge/envelope_inject) on the bridge the
+    # supervisor starts: off unless the operator turns it on for this start.
+    envelope_injection_enabled: bool = False
     service_name: str = DEFAULT_SERVICE_NAME
     documentation_path: str = ""
     environment_overrides: tuple[tuple[str, str], ...] = ()
@@ -312,6 +315,8 @@ def render_user_service_unit(options: HilBridgeUserServiceOptions) -> str:
         command.append("--no-gsmtap")
     if bool(options.card_trace_enabled):
         command.append("--card-trace")
+    if bool(options.envelope_injection_enabled):
+        command.append("--allow-envelope-injection")
     remote_card_url = str(options.remote_card_url or "").strip()
     if len(remote_card_url) > 0:
         command.extend(["--remote-card-url", remote_card_url])

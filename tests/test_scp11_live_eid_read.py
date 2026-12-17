@@ -26,7 +26,7 @@ from tests.local_smdp_card_support import (
 
 INS_TERMINAL_PROFILE = 0x10
 # ES10 GetEID as one STORE DATA on logical channel 1, where the connect phase selects the ISD-R.
-GET_EID_ON_CHANNEL_1 = bytes.fromhex("81E2910006BF3E035C015A")
+GET_EID_ON_CHANNEL_1 = bytes.fromhex("81E2910006BF3E035C015A00")
 GET_DATA_EID_ON_CHANNEL_1 = bytes.fromhex("81CA005A00")
 CONNECT_PHASE = [INS_TERMINAL_CAPABILITY, INS_MANAGE_CHANNEL, INS_SELECT, INS_STATUS]
 

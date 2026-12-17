@@ -95,10 +95,11 @@ function strip(parts) { return find(parts.row, "env-flag-confirm"); }
 
 var flags = %(flags)s;
 var typed = %(typed)s;
-var out = { types: {}, asked: {} };
+var out = { types: {}, asked: {}, persistLocked: {} };
 
 Object.keys(flags).forEach(function (name) {
   out.types[name] = row(flags[name]).input.type;
+  out.persistLocked[name] = !!row(flags[name]).persist.disabled;
   var parts = row(flags[name], "1");
   parts.set.fire("click");
   out.asked[name] = { strip: !!strip(parts), calls: calls.length };
@@ -313,3 +314,10 @@ def test_only_a_credential_is_typed_blind(page) -> None:
         if flag.choices:
             continue
         assert page["types"][flag.name] == ("password" if flag.secret else "text"), flag.name
+
+
+def test_only_a_session_flag_has_its_persist_box_locked(page) -> None:
+    # A session flag is never written to a file (env_flags.PERSIST_SESSION is "session").
+    for flag in env_flags.iter_flags():
+        locked = flag.persist_scope == env_flags.PERSIST_SESSION
+        assert page["persistLocked"][flag.name] is locked, flag.name

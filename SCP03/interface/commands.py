@@ -53,6 +53,9 @@ class CommandRegistry:
             "ATR": (shell._print_atr_details, ""),
             "KEYS": (shell._handle_keys, "[AID]"),
             "LOGOUT": (shell._handle_logout, ""),
+            # Late-bound: the registry is built before a shell's methods are looked at.
+            "PORTS": (lambda: shell._handle_ports(), ""),
+            "PORT": (lambda arg_line="": shell._handle_port(arg_line), "<n>|RESET"),
             "CLS": (lambda: CommandRegistry._clear_screen(), ""),
             "OTA": (shell._run_scp80_tool, ""),
             "STK": (shell._run_stk_shell, "[Commands]"),
@@ -208,6 +211,7 @@ class CommandRegistry:
     def get_arg_requirements():
         """Returns tuples of commands that require mandatory or optional arguments."""
         args_required = [
+            "PORT",
             "SET-AID-ALIAS",
             "SELECT",
             "UPDATE",

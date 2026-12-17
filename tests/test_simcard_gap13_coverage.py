@@ -9,7 +9,10 @@ Round-13 closes the following:
   TLV-level decode. Each well-known sub-tag is latched into a
   dedicated ``state.toolkit`` field (Terminal Power Supply,
   Extended Logical Channels, Additional Interfaces, eUICC
-  Capabilities, E-UTRAN secure-channel hint).
+  Capabilities). These tests send the objects bare, outside the
+  'A9' template of clause 11.1.19.2, and hold that they keep the
+  tag meanings the clause gives them inside it; the template is
+  held by ``tests/test_simcard_terminal_capability_template.py``.
 * 3GPP TS 31.103 §4.2.7 ISIM ``EF.IST`` (FID 6F07) seeded with
   P-CSCF address and GBA; HTTP Digest and GBA-based Local Key
   Establishment stay clear.
@@ -93,6 +96,8 @@ class TerminalCapabilityDecodeTests(_EngineHarness):
         return sw1, sw2
 
     def test_terminal_power_and_logical_channels_decoded(self) -> None:
+        # Clause 11.1.19.2.2: an '81' with a value byte is read as if it had
+        # zero length; the declaration counts, the value byte is not kept.
         body = (
             bytes([0x80, 0x01, 0x02])
             + bytes([0x81, 0x01, 0x07])
@@ -101,20 +106,36 @@ class TerminalCapabilityDecodeTests(_EngineHarness):
         self.assertEqual((sw1, sw2), (0x90, 0x00))
         toolkit = self.engine.state.toolkit
         self.assertEqual(toolkit.terminal_power_supply, 0x02)
-        self.assertEqual(toolkit.terminal_extended_logical_channels, 0x07)
+        self.assertTrue(toolkit.terminal_extended_logical_channels_declared)
+        self.assertEqual(toolkit.terminal_extended_logical_channels, 0)
 
-    def test_additional_interfaces_and_euicc_capabilities(self) -> None:
+    def test_bare_objects_keep_the_tags_of_the_clause(self) -> None:
+        # TS 102 221 v18.4 clause 11.1.19.2: '82' additional interfaces,
+        # '83' and '84' the eUICC capabilities of SGP.22 and SGP.32.
         ifaces = bytes.fromhex("AA01")
-        euicc = bytes.fromhex("0102030405")
+        sgp22 = bytes.fromhex("30")
+        sgp32 = bytes.fromhex("01")
         body = (
-            bytes([0x83, len(ifaces)]) + ifaces
-            + bytes([0x87, len(euicc)]) + euicc
+            bytes([0x82, len(ifaces)]) + ifaces
+            + bytes([0x83, len(sgp22)]) + sgp22
+            + bytes([0x84, len(sgp32)]) + sgp32
         )
         sw1, sw2 = self._send_terminal_capability(body)
         self.assertEqual((sw1, sw2), (0x90, 0x00))
         toolkit = self.engine.state.toolkit
         self.assertEqual(toolkit.terminal_additional_interfaces, ifaces)
-        self.assertEqual(toolkit.terminal_euicc_capabilities, euicc)
+        self.assertEqual(toolkit.terminal_euicc_capabilities, sgp22)
+        self.assertEqual(toolkit.terminal_sgp32_euicc_capabilities, sgp32)
+
+    def test_tags_the_clause_does_not_define_are_not_read_as_capabilities(self) -> None:
+        # '87' and 'A1' are no objects of clause 11.1.19.2.
+        body = bytes.fromhex("87050102030405" "A1020102")
+        sw1, sw2 = self._send_terminal_capability(body)
+        self.assertEqual((sw1, sw2), (0x90, 0x00))
+        toolkit = self.engine.state.toolkit
+        self.assertEqual(toolkit.terminal_euicc_capabilities, b"")
+        self.assertEqual(toolkit.terminal_additional_interfaces, b"")
+        self.assertEqual(toolkit.terminal_capability, body)
 
     def test_truncated_tlv_does_not_crash(self) -> None:
         body = bytes([0x80, 0x05, 0x00])

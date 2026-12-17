@@ -6,8 +6,7 @@
 This module is the single place where ``fastapi``, ``uvicorn``, and
 ``pywebview`` imports happen. None of them are resolved unless
 :func:`run_desktop` or :func:`run_web_server` is called, which keeps
-``pip install yggdrasim`` (no extras) lean per the §16.5 acceptance
-criterion in ``V2_UNIVERSAL_GUI_PLAN.md``.
+``pip install yggdrasim`` (no extras) free of the GUI dependencies.
 
 The two public entry points mirror the CLI flag shape:
 
@@ -314,8 +313,8 @@ def create_app(config: GuiServerConfig) -> Any:
         def _placeholder_index() -> PlainTextResponse:
             return PlainTextResponse(
                 "YggdraSIM GUI server is running, but no static bundle was "
-                "found. API is at /api/health. See "
-                "V2_UNIVERSAL_GUI_PLAN.md §7 for the frontend build recipe.",
+                "found. API is at /api/health. Build the bundle with "
+                "./scripts/build_gui_frontend.sh (gui_frontend/README.md).",
                 status_code=200,
             )
 
@@ -362,8 +361,8 @@ def _resolve_bound_port(host: str, initial_port: int, allow_fallback: bool) -> i
         raise SystemExit(
             f"GUI server cannot bind {host}:{initial_port} -- port in use. "
             "Choose another --port, or free the conflicting process. "
-            "(web-server mode refuses silent ephemeral fallback; "
-            "see V2_UNIVERSAL_GUI_PLAN.md §5.)"
+            "(web-server mode does not fall back to another port, so the "
+            "URL stays the one operators wrote down.)"
         )
     # Ephemeral: ask the kernel for a free port on the same host.
     family = socket.AF_INET6 if ":" in host else socket.AF_INET

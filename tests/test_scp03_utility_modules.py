@@ -133,6 +133,35 @@ class HelpAndGuideTests(unittest.TestCase):
                 ShellGuides.print_guide("missing")
         self.assertIn("Unknown guide topic: MISSING", buffer.getvalue())
 
+    def test_gp_guide_gives_the_class_of_channels_4_to_19(self) -> None:
+        """The MANAGE CHANNEL guide's class examples hold against ``cla_for_logical_channel``.
+
+        ETSI TS 102 221 v18.4 clause 10.1.1, Table 10.4a: channels 4 to 19
+        are '4X'/'CX', X the channel minus 4. The guide gave
+        "CLA = 0x00 | (channel & 0x03)", which makes channel 4 the basic channel.
+        """
+        import re
+
+        from yggdrasim_common.apdu_chunking import cla_for_logical_channel
+
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            ShellGuides._print_gp_guide()
+        rendered = buffer.getvalue()
+        self.assertNotIn("channel & 0x03", rendered)
+        examples = {
+            int(number): (int(iso, 16), int(proprietary, 16))
+            for number, iso, proprietary in re.findall(
+                r"channel (\d+) = '([0-9A-F]{2})'/'([0-9A-F]{2})'", rendered
+            )
+        }
+        self.assertTrue({1, 4, 19} <= set(examples), examples)
+        for channel, (iso, proprietary) in examples.items():
+            self.assertEqual(iso, cla_for_logical_channel(channel, base=0x00), channel)
+            self.assertEqual(proprietary, cla_for_logical_channel(channel, base=0x80), channel)
+        self.assertIn("0x40 | (channel - 4)", rendered)
+        self.assertIn("0xC0 | (channel - 4)", rendered)
+
 
 class CommandBinderTests(unittest.TestCase):
     def test_binder_default_add_delete_and_resolve_sequence(self) -> None:

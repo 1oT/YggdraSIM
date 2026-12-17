@@ -16,6 +16,10 @@ left-side controls and card overview, right-side APDU flow/output pane.
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
+import pytest
 from pathlib import Path
 
 
@@ -65,27 +69,53 @@ def test_esim_management_declares_two_sgp_flavors() -> None:
         )
 
 
-def test_esim_action_flavor_helper_covers_consumer_and_iot_paths() -> None:
-    js = _read("app.js")
-    assert "var CC_ESIM_ACTION_FLAVORS = {" in js
-    helper = js.split("function ccEsimActionFlavor(action)", 1)[1]
-    helper = helper.split("function ccEsimActionFlavorGroups", 1)[0]
+def _flavors(actions: list[dict]) -> dict:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    text = (Path(__file__).resolve().parents[1] / "gui_frontend" / "src" / "js" / "command-center.js").read_text(encoding="utf-8")
 
-    for iot_suffix in (
-        '"discover"',
-        '"get_eim_config"',
-        '"get_rat"',
-        '"set_pol"',
-        '"store_metadata"',
-        '"verify_scp11"',
-    ):
-        assert iot_suffix in helper
-    assert 'id.indexOf(".eim_") !== -1' in helper
-    assert 'return "sgp22"' in helper
-    # The live eUICC configuration tab is chosen by tag, so an action from
-    # any provider lands there without the bundle naming the provider.
-    assert 'flavorTags.indexOf("euicc-config") !== -1' in helper
-    assert 'return "euicc_config"' in helper
+    def _function(name: str) -> str:
+        start = text.index(f"  function {name}(")
+        return text[start:text.index("\n  }\n", start) + len("\n  }\n")]
+
+    table_start = text.index("  var CC_ACTION_GROUPS_BY_SUBSYSTEM = {")
+    table = text[table_start:text.index("\n  };\n", table_start) + len("\n  };\n")]
+    script = "\n".join([
+        table,
+        _function("ccActionSuffix"),
+        _function("ccEsimActionFlavor"),
+        _function("ccEsimSgp32Suffixes"),
+        "var actions = %s;" % json.dumps(actions),
+        "var tab = ccEsimSgp32Suffixes();",
+        "console.log(JSON.stringify({tab: tab, flavors: actions.map(function (a) { return [a.id, ccEsimActionFlavor(a)]; })}));",
+    ])
+    done = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    return json.loads(done.stdout)
+
+
+def test_esim_action_flavor_follows_the_sgp32_tab() -> None:
+    """An action named in the SGP.32 IoT tab is drawn there (device_function was not)."""
+    from yggdrasim_common.gui_server.actions.registry import ensure_builtin_actions_loaded
+
+    registry = ensure_builtin_actions_loaded()
+    actions = [
+        {"id": spec.id, "tags": list(spec.tags)}
+        for spec in registry.by_subsystem().get("eSIM Management", [])
+    ]
+    actions.append({"id": "plugin.thing", "tags": ["euicc-config"]})
+    actions.append({"id": "scp11_live.list_profiles", "tags": []})
+    page = _flavors(actions)
+    assert "device_function" in page["tab"]
+    flavors = dict(page["flavors"])
+    for action_id, flavor in flavors.items():
+        suffix = action_id.rsplit(".", 1)[-1]
+        if action_id == "plugin.thing":
+            assert flavor == "euicc_config"
+        elif suffix in page["tab"] or ".eim_" in action_id:
+            assert flavor == "sgp32", action_id
+    assert flavors["scp11_live.device_function"] == "sgp32"
+    assert flavors["scp11_live.list_profiles"] == "sgp22"
 
 
 def test_esim_action_rails_hide_get_all_data_duplicates() -> None:

@@ -212,7 +212,8 @@ class ShellGuides:
    Multiple applications can be active without closing the secure channel. Basic channel = 0.
    - {Config.Colors.BOLD}Open:{Config.Colors.ENDC} `00 70 00 00 01`. Response data contains the new channel number.
    - {Config.Colors.BOLD}Close:{Config.Colors.ENDC} `00 70 80 <Channel_Number> 00`.
-   - {Config.Colors.YELLOW}CLA:{Config.Colors.ENDC} For extended length and channel: CLA = 0x00 | (channel & 0x03). Commands on that channel use this CLA.
+   - {Config.Colors.YELLOW}CLA:{Config.Colors.ENDC} Commands on a channel carry it in the class byte (ETSI TS 102 221 v18.4 clause 10.1.1). Channels 0 to 3: CLA = 0x00 | channel (0x80 | channel for GP commands). Channels 4 to 19: CLA = 0x40 | (channel - 4) (0xC0 | (channel - 4) for GP commands), Table 10.4a.
+     Examples: channel 1 = '01'/'81', channel 3 = '03'/'83', channel 4 = '40'/'C0', channel 19 = '4F'/'CF'.
 """)
 
     @classmethod
@@ -266,16 +267,16 @@ class ShellGuides:
 
 {Config.Colors.CYAN}2. ES10c -- Local Profile Management (STORE DATA to ISD-R){Config.Colors.ENDC}
    All ES10c requests are STORE DATA (80 E2) with P1=91 (reference), data = BER-TLV. Response in response data or 91 xx (proactive).
-   - {Config.Colors.BOLD}GetProfilesInfo (BF 2D):{Config.Colors.ENDC} `80 E2 91 00 03 BF 2D 00`. Returns list of Profiles: ICCID, state (Enabled/Disabled), Profile nickname, MNO name.
-   - {Config.Colors.BOLD}EnableProfile (BF 31):{Config.Colors.ENDC} `80 E2 91 00 <Lc> BF 31 <Len> [A0 | A1 <ICCID>]`. Enables the Profile. Only one Enabled at a time unless MEP.
-   - {Config.Colors.BOLD}DisableProfile (BF 32):{Config.Colors.ENDC} `80 E2 91 00 <Lc> BF 32 <Len> [A0 | A1 <ICCID>]`. Disables the current or specified Profile.
-   - {Config.Colors.BOLD}DeleteProfile (BF 33):{Config.Colors.ENDC} `80 E2 91 00 <Lc> BF 33 <Len> [A0 | A1 <ICCID>]`. Permanently deletes the ISD-P and Profile.
+   - {Config.Colors.BOLD}GetProfilesInfo (BF 2D):{Config.Colors.ENDC} `80 E2 91 00 03 BF 2D 00 00`. Returns list of Profiles: ICCID, state (Enabled/Disabled), Profile nickname, MNO name.
+   - {Config.Colors.BOLD}EnableProfile (BF 31):{Config.Colors.ENDC} `80 E2 91 00 <Lc> BF 31 <Len> [A0 | A1 <ICCID>] 00`. Enables the Profile. Only one Enabled at a time unless MEP.
+   - {Config.Colors.BOLD}DisableProfile (BF 32):{Config.Colors.ENDC} `80 E2 91 00 <Lc> BF 32 <Len> [A0 | A1 <ICCID>] 00`. Disables the current or specified Profile.
+   - {Config.Colors.BOLD}DeleteProfile (BF 33):{Config.Colors.ENDC} `80 E2 91 00 <Lc> BF 33 <Len> [A0 | A1 <ICCID>] 00`. Permanently deletes the ISD-P and Profile.
    - {Config.Colors.YELLOW}Card access fallback:{Config.Colors.ENDC} On strict cards, YggdraSIM now retries local STORE DATA reads in three passes: base channel, logical channel 1 after reset, then STK mode after another reset. This is now the normal read path for `LIST`, EID, EuiccConfiguredData, and related retrievals.
 
 {Config.Colors.CYAN}3. eUICC Information (ES10b/ES10c){Config.Colors.ENDC}
-   - {Config.Colors.BOLD}EuiccInfo1 (BF 20):{Config.Colors.ENDC} `80 E2 91 00 03 BF 20 00`. Returns eUICC firmware version (e.g. SVN).
-   - {Config.Colors.BOLD}EuiccInfo2 (BF 22):{Config.Colors.ENDC} `80 E2 91 00 03 BF 22 00`. Returns capabilities (ExtExtCardResource, supported crypto, default SM-DP+ address list).
-   - {Config.Colors.BOLD}EID (BF 3E):{Config.Colors.ENDC} `80 E2 91 00 06 BF 3E 03 5C 01 5A`. The tagList `5C 01 5A` is mandatory (SGP.22 v3.1 §5.7.20); the bare `BF 3E 00` form is tried only when the tagged request fails. The tool reads the EID over ES10 rather than classic GET DATA because many cards expose it more reliably there.
+   - {Config.Colors.BOLD}EuiccInfo1 (BF 20):{Config.Colors.ENDC} `80 E2 91 00 03 BF 20 00 00`. Returns eUICC firmware version (e.g. SVN).
+   - {Config.Colors.BOLD}EuiccInfo2 (BF 22):{Config.Colors.ENDC} `80 E2 91 00 03 BF 22 00 00`. Returns capabilities (ExtExtCardResource, supported crypto, default SM-DP+ address list).
+   - {Config.Colors.BOLD}EID (BF 3E):{Config.Colors.ENDC} `80 E2 91 00 06 BF 3E 03 5C 01 5A 00`. The tagList `5C 01 5A` is mandatory (SGP.22 v3.1 §5.7.20); the bare `BF 3E 00` form is tried only when the tagged request fails. The tool reads the EID over ES10 rather than classic GET DATA because many cards expose it more reliably there.
 
 {Config.Colors.CYAN}4. SGP.32 IoT retrieval (ES10b, no auth){Config.Colors.ENDC}
    - {Config.Colors.BOLD}GetRAT (BF 43):{Config.Colors.ENDC} Rules Authorisation Table. Use MANAGE-PROFILE action 6.
@@ -283,7 +284,7 @@ class ShellGuides:
    - {Config.Colors.BOLD}GetEimConfigurationData (BF 55):{Config.Colors.ENDC} eIM configuration (SGP.32 only). Use MANAGE-PROFILE action 8.
 
 {Config.Colors.CYAN}5. SGP Retrieval Matrix (Wizard Mapping){Config.Colors.ENDC}
-   - {Config.Colors.BOLD}Action 1 - List:{Config.Colors.ENDC} ES10c.GetProfilesInfo / ES10b.GetProfilesInfo. Spec: SGP.22 5.7.15, SGP.32 5.9.14. Request tag `BF2D` (`80 E2 91 00 03 BF 2D 00`).
+   - {Config.Colors.BOLD}Action 1 - List:{Config.Colors.ENDC} ES10c.GetProfilesInfo / ES10b.GetProfilesInfo. Spec: SGP.22 5.7.15, SGP.32 5.9.14. Request tag `BF2D` (`80 E2 91 00 03 BF 2D 00 00`).
    - {Config.Colors.BOLD}Action 2 - Scan:{Config.Colors.ENDC} Composite retrieval sequence (EuiccInfo1/2, EuiccConfiguredData, key/domain data, EID). The scan now uses the same retry ladder as individual reads instead of assuming one fixed ISD-R access path.
    - {Config.Colors.BOLD}Action 3/4/5 - Enable/Disable/Delete:{Config.Colors.ENDC} Local profile state operations via ES10c profile management tags `BF31/BF32/BF33`.
    - {Config.Colors.BOLD}Action 6 - GetRAT:{Config.Colors.ENDC} ES10b.GetRAT. Spec: SGP.22 5.7.22 / SGP.32 5.9.13. Request tag `BF43`.

@@ -647,7 +647,7 @@ ADD_INITIAL_EIM_SEND_SPEC = ActionSpec(
     dispatcher=_dispatch_send,
     requires_card=True,
     streams=True,
-    tags=("eim", "sgp32", "stream", "destructive"),
+    tags=("scope:isdr", "eim", "sgp32", "stream", "destructive"),
 )
 
 

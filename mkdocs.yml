@@ -4,7 +4,7 @@
 site_name: YggdraSIM
 site_description: Secure-element, eUICC, OTA, SCP11, HIL bridge, and SAIP toolkit documentation.
 site_author: Hampus Hellsberg
-site_url: https://1ot.github.io/YggdraSIM/
+site_url: https://yggdrasim.1ot.com/
 repo_url: https://github.com/1oT/YggdraSIM
 repo_name: 1oT/YggdraSIM
 edit_uri: edit/main/site-docs/
@@ -78,6 +78,9 @@ plugins:
   - search
   - tags
 
+hooks:
+  - scripts/mkdocs_urdos_section.py
+
 markdown_extensions:
   - abbr
   - admonition
@@ -120,9 +123,10 @@ markdown_extensions:
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  # No shorthand: "#201", "PKCS#7" and "issue #10" in the sources are text, not issues of this repository.
   - pymdownx.magiclink:
-      repo_url_shorthand: true
-      user: hampushellsberg-dev
+      repo_url_shorthand: false
+      user: 1oT
       repo: YggdraSIM
 
 nav:
@@ -145,6 +149,7 @@ nav:
       - SAIP Profiles: concepts/saip-profiles.md
       - SCP80 OTA: concepts/ota-scp80.md
       - HIL Model: concepts/hil-model.md
+      - eSIM Ports and MEP: concepts/esim-ports-mep.md
   - Subsystems:
       - Overview: subsystems/index.md
       - SCP03 Admin Shell: subsystems/scp03.md
@@ -199,6 +204,17 @@ nav:
       - Troubleshooting: reference/troubleshooting.md
       - FAQ: reference/faq.md
       - Tags: reference/tags.md
+  - UrdOS:
+      - With YggdraSIM:
+          - urdos-tools/index.md
+          - Card Backend Plugin: urdos-tools/card-backend.md
+          - Virtual Reader: urdos-tools/virtual-reader.md
+          - Download a Profile: urdos-tools/download-a-profile.md
+          - SGP.32 eIM Packages: urdos-tools/eim-packages.md
+          - SCP80 OTA: urdos-tools/scp80-ota.md
+          - SCP03 Administration: urdos-tools/scp03-administration.md
+          - HIL Bridge to a Modem: urdos-tools/hil-bridge-modem.md
+          - Pico 2 over the USB Link: urdos-tools/pico2-usb-link.md
   - Internals:
       - Overview: internals/index.md
       - Registry and Launcher: internals/registry-and-launcher.md

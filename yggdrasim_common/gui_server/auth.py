@@ -3,8 +3,7 @@
 
 """Bearer-token middleware + rate-limiter for the GUI server.
 
-Implements the security posture defined in ``V2_UNIVERSAL_GUI_PLAN`` §8.3
-(desktop) and §9.2 (web server). Summary:
+The security posture of the desktop and the web-server mode. Summary:
 
 * Every request to ``/api/*`` requires ``Authorization: Bearer <token>``.
 * Comparison is constant-time via :func:`hmac.compare_digest`.

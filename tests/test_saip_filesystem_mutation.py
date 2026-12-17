@@ -66,7 +66,6 @@ class TestSaipFilesystemMutation(unittest.TestCase):
                 parent_fid_path=(0x3F00, 0x7F99),
                 fid=0x5F01,
                 kind=FilesystemNodeKind.DF,
-                df_name=bytes.fromhex("D000000001"),
             ),
             FilesystemEntrySpec(
                 parent_fid_path=(0x3F00, 0x7F99),
@@ -158,10 +157,7 @@ class TestSaipFilesystemMutation(unittest.TestCase):
         # pySim's decoded File object currently retains the encoded shortEFID
         # octet rather than exposing the logical SFI.
         self.assertEqual((record_file.rec_len, record_file.nb_rec, record_file.sfi), (4, 2, 0x18))
-        self.assertEqual(
-            decoded_files["3F00/7F99/5F01"].df_name,
-            bytes.fromhex("D000000001"),
-        )
+        self.assertIsNone(decoded_files["3F00/7F99/5F01"].df_name)
 
     def test_nested_arbitrary_adf_tree_roundtrips(self) -> None:
         aid = bytes.fromhex("A000000999")
@@ -383,6 +379,15 @@ class TestSaipFilesystemMutation(unittest.TestCase):
                     0x7F20,
                     FilesystemNodeKind.ADF,
                     df_name=b"bad",
+                ),
+            ),
+            # TCA SAIP v3.4.1 §8.3.5: dfName is forbidden for Create DF.
+            "DF with an AID": (
+                FilesystemEntrySpec(
+                    (0x3F00,),
+                    0x7F21,
+                    FilesystemNodeKind.DF,
+                    df_name=bytes.fromhex("D000000001"),
                 ),
             ),
             "record size mismatch": (

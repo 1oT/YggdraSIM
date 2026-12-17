@@ -264,6 +264,21 @@ FLAG_REGISTRY: Final[tuple[EnvFlag, ...]] = (
         applies=APPLIES_RUNTIME,
     ),
     EnvFlag(
+        name="YGGDRASIM_READER",
+        category=CATEGORY_CARD_BACKEND,
+        summary="Reader of a shell started from the GUI terminal",
+        description=(
+            "The GUI terminal sets it to the top-bar reader when it starts a\n"
+            "shell. A card connection the shell opens without naming a reader\n"
+            "(no name, reader index 0) goes to the reader of this exact name,\n"
+            "and fails when no such reader is attached."
+        ),
+        kind=KIND_STRING,
+        default_hint="unset -> reader index 0, or the reader the command names",
+        applies=APPLIES_RUNTIME,
+        persist_scope=PERSIST_SESSION,
+    ),
+    EnvFlag(
         name="YGGDRASIM_CARD_RELAY_TOKEN_FILE",
         category=CATEGORY_CARD_BACKEND,
         summary="Path to the remote card relay's bearer-token file",
@@ -296,6 +311,21 @@ FLAG_REGISTRY: Final[tuple[EnvFlag, ...]] = (
         kind=KIND_PATH,
         default_hint="Workspace/SIMCARD/sim_quirks.py (reseeded from template on first run)",
         applies=APPLIES_RUNTIME,
+    ),
+    EnvFlag(
+        name="YGGDRASIM_SIM_BEHAVIOUR_PROFILE",
+        category=CATEGORY_CARD_BACKEND,
+        summary="Override the simulated card's behaviour profile",
+        description=(
+            "Path to a card-behaviour profile JSON, as CardClone writes one\n"
+            "from a real card (status words, timings, answers the simulated\n"
+            "card replays). Wins over a saved selection. Set to the sentinel\n"
+            "'none' (also 'off' / 'disabled') to boot on the built-in\n"
+            "personality even when a profile sits at the default location."
+        ),
+        kind=KIND_PATH,
+        default_hint="Workspace/SIMCARD/behaviour_profiles/card_behaviour_profile.json when present",
+        applies=APPLIES_STARTUP,
     ),
     EnvFlag(
         name="YGGDRASIM_SIM_ISDR_CONFIG",
@@ -409,6 +439,87 @@ FLAG_REGISTRY: Final[tuple[EnvFlag, ...]] = (
         default_hint="unset → MILENAGE only",
         applies=APPLIES_RUNTIME,
     ),
+    EnvFlag(
+        name="YGGDRASIM_SIM_HISTORY_CAP",
+        category=CATEGORY_SIM_BEHAVIOUR,
+        summary="Simulated card: entries kept per history list",
+        description=(
+            "Bound of every readable history list on the process-wide\n"
+            "simulated card (proactive commands, envelopes, ES10 requests).\n"
+            "Read once when the simulator is imported; a value that is not a\n"
+            "positive integer falls back to the default."
+        ),
+        kind=KIND_INT,
+        default_hint="unset -> 256",
+        applies=APPLIES_STARTUP,
+    ),
+    EnvFlag(
+        name="YGGDRASIM_SIMCARD_ALLOW_LIVE_BIP",
+        category=CATEGORY_SIM_BEHAVIOUR,
+        summary="Simulated card: let its BIP bootstrap reach the network",
+        description=(
+            "When set truthy (1/true/yes/on) the simulated card's BIP\n"
+            "bootstrap after a location event runs for real: a DNS query to\n"
+            "YGGDRASIM_SIMCARD_BIP_DNS_RESOLVER and the channels that follow\n"
+            "it. Off, the bootstrap stops before the first OPEN CHANNEL and\n"
+            "the simulator stays offline."
+        ),
+        kind=KIND_BOOL_TOGGLE,
+        default_hint="unset -> offline, no channel opened",
+        applies=APPLIES_RUNTIME,
+        sensitive=True,
+        notes="On, the simulated card opens network connections from this machine.",
+    ),
+    EnvFlag(
+        name="YGGDRASIM_SIMCARD_BIP_DNS_RESOLVER",
+        category=CATEGORY_SIM_BEHAVIOUR,
+        summary="Simulated card: DNS resolver of the live BIP bootstrap",
+        description=(
+            "IP address the simulated card's BIP bootstrap sends its DNS\n"
+            "query to, when YGGDRASIM_SIMCARD_ALLOW_LIVE_BIP is on. The\n"
+            "default is a documentation address (RFC 5737), so nothing is\n"
+            "reached until a resolver is named."
+        ),
+        kind=KIND_STRING,
+        default_hint="unset -> 192.0.2.53",
+        applies=APPLIES_RUNTIME,
+    ),
+    EnvFlag(
+        name="YGGDRASIM_SIM_OTA_LOW_COUNTER_06",
+        category=CATEGORY_SIM_BEHAVIOUR,
+        summary="Simulated card: answer a low OTA counter with an unsecured '06'",
+        description=(
+            "When set truthy (1/true/yes/on) the simulated card answers an\n"
+            "SMS-PP Command Packet whose counter is not above its own with\n"
+            "status '06' (Unidentified security error), CNTR zero, no CC and\n"
+            "nothing ciphered, as some cards do when they cannot secure the\n"
+            "PoR as SPI2 asks (ETSI TS 102 225 v19 clause 4.1 rule 4). Off,\n"
+            "it answers '02' (CNTR low, Table 5). For trying the Local OTA\n"
+            "platform's and the OTA shell's counter correction. Persona\n"
+            "cards on private engines do not follow it."
+        ),
+        kind=KIND_BOOL_TOGGLE,
+        default_hint="unset -> '02' (CNTR low, Table 5)",
+        applies=APPLIES_RUNTIME,
+    ),
+    EnvFlag(
+        name="YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS",
+        category=CATEGORY_SIM_BEHAVIOUR,
+        summary="Simulated card: open logical channels 4 to 19",
+        description=(
+            "When set truthy (1/true/yes/on) the simulated card assigns the\n"
+            "extended logical channels 4 to 19 once channels 1 to 3 are taken,\n"
+            "after the terminal declared tag '81' in TERMINAL CAPABILITY in the\n"
+            "card session (ETSI TS 102 221 v18.4 clause 11.1.17.1), and takes\n"
+            "the 'CX'/'EX' classes of clause 10.1.1 on them. Off, it opens\n"
+            "channels 1 to 3 only. For trying the '4X'/'CX' paths of the ES10\n"
+            "tools without a card that offers more than three channels.\n"
+            "Persona cards on private engines do not follow it."
+        ),
+        kind=KIND_BOOL_TOGGLE,
+        default_hint="unset -> channels 1 to 3",
+        applies=APPLIES_RUNTIME,
+    ),
 
     # --- Plugins --------------------------------------------------------
     EnvFlag(
@@ -513,7 +624,7 @@ FLAG_REGISTRY: Final[tuple[EnvFlag, ...]] = (
             "auto-learns a trust anchor for a freshly-seen SM-DP+ / eIM\n"
             "FQDN. The probe sends no request body: it reads the\n"
             "presented chain, verifies it against a local bundle, and\n"
-            "persists the result under SCP11/<tree>/dynamic_ca before any\n"
+            "persists the result under Workspace/SCP11/live/dynamic_ca before any\n"
             "ES9 call goes out. An active attacker controls first\n"
             "contact, so prefer pointing ES9_CA_BUNDLE_PATH at a reviewed\n"
             "anchor. Refused while REQUIRE_PINNED_TLS_INTROSPECTION=1."
@@ -943,6 +1054,23 @@ FLAG_REGISTRY: Final[tuple[EnvFlag, ...]] = (
         ),
         kind=KIND_INT,
         default_hint="10000",
+        applies=APPLIES_RUNTIME,
+    ),
+    EnvFlag(
+        name="YGGDRASIM_LOCAL_OTA_STORE",
+        category=CATEGORY_TOOLS,
+        summary="Store of the Local OTA platform: cards, key sets, operation queues and SCP81 sessions",
+        description=(
+            "Directory holding the Local OTA platform's SQLite store\n"
+            "(local_ota.sqlite3: cards, SCP80 and SCP81 key sets, the\n"
+            "operation queue of each card, SCP81 session records) and, while\n"
+            "the Remote Administration Server runs, ras.json and ras.log.\n"
+            "Key values are kept there in clear: the directory is the\n"
+            "operator's. The counters stay in the OTA shell's\n"
+            "ota_counters.json. Never tracked."
+        ),
+        kind=KIND_PATH,
+        default_hint="~/.yggdrasim/local_ota/",
         applies=APPLIES_RUNTIME,
     ),
     EnvFlag(
@@ -1630,11 +1758,16 @@ def _write_overrides_file(path_text: str, payload: dict[str, Any]) -> None:
 
 
 def _filter_to_registered(payload: dict[str, Any]) -> dict[str, str]:
-    """Drop keys that aren't registered flags; coerce values to stripped strings."""
+    """Drop keys that aren't registered persistable flags; coerce values to stripped strings.
+
+    A session-only flag (the MCP access gates among them) never comes from a
+    file, even one edited by hand: every console entry applies these overrides.
+    """
     cleaned: dict[str, str] = {}
     for raw_key, raw_value in payload.items():
         key = str(raw_key or "").strip()
-        if is_registered_flag(key) is False:
+        flag = get_flag(key)
+        if flag is None or flag.persist_scope == PERSIST_SESSION:
             continue
         cleaned[key] = str(raw_value if raw_value is not None else "").strip()
     return cleaned

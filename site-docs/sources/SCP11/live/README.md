@@ -99,7 +99,7 @@ Relay utilities:
 
 LPAd:
 
-- `DOWNLOAD-PROFILE <activation>`
+- `DOWNLOAD-PROFILE <activation>` (or the activation code alone on the line)
 - `ENABLE-PROFILE <iccid-or-aid>`
 - `DISABLE-PROFILE <iccid-or-aid>`
 - `DELETE-PROFILE <iccid-or-aid>`
@@ -107,6 +107,19 @@ LPAd:
 IPAd:
 
 - `DISCOVER`
+- `DEVICE-FUNCTION rollback|fallback|return [refresh=yes|no] [report=yes|no]`:
+  ES10b ProfileRollback, ExecuteFallbackMechanism or ReturnFromFallback
+  (SGP.32 v1.2 sections 5.9.16, 5.9.20, 5.9.21) run as the device's IPA.
+  After an ok the card is reset and the eIM is told at once: a rollback's
+  new eUICC Package Result goes in an eIM Package Result (section 3.3.2;
+  when the answer carries none, the IPAd looks for it among the eUICC
+  Package Results), a fallback or a return in the next GetEimPackage with
+  notifyStateChange and stateChangeCause fallback (section 6.3.2.6), and a
+  rollback without any result with stateChangeCause undefined. `report=no`
+  skips that poll; the change is then reported by the next eIM poll of the
+  same console session only, so in a `--cmd` batch it is lost at exit.
+  After an ImmediateEnable the IPAd reports cause immediateEnableProfile
+  the same way.
 - `DOWNLOAD [matchingId] [--<n>[,<n>...]]` (`--n` polls only the n-th configured eIM entry)
 - `EIM-LISTEN [port=<n>] [calls=<n>] [idle=<seconds>] [notifications=deliver|keep]
   [host=<address> cert=<pem> key=<pem> client-ca=<pem>]`: eIM Package Injection

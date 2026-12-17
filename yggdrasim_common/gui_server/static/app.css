@@ -17128,6 +17128,93 @@ kbd {
     flex-basis: calc(100% - 16px);
   }
 }
+/* Text search in a JSON box (saipJsonFindWrap). The find row sits above
+   the box. A textarea's matches are drawn in a backdrop that mirrors its
+   text behind it, so a mark there has no padding and no text colour of its
+   own: the textarea's characters stay on top. */
+.saip-json-find-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.saip-json-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.saip-json-find-wrap:has(> .saip-json-find-stage > .saip-json-find-box[hidden]) > .saip-json-find {
+  display: none;
+}
+
+.saip-json-find > .saip-json-find-input {
+  flex: 0 1 220px;
+  min-width: 120px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.saip-json-find > .saip-json-find-input:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.saip-json-find-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+
+.saip-json-find-stage {
+  position: relative;
+  min-width: 0;
+}
+
+.saip-json-find-backdrop {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+  color: transparent;
+}
+
+.saip-json-find-box.is-finding {
+  position: relative;
+  background: transparent;
+}
+
+.saip-json-find-hit {
+  padding: 0;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
+  color: inherit;
+}
+
+.saip-json-find-hit.is-current {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.saip-json-find-backdrop .saip-json-find-hit {
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+  color: transparent;
+}
+
+.saip-json-find-backdrop .saip-json-find-hit.is-current {
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+  color: transparent;
+}
 
 /* ---- SD instance parameter TLV breakdown (P2.13) ------------------- */
 .saip-form-sd-tlv {
@@ -18049,6 +18136,28 @@ kbd {
   border-color: var(--accent);
 }
 
+/* PEHeader identification beside the position (TCA SAIP v3.4.1 8.1.3):
+   the number an eUICC reports in PEStatus, which need not follow the
+   package order. */
+.saip-pe-card-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saip-pe-card-ident {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-dim);
+  min-width: 6ch;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.saip-pe-card-ident.is-empty {
+  visibility: hidden;
+}
+
 /* Compact density: one line per element -- glyph, name, label, chips,
    index -- so a whole package fits the pane. Same DOM as the cards, so
    selection, keyboard and drag-and-drop work unchanged. */
@@ -18078,13 +18187,16 @@ kbd {
   gap: 8px;
 }
 
+/* The one-line list leaves out the type label: the name and glyph say the
+   same, the card's tooltip still names the type, and the column it took
+   is the room the name needs. */
 .saip-pe-cards--compact .saip-pe-card-name {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .saip-pe-cards--compact .saip-pe-card-sub {
-  flex: 1 1 0;
-  min-width: 0;
+  display: none;
 }
 
 .saip-pe-cards--compact .saip-pe-card-chips {
@@ -18094,6 +18206,10 @@ kbd {
 
 .saip-pe-cards--compact .saip-pe-card-id {
   padding: 0 6px;
+}
+
+.saip-pe-cards--compact .saip-pe-card-numbers {
+  gap: 4px;
 }
 /* ---- SA-G2: detail head adjustments -------------------------------- */
 
@@ -18859,6 +18975,15 @@ button.saip-chip:focus-visible {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+/* The decoded usage and access of an SD key, under its summary line. */
+.saip-sd-key-decode {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--fg-dim);
   overflow-wrap: anywhere;
 }
 
@@ -20281,17 +20406,63 @@ button.saip-chip:focus-visible {
   color: var(--ok);
 }
 
-/* Linked file (TCA SAIP linkPath): the Data tab shows the source file's
-   bytes; the card names that file. */
+/* Linked file (TCA SAIP linkPath): one line over the Data tab naming the
+   source file whose bytes it shows; it wraps on a narrow pane. */
 .saip-link-source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in oklab, var(--accent) 38%, transparent);
+  border-radius: var(--radius-ms);
   background:
     linear-gradient(90deg, var(--accent-soft), var(--accent-soft));
-  border-color: color-mix(in oklab, var(--accent) 38%, transparent);
+  font-size: 12px;
 }
 
-.saip-link-source-card .saip-edit-card-title,
-.saip-link-source-card h5 {
+.saip-link-source-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.saip-link-source-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--accent);
+}
+
+.saip-link-source-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg);
+}
+
+.saip-link-source-arrow,
+.saip-link-source-pe,
+.saip-link-source-note,
+.saip-link-source-own {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.saip-link-source-note {
+  font-style: italic;
+}
+
+.saip-link-source-own {
+  margin: 0;
+}
+
+.saip-link-source-card .saip-link-source-jump {
+  min-height: 0;
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .saip-link-source-card--unresolved {
@@ -20300,8 +20471,7 @@ button.saip-chip:focus-visible {
   border-color: color-mix(in oklab, var(--warn) 38%, transparent);
 }
 
-.saip-link-source-card--unresolved .saip-edit-card-title,
-.saip-link-source-card--unresolved h5 {
+.saip-link-source-card--unresolved .saip-link-source-title {
   color: var(--warn);
 }
 
@@ -21866,6 +22036,14 @@ button.saip-chip:focus-visible {
   max-width: 240px;
 }
 
+/* The LCSI list sits on its own line above the hex input and is as wide
+   as its longest state name. */
+.saip-fcp-lcsi-select {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+
 .saip-fd-select:focus,
 .saip-fd-num:focus {
   outline: none;
@@ -22097,7 +22275,7 @@ button.saip-chip:focus-visible {
  * carry a non-empty value) read in muted red so the operator knows
  * the value is invalid for this file kind without us silently
  * dropping it. */
-.saip-edit-row--apply-f .saip-edit-input input {
+.saip-edit-row--apply-f .saip-edit-input input:not([type="checkbox"]) {
   border-color: color-mix(in oklab, var(--fail) 45%, transparent);
   background: var(--fail-soft);
 }
@@ -22385,10 +22563,32 @@ button.saip-chip:focus-visible {
   font-size: 11px;
 }
 
-.saip-edit-input input:focus {
+/* A checkbox in a row keeps the workbench's own drawing and focus ring;
+   this glow is for the hex fields and ran into a box's label. */
+.saip-edit-input input:not([type="checkbox"]):focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* EF size in decimal under its hex input; either one edits the other. */
+.saip-fcp-size-dec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.saip-edit-input .saip-fcp-size-dec input {
+  width: 14ch;
+  flex: 0 0 auto;
+}
+
+.saip-edit-input input[aria-invalid="true"],
+.saip-edit-input input[aria-invalid="true"]:focus {
+  border-color: var(--fail);
 }
 
 .saip-edit-input input.saip-fcp-template-input {
@@ -22402,6 +22602,54 @@ button.saip-chip:focus-visible {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+/* Special file information as its two defined bits (ETSI TS 102 222
+   V17.1.0 Table 5) under the hex, and the fill / repeat pattern as one hex
+   field beside the kind it is applied as. */
+.saip-fcp-sfi-bits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  margin-top: 6px;
+  padding-left: 3px;
+  font-size: 11px;
+}
+
+.saip-fcp-sfi-bit {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.saip-fcp-sfi-rfu {
+  color: var(--warn);
+}
+
+.saip-fcp-pattern-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.saip-fcp-pattern-editor > .saip-fcp-pattern-kind {
+  flex: 0 0 auto;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 2px 4px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+}
+
+/* In a narrow column the hex goes under the choice rather than shrinking
+   to a few characters beside it. */
+.saip-fcp-pattern-editor > input {
+  flex: 1 1 18ch;
+  min-width: 14ch;
 }
 
 .saip-linkpath-jump {
@@ -22593,6 +22841,12 @@ button.saip-chip:focus-visible {
   margin: 0;
   font-size: 11px;
   color: var(--fg-muted);
+}
+
+/* A wizard note about the stored value itself (bytes that read as
+   something else on a device), as opposed to how to fill the field. */
+.saip-wizard-hint--warn {
+  color: var(--warn);
 }
 
 .saip-wizard-text {
@@ -23934,6 +24188,184 @@ button.saip-chip:focus-visible {
   font-family: var(--mono);
   font-size: 11px;
   width: 100%;
+}
+
+/* Current DF of a GFM file: one line with the file's controls at its
+   end; the clause is the strip's tooltip. */
+.saip-gfm-where {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ms);
+  background: var(--surface-alt);
+  font-size: 12px;
+}
+
+.saip-gfm-where-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.saip-gfm-where-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.saip-gfm-where-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg);
+}
+
+.saip-gfm-where-label,
+.saip-gfm-where-note {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.saip-gfm-where-label {
+  margin-right: -6px;
+}
+
+.saip-gfm-where-label::after {
+  content: ":";
+}
+
+.saip-gfm-where-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-left: auto;
+}
+
+.saip-gfm-where .saip-gfm-clip,
+.saip-gfm-where .saip-gfm-remove {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 0;
+}
+
+.saip-gfm-where .saip-gfm-addbar-status:empty {
+  display: none;
+}
+
+.saip-gfm-where .btn-small {
+  min-height: 0;
+  padding: 1px 8px;
+}
+
+.saip-gfm-where .saip-gfm-remove-confirm {
+  margin-top: 0;
+  padding: 1px 6px;
+}
+
+/* Remove file in a GFM file's Current DF strip; the question is a line
+   in the strip, tinted like a warning. */
+.saip-gfm-remove {
+  margin-top: 8px;
+}
+
+.saip-gfm-remove-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-xs);
+  background: var(--warn-soft);
+  font-size: 11px;
+}
+
+.saip-gfm-remove-confirm[hidden] {
+  display: none;
+}
+
+/* An editor holding an edit not yet applied: it is applied when the
+   editor goes (another element, package or tab) and before a save. */
+.saip-edit-pending {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+tr.saip-edit-pending {
+  box-shadow: none;
+}
+
+tr.saip-edit-pending > td:first-child {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+/* Copy and paste of GFM files between packages: the copy button sits in
+   the Current DF card, the paste form under the Add-file bar or above a
+   DF's file detail; its question reuses the remove line. */
+.saip-gfm-clip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.saip-gfm-clip:empty {
+  display: none;
+}
+
+.saip-gfm-clip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 8px;
+}
+
+.saip-gfm-clip-paste {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+
+.saip-gfm-clip-lead {
+  width: 100%;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+
+.saip-gfm-clip-paste .saip-gfm-addbar-field select,
+.saip-gfm-clip-paste .saip-gfm-addbar-field input {
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+
+.saip-gfm-clip-paste .saip-gfm-addbar-field input {
+  width: 80px;
+}
+
+.saip-gfm-clip-fixed {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 2px 0;
+}
+
+.saip-gfm-clip-confirm {
+  width: 100%;
+}
+
+.saip-gfm-clip-note {
+  width: 100%;
+  color: var(--fg-dim);
 }
 /* ---- SA-G6: Variable editor polish ---------------------------------- */
 
@@ -26174,6 +26606,149 @@ button.saip-chip:focus-visible {
 /* Short status tooltip strip below the pill -- rendered on :hover via
    the ``title`` attribute instead of a floating tooltip to keep focus
    mgmt simple. Reserved class for future native tooltip styling. */
+/* --- eSIM Port strip --------------------------------------------------
+   Under the reader bar, for the active reader's card when its ATR offers
+   LSIs (TS 102 221 v18.4 Table 6.7): an ISD-R tab, then one tab per eSIM
+   Port (SGP.22 v3.1 clause 2.12). command-center.js builds it
+   (esimStripRender); a single-interface card shows none. */
+
+.esim-port-strip {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 6px 12px 0;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-size: 12.5px;
+}
+
+.esim-port-strip[hidden] {
+  display: none;
+}
+
+.esim-port-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 96px;
+  max-width: 300px;
+  padding: 5px 12px 6px;
+  margin-bottom: -1px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--fg-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.esim-port-tab:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.esim-port-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.esim-port-tab[aria-selected="true"] {
+  color: var(--fg);
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.esim-port-tab-label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.esim-port-tab-sub {
+  font-size: 11px;
+  color: var(--fg-dim);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.esim-port-mode {
+  margin-left: auto;
+  padding: 0 4px 6px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+
+.esim-port-note {
+  padding: 0 0 6px;
+  color: var(--fg-dim);
+  white-space: normal;
+}
+
+.esim-port-open {
+  margin: 0 0 6px 8px;
+  padding: 2px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.esim-port-open:hover {
+  border-color: var(--accent-soft);
+  background: var(--bg-hover);
+}
+
+.esim-port-open:disabled {
+  cursor: progress;
+  color: var(--fg-dim);
+}
+
+/* --- APDU dock: the port a row went to, and the filter -------------- */
+
+.log-dock-row-port {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--fg-dim);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.log-dock-row-port[data-port="LSI"] {
+  color: var(--accent);
+  border-color: var(--accent-soft);
+}
+
+.log-dock-port-filter {
+  flex: 0 0 auto;
+  margin: 0 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 11px;
+}
+
+.log-dock-port-filter[hidden] {
+  display: none;
+}
 /* --- breadcrumbs squish when the strip is wide ------------------------ */
 
 /* The crumb yields before the status cluster does: it shrinks to an

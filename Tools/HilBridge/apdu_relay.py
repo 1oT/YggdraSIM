@@ -14,6 +14,8 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
+from .envelope_inject import ENVELOPE_INJECTION_PATH, EnvelopeInjectionRefused
+from yggdrasim_common import esim_ports
 from yggdrasim_common.card_bridge_auth import (
     CARD_LEASE_HEADER,
     compare as _token_compare,
@@ -74,8 +76,56 @@ class CardLeaseState:
     ttl_seconds: float = 0.0
 
 
+class _LeaseRecord:
+    """One held lease: its token, holder and expiry."""
+
+    __slots__ = ("token", "holder", "last_holder", "expires_at", "ttl_seconds")
+
+    def __init__(self) -> None:
+        self.token = ""
+        self.holder = ""
+        # Who held it last, kept only so a renewal arriving after the
+        # lease lapsed can re-establish it with its attribution intact.
+        # Never reported: state() carries a holder only while held.
+        self.last_holder = ""
+        self.expires_at = 0.0
+        self.ttl_seconds = 0.0
+
+    def clear(self) -> None:
+        if len(self.holder) > 0:
+            self.last_holder = self.holder
+        self.token = ""
+        self.holder = ""
+        self.expires_at = 0.0
+        self.ttl_seconds = 0.0
+
+
+def lease_key_for_port(port: int | str | None) -> str:
+    """The lease key of an eSIM port: "" for the whole card, "P<n>" for a port, "ISDR" for the ISD-R view."""
+    if port is None:
+        return WHOLE_CARD_LEASE_KEY
+    if str(port).strip().lower() == "isdr":
+        return "ISDR"
+    return f"P{int(port)}"
+
+
+WHOLE_CARD_LEASE_KEY = ""
+
+
+def is_raw_manage_lsi(apdu: bytes) -> bool:
+    """True for a MANAGE LSI command (ETSI TS 102 221 v18.4 clause 11.1.25: INS '7C', a proprietary class)."""
+    return len(apdu) >= 2 and (apdu[0] & 0x80) != 0 and apdu[1] == esim_ports.MANAGE_LSI_INS
+
+
+def parse_relay_port(value: Any) -> int | str | None:
+    """The "port" of a relay request: absent, a port number 0 to 31, or "isdr"."""
+    if isinstance(value, bool):
+        raise ValueError("port must be a number 0-31 or 'isdr'.")
+    return esim_ports.parse_esim_port(value)
+
+
 class _CardLeaseRegistry:
-    """One cooperative lease over the card behind this relay.
+    """Cooperative leases over the card behind this relay: the whole card, or one eSIM port of it.
 
     Two consumers driving one card interleave on the same logical
     channels and the same secure channel, which corrupts card state in a
@@ -85,49 +135,63 @@ class _CardLeaseRegistry:
     It is cooperative, not an access control: anyone holding the relay's
     bearer token can break it, and the relay refuses to grant one at all
     when it has no bearer token, where a lease would only look like
-    protection. One card means one lease, so this holds a single record
-    and needs no bound.
+    protection.
+
+    A card with logical secure element interfaces (ETSI TS 102 221 v18.4
+    clause 7.5) is shared by port: each eSIM port ("P<n>") and the ISD-R
+    view ("ISDR") has a lease of its own, so two consumers on two ports each
+    hold one (yggdrasim_common/esim_ports.py serialises their exchanges).
+    The whole-card lease ("") excludes every port lease held by another
+    token, and a port lease is refused while another token holds the whole
+    card. At most one record per key, and keys are bounded by the LSI range.
     """
 
     def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._lock = threading.Lock()
-        self._token = ""
-        self._holder = ""
-        # Who held it last, kept only so a renewal arriving after the
-        # lease lapsed can re-establish it with its attribution intact.
-        # Never reported: state() carries a holder only while held.
-        self._last_holder = ""
-        self._expires_at = 0.0
-        self._ttl_seconds = 0.0
+        self._records: dict[str, _LeaseRecord] = {}
+
+    def _record(self, key: str) -> _LeaseRecord:
+        record = self._records.get(key)
+        if record is None:
+            record = _LeaseRecord()
+            self._records[key] = record
+        return record
 
     def _expire_locked(self, now: float) -> None:
-        if len(self._token) > 0 and now >= self._expires_at:
-            self._clear_locked()
+        for record in self._records.values():
+            if len(record.token) > 0 and now >= record.expires_at:
+                record.clear()
 
-    def _clear_locked(self) -> None:
-        if len(self._holder) > 0:
-            self._last_holder = self._holder
-        self._token = ""
-        self._holder = ""
-        self._expires_at = 0.0
-        self._ttl_seconds = 0.0
+    def _held_locked(self) -> dict[str, _LeaseRecord]:
+        return {key: record for key, record in self._records.items() if len(record.token) > 0}
 
-    def _state_locked(self, now: float) -> CardLeaseState:
-        if len(self._token) == 0:
+    @staticmethod
+    def _state_of(record: _LeaseRecord | None, now: float) -> CardLeaseState:
+        if record is None or len(record.token) == 0:
             return CardLeaseState(held=False)
         return CardLeaseState(
             held=True,
-            holder=self._holder,
-            expires_in_seconds=max(0.0, self._expires_at - now),
-            ttl_seconds=self._ttl_seconds,
+            holder=record.holder,
+            expires_in_seconds=max(0.0, record.expires_at - now),
+            ttl_seconds=record.ttl_seconds,
         )
 
-    def state(self) -> CardLeaseState:
+    def state(self, key: str = WHOLE_CARD_LEASE_KEY) -> CardLeaseState:
         with self._lock:
             now = self._clock()
             self._expire_locked(now)
-            return self._state_locked(now)
+            return self._state_of(self._records.get(key), now)
+
+    def states(self) -> dict[str, CardLeaseState]:
+        """Every lease held now, by key."""
+        with self._lock:
+            now = self._clock()
+            self._expire_locked(now)
+            return {key: self._state_of(record, now) for key, record in sorted(self._held_locked().items())}
+
+    def _conflict(self, record: _LeaseRecord, now: float) -> CardLeaseConflict:
+        return CardLeaseConflict(record.holder, max(0.0, record.expires_at - now))
 
     def claim(
         self,
@@ -135,8 +199,9 @@ class _CardLeaseRegistry:
         holder: str,
         ttl_seconds: float = DEFAULT_LEASE_TTL_SECONDS,
         renew_token: str = "",
+        key: str = WHOLE_CARD_LEASE_KEY,
     ) -> str:
-        """Take or renew the lease and return its token.
+        """Take or renew the lease of *key* and return its token.
 
         Presenting the current token renews rather than collides, so a
         holder keeps the card by heartbeating instead of by asking for a
@@ -153,45 +218,77 @@ class _CardLeaseRegistry:
         with self._lock:
             now = self._clock()
             self._expire_locked(now)
-            if len(self._token) > 0:
-                if _token_compare(renew_token, self._token) is False:
-                    raise CardLeaseConflict(
-                        self._holder, max(0.0, self._expires_at - now)
-                    )
-            elif len(renew_token) > 0:
-                self._token = renew_token
-                self._holder = holder or self._last_holder
+            held = self._held_locked()
+            if key == WHOLE_CARD_LEASE_KEY:
+                for other_key, other in held.items():
+                    if other_key != key and _token_compare(renew_token, other.token) is False:
+                        raise self._conflict(other, now)
             else:
-                self._token = _generate_lease_token()
-                self._holder = holder
-            self._expires_at = now + ttl
-            self._ttl_seconds = ttl
-            return self._token
+                whole = held.get(WHOLE_CARD_LEASE_KEY)
+                if whole is not None and _token_compare(renew_token, whole.token) is False:
+                    raise self._conflict(whole, now)
+            record = self._record(key)
+            if len(record.token) > 0:
+                if _token_compare(renew_token, record.token) is False:
+                    raise self._conflict(record, now)
+            elif len(renew_token) > 0:
+                record.token = renew_token
+                record.holder = holder or record.last_holder
+            else:
+                record.token = _generate_lease_token()
+                record.holder = holder
+            record.expires_at = now + ttl
+            record.ttl_seconds = ttl
+            return record.token
 
-    def release(self, *, lease_token: str = "", force: bool = False) -> bool:
-        """Drop the lease. Returns False when none was held."""
+    def release(self, *, lease_token: str = "", force: bool = False, key: str = WHOLE_CARD_LEASE_KEY) -> bool:
+        """Drop the lease of *key*. Returns False when none was held."""
         with self._lock:
             now = self._clock()
             self._expire_locked(now)
-            if len(self._token) == 0:
+            record = self._records.get(key)
+            if record is None or len(record.token) == 0:
                 return False
-            if force is False and _token_compare(lease_token, self._token) is False:
-                raise CardLeaseConflict(self._holder, max(0.0, self._expires_at - now))
-            self._clear_locked()
+            if force is False and _token_compare(lease_token, record.token) is False:
+                raise self._conflict(record, now)
+            record.clear()
             return True
 
-    def authorize(self, presented: str) -> bool:
-        """True when the caller may reach the card.
+    def authorize(self, presented: str, key: str = WHOLE_CARD_LEASE_KEY) -> bool:
+        """True when the caller may reach the card (whole card) or the port *key* names.
 
         No lease held means the relay behaves exactly as it did before
         leases existed, which is what keeps every current consumer working.
+        The whole card needs every held lease; a port needs the whole-card
+        lease, when one is held, and its own.
         """
         with self._lock:
             now = self._clock()
             self._expire_locked(now)
-            if len(self._token) == 0:
-                return True
-            return _token_compare(presented, self._token)
+            held = self._held_locked()
+            if key == WHOLE_CARD_LEASE_KEY:
+                needed = list(held.values())
+            else:
+                needed = [record for record_key, record in held.items() if record_key in (WHOLE_CARD_LEASE_KEY, key)]
+            return all(_token_compare(presented, record.token) for record in needed)
+
+    def blocking_state(self, presented: str, key: str = WHOLE_CARD_LEASE_KEY) -> CardLeaseState:
+        """The lease that refuses *presented* for *key*, for the 409 answer."""
+        with self._lock:
+            now = self._clock()
+            self._expire_locked(now)
+            held = self._held_locked()
+            order = sorted(held.items(), key=lambda item: item[0] != key)
+            for record_key, record in order:
+                if key != WHOLE_CARD_LEASE_KEY and record_key not in (WHOLE_CARD_LEASE_KEY, key):
+                    continue
+                if _token_compare(presented, record.token) is False:
+                    return self._state_of(record, now)
+            return CardLeaseState(held=False)
+
+
+class RelayPortRefused(RuntimeError):
+    """A relayed request for an eSIM port this relay cannot serve; answered 409 with the reason."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,16 +435,25 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
         if normalized_path == APDU_RELAY_PATH:
             if self._enforce_authorization() is False:
                 return
-            if self._enforce_card_lease() is False:
+            request = self._ported_request_json()
+            if request is None:
                 return
-            self._handle_apdu_post()
+            self._handle_apdu_post(*request)
             return
         if normalized_path == APDU_RELAY_CARD_RESET_PATH:
             if self._enforce_authorization() is False:
                 return
+            request = self._ported_request_json()
+            if request is None:
+                return
+            self._handle_card_reset_post(*request)
+            return
+        if normalized_path == ENVELOPE_INJECTION_PATH and self.server.service.envelope_injection_offered:
+            if self._enforce_authorization() is False:
+                return
             if self._enforce_card_lease() is False:
                 return
-            self._handle_card_reset_post()
+            self._handle_envelope_post()
             return
         if normalized_path == CARD_LEASE_PATH:
             if self._enforce_authorization() is False:
@@ -454,13 +560,14 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
             )
         return False
 
-    def _enforce_card_lease(self) -> bool:
-        """Return True if the caller may reach the card, else send 409."""
+    def _enforce_card_lease(self, port: int | str | None = None) -> bool:
+        """Return True if the caller may reach the card (or *port* of it), else send 409."""
         service: HilBridgeApduRelayService = self.server.service
         presented = str(self.headers.get(CARD_LEASE_HEADER, "") or "").strip()
-        if service.lease.authorize(presented) is True:
+        key = lease_key_for_port(port)
+        if service.lease.authorize(presented, key) is True:
             return True
-        state = service.lease.state()
+        state = service.lease.blocking_state(presented, key)
         self._send_json_response(
             HTTPStatus.CONFLICT,
             {
@@ -470,6 +577,46 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
             },
         )
         return False
+
+    def _ported_request_json(self) -> tuple[dict[str, Any], int | str | None, float] | None:
+        """Read the body of a card request, its eSIM port and the lease for it.
+
+        Answers the error itself and returns None when the caller may not go
+        on. A body that cannot be read is checked against the whole-card
+        lease first, so a leased card answers 409 to it as it did before the
+        port existed; a port that cannot be parsed is a 400.
+        """
+        started_at = time.monotonic()
+        try:
+            request_json = self._read_request_json()
+        except _OversizedRequestBodyError as exc:
+            if self._enforce_card_lease() is False:
+                return None
+            self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)}, close_connection=True)
+            return None
+        except ValueError as exc:
+            if self._enforce_card_lease() is False:
+                return None
+            self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return None
+        try:
+            port = parse_relay_port(request_json.get("port"))
+        except ValueError as exc:
+            if self._enforce_card_lease() is False:
+                return None
+            self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return None
+        if self._enforce_card_lease(port) is False:
+            return None
+        return request_json, port, started_at
+
+    def _lease_port(self, request_json: dict[str, Any]) -> tuple[bool, str]:
+        """The lease key a lease request names, or sends 400 and returns (False, "")."""
+        try:
+            return True, lease_key_for_port(parse_relay_port(request_json.get("port")))
+        except ValueError as exc:
+            self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return False, ""
 
     def _lease_request_json(self) -> dict[str, Any] | None:
         """Read a lease request body, sending the error response itself."""
@@ -517,11 +664,15 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
                 HTTPStatus.BAD_REQUEST, {"error": "ttlSeconds must be a number."}
             )
             return
+        port_ok, lease_key = self._lease_port(request_json)
+        if port_ok is False:
+            return
         try:
             lease_token = service.lease.claim(
                 holder=holder,
                 ttl_seconds=ttl_seconds,
                 renew_token=renew_token,
+                key=lease_key,
             )
         except CardLeaseConflict as exc:
             self._send_json_response(
@@ -533,7 +684,7 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
                 },
             )
             return
-        payload = service.lease_payload()
+        payload = service.lease_payload(lease_key)
         payload["leaseToken"] = lease_token
         self._send_json_response(HTTPStatus.OK, payload)
 
@@ -544,8 +695,11 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
             return
         lease_token = str(request_json.get("leaseToken", "") or "").strip()
         force = bool(request_json.get("force", False))
+        port_ok, lease_key = self._lease_port(request_json)
+        if port_ok is False:
+            return
         try:
-            released = service.lease.release(lease_token=lease_token, force=force)
+            released = service.lease.release(lease_token=lease_token, force=force, key=lease_key)
         except CardLeaseConflict as exc:
             self._send_json_response(
                 HTTPStatus.CONFLICT,
@@ -556,7 +710,7 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
                 },
             )
             return
-        payload = service.lease_payload()
+        payload = service.lease_payload(lease_key)
         payload["released"] = released
         self._send_json_response(HTTPStatus.OK, payload)
 
@@ -581,21 +735,7 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
             raise ValueError("Request body must be a JSON object.")
         return request_json
 
-    def _handle_apdu_post(self) -> None:
-        started_at = time.monotonic()
-        try:
-            request_json = self._read_request_json()
-        except _OversizedRequestBodyError as exc:
-            self._send_json_response(
-                HTTPStatus.BAD_REQUEST,
-                {"error": str(exc)},
-                close_connection=True,
-            )
-            return
-        except ValueError as exc:
-            self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            return
-
+    def _handle_apdu_post(self, request_json: dict[str, Any], port: int | str | None, started_at: float) -> None:
         apdu_hex = str(request_json.get("apdu", "") or "").strip()
         session_id = str(request_json.get("sessionId", "") or "").strip()
         if len(apdu_hex) == 0:
@@ -609,7 +749,20 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            response_data, sw1, sw2 = self.server.service.exchange_apdu(apdu, session_id=session_id)
+            response_data, sw1, sw2 = self.server.service.exchange_apdu(apdu, session_id=session_id, port=port)
+        except RelayPortRefused as refused:
+            self.server.service.record_apdu_audit(
+                peer=self._peer_address(),
+                apdu=apdu,
+                response_data=b"",
+                sw1=0,
+                sw2=0,
+                started_at=started_at,
+                session_id=session_id,
+                error=str(refused),
+            )
+            self._send_json_response(HTTPStatus.CONFLICT, {"error": str(refused)})
+            return
         except Exception as exc:
             self.server.service.record_apdu_audit(
                 peer=self._peer_address(),
@@ -643,7 +796,9 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
             },
         )
 
-    def _handle_card_reset_post(self) -> None:
+    def _handle_envelope_post(self) -> None:
+        """POST /envelope: one ENVELOPE (SMS-PP DOWNLOAD) on the card of a live session (envelope_inject)."""
+        started_at = time.monotonic()
         try:
             request_json = self._read_request_json()
         except _OversizedRequestBodyError as exc:
@@ -656,14 +811,66 @@ class _ApduRelayHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
+        apdu_hex = str(request_json.get("apdu", "") or "").strip()
+        try:
+            apdu = bytes.fromhex(apdu_hex)
+        except ValueError as exc:
+            self._send_json_response(HTTPStatus.BAD_REQUEST, {"error": f"Invalid APDU hex: {exc}"})
+            return
+        service: HilBridgeApduRelayService = self.server.service
+        try:
+            payload = service.inject_envelope(apdu)
+        except EnvelopeInjectionRefused as refused:
+            service.record_apdu_audit(
+                peer=self._peer_address(),
+                apdu=apdu,
+                response_data=b"",
+                sw1=0,
+                sw2=0,
+                started_at=started_at,
+                session_id="envelope-injection",
+                error=refused.reason,
+            )
+            self._send_json_response(refused.http_status, {"error": refused.reason})
+            return
+        except Exception as exc:
+            service.record_apdu_audit(
+                peer=self._peer_address(),
+                apdu=apdu,
+                response_data=b"",
+                sw1=0,
+                sw2=0,
+                started_at=started_at,
+                session_id="envelope-injection",
+                error=str(exc),
+            )
+            self._send_json_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
+            return
+        service.record_apdu_audit(
+            peer=self._peer_address(),
+            apdu=apdu,
+            response_data=bytes.fromhex(str(payload.get("data", "") or "")),
+            sw1=int(str(payload.get("sw1", "00")), 16),
+            sw2=int(str(payload.get("sw2", "00")), 16),
+            started_at=started_at,
+            session_id="envelope-injection",
+            error="",
+        )
+        self._send_json_response(HTTPStatus.OK, payload)
 
+    def _handle_card_reset_post(self, request_json: dict[str, Any], port: int | str | None, started_at: float) -> None:
+        del started_at
         session_id = str(request_json.get("sessionId", "") or "").strip()
         boundary = str(request_json.get("boundary", "") or "").strip()
         try:
             payload = self.server.service.request_card_reset(
                 session_id=session_id,
                 boundary=boundary,
+                port=port,
             )
+        except RelayPortRefused as refused:
+            self._send_json_response(HTTPStatus.CONFLICT, {"error": str(refused)})
+            return
         except Exception as exc:
             self._send_json_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
             return
@@ -678,11 +885,13 @@ class HilBridgeApduRelayService:
         exchange_callback: Callable[[bytes], tuple[bytes, int, int]] | Callable[..., tuple[bytes, int, int]],
         status_callback: Callable[[], dict[str, Any]],
         card_reset_callback: Callable[[], dict[str, Any]] | Callable[..., dict[str, Any]] | None = None,
+        envelope_callback: Callable[[bytes], dict[str, Any]] | None = None,
     ) -> None:
         self._config = config
         self._exchange_callback = exchange_callback
         self._status_callback = status_callback
         self._card_reset_callback = card_reset_callback
+        self._envelope_callback = envelope_callback
         self._server: _ApduRelayHttpServer | None = None
         self._thread: threading.Thread | None = None
         self._peer_throttle = _PeerThrottle(
@@ -707,15 +916,36 @@ class HilBridgeApduRelayService:
     def lease_url(self) -> str:
         return self.base_url + CARD_LEASE_PATH
 
-    def lease_payload(self) -> dict[str, Any]:
-        """Describe the current lease without disclosing its token."""
-        state = self._lease.state()
-        return {
+    def lease_payload(self, key: str = WHOLE_CARD_LEASE_KEY) -> dict[str, Any]:
+        """Describe the lease of *key* (the whole card by default) without disclosing its token.
+
+        "ports" lists every eSIM port lease held now (P<n>, ISDR), present
+        only while one is held, so a payload of a relay whose consumers never
+        name a port reads as it always did.
+        """
+        state = self._lease.state(key)
+        payload: dict[str, Any] = {
             "held": state.held,
             "holder": state.holder,
             "ttlSeconds": state.ttl_seconds,
             "expiresInSeconds": round(state.expires_in_seconds, 3),
             "leaseSupported": len(self._config.auth_token) > 0,
+        }
+        if key != WHOLE_CARD_LEASE_KEY:
+            payload["key"] = key
+        ports = self._port_lease_states()
+        if len(ports) > 0:
+            payload["ports"] = ports
+        return payload
+
+    def _port_lease_states(self) -> dict[str, dict[str, Any]]:
+        return {
+            key: {
+                "holder": state.holder,
+                "expiresInSeconds": round(state.expires_in_seconds, 3),
+            }
+            for key, state in self._lease.states().items()
+            if key != WHOLE_CARD_LEASE_KEY
         }
 
     @property
@@ -743,6 +973,15 @@ class HilBridgeApduRelayService:
     @property
     def card_reset_url(self) -> str:
         return self.base_url + APDU_RELAY_CARD_RESET_PATH
+
+    @property
+    def envelope_url(self) -> str:
+        return self.base_url + ENVELOPE_INJECTION_PATH
+
+    @property
+    def envelope_injection_offered(self) -> bool:
+        """Whether POST /envelope exists here; the bridge's own guards decide each request."""
+        return self._envelope_callback is not None
 
     @property
     def expected_token(self) -> str:
@@ -824,6 +1063,8 @@ class HilBridgeApduRelayService:
         payload.setdefault("statusUrl", self.status_url)
         if self._card_reset_callback is not None:
             payload.setdefault("cardResetUrl", self.card_reset_url)
+        if self._envelope_callback is not None:
+            payload.setdefault("envelopeUrl", self.envelope_url)
         # Surface auth posture so SSH-tunnelled consumers can confirm
         # they're hitting a daemon that requires a token. We never
         # publish the token itself -- the fingerprint is enough for an
@@ -841,15 +1082,42 @@ class HilBridgeApduRelayService:
             "holder": lease.holder,
             "expiresInSeconds": round(lease.expires_in_seconds, 3),
         }
+        ports = self._port_lease_states()
+        if len(ports) > 0:
+            payload["cardLease"]["ports"] = ports
         return payload
 
-    def exchange_apdu(self, apdu: bytes, *, session_id: str = "") -> tuple[bytes, int, int]:
-        return self._exchange_callback(apdu, session_id=session_id)
+    def exchange_apdu(
+        self, apdu: bytes, *, session_id: str = "", port: int | str | None = None
+    ) -> tuple[bytes, int, int]:
+        """Hand *apdu* to the card side, for eSIM *port* when one is named.
 
-    def request_card_reset(self, *, session_id: str = "", boundary: str = "") -> dict[str, Any]:
+        Without a port the callback is called as it always was. A raw
+        MANAGE LSI is refused here for a port, as the card session refuses
+        it (esim_ports.RAW_MANAGE_LSI_REFUSAL): the port is the card
+        session's to select.
+        """
+        if port is None:
+            return self._exchange_callback(apdu, session_id=session_id)
+        if is_raw_manage_lsi(bytes(apdu)):
+            raise RelayPortRefused(esim_ports.RAW_MANAGE_LSI_REFUSAL)
+        return self._exchange_callback(apdu, session_id=session_id, port=port)
+
+    def inject_envelope(self, apdu: bytes) -> dict[str, Any]:
+        if self._envelope_callback is None:
+            raise RuntimeError("ENVELOPE injection is not offered by this relay.")
+        return self._envelope_callback(apdu)
+
+    def request_card_reset(
+        self, *, session_id: str = "", boundary: str = "", port: int | str | None = None
+    ) -> dict[str, Any]:
         if self._card_reset_callback is None:
             raise RuntimeError("Card reset control is not enabled.")
         normalized_boundary = str(boundary or "").strip()
+        if port is not None:
+            # A reset of one eSIM port is reset LSE on its LSI (ETSI TS 102 221
+            # v18.4 clause 11.1.25), not a reset of the card.
+            return self._card_reset_callback(session_id=session_id, boundary=normalized_boundary, port=port)
         if len(normalized_boundary) == 0:
             # Keep the historical call shape for plain reset requests so
             # backends that only take a session id stay callable.

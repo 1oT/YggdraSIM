@@ -1,0 +1,3 @@
+[submodule "external/urdos"]
+	path = external/urdos
+	url = https://github.com/hampushellsberg-dev/UrdOS.git

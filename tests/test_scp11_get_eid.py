@@ -22,8 +22,9 @@ from tests.local_smdp_card_support import (
     ScriptedEuicc,
 )
 
-# The one STORE DATA of ES10 GetEID: last block, BER-TLV, case 4, the request of SGP.22 v3.1 §5.7.20.
-GET_EID_APDU = bytes.fromhex("80E2910006BF3E035C015A")
+# The one STORE DATA of ES10 GetEID: last block, BER-TLV, case 4, the request of SGP.22 v3.1 §5.7.20,
+# Le '00' (clause 5.7.2 Table 47).
+GET_EID_APDU = bytes.fromhex("80E2910006BF3E035C015A00")
 GOOD_ANSWER = bytes.fromhex("BF3E125A10" + TEST_EID)
 
 

@@ -64,6 +64,27 @@ class ApduRecorderUnitTests(unittest.TestCase):
             elapsed_ms=1.5,
         )
 
+    def test_a_row_carries_the_esim_port_and_the_lsi_operation(self) -> None:
+        # yggdrasim_common/esim_ports.py sets both on the raw connection before each exchange.
+        class _Card:
+            def transmit(self, apdu):
+                return [], 0x90, 0x00
+
+        card = self.mod.wrap_connection(_Card(), source="test")
+        seen: list[Any] = []
+        unsubscribe = self.mod.get_recorder().subscribe(seen.append)
+        try:
+            card.transmit([0x80, 0xF2, 0x00, 0x0C, 0x00])
+            card._yggdrasim_esim_port = 2
+            card._yggdrasim_lsi_op = "select LSI"
+            card.transmit([0x80, 0x7C, 0x00, 0x02])
+        finally:
+            unsubscribe()
+        self.assertEqual([(row.port, row.lsi_op) for row in seen], [(None, ""), (2, "select LSI")])
+        self.assertEqual(seen[1].to_json()["port"], 2)
+        self.assertEqual(seen[1].to_json()["lsi_op"], "select LSI")
+        self.assertIsNone(self._make_exchange().to_json()["port"])
+
     def test_get_recorder_returns_singleton(self) -> None:
         first = self.mod.get_recorder()
         second = self.mod.get_recorder()

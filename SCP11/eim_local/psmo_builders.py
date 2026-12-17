@@ -29,6 +29,9 @@ and match what ``SIMCARD/sgp.py`` accepts on the execute side:
     updateEim                   AA
     listEim                     AB
 
+A card's own alternatives under PRIVATE-class tags (``private_alternatives``)
+are built by the same two functions from that module's rows.
+
 This module deliberately carries its own minimal DER helpers rather than
 importing from ``SIMCARD``; the eIM side has no other dependency on the
 card simulator and keeping it that way lets the package tooling run
@@ -44,6 +47,7 @@ from cryptography import x509 as crypto_x509
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 
+from SCP11.eim_local import private_alternatives
 from SCP11.shared.ber_tlv import retag_sequence
 from SCP11.shared.iccid import encode_ef_iccid
 
@@ -246,9 +250,15 @@ def _psmo_unset_fallback_attribute(spec: dict[str, Any]) -> bytes:
 
 
 def _psmo_set_default_dp_address(spec: dict[str, Any]) -> bytes:
+    # SGP.32 v1.3 §5.9.25: an empty defaultDpAddress removes the default SM-DP+ address, so the
+    # empty string goes out only when the spec names the removal.
     address = str(spec.get("default_dp_address") or "").strip()
+    if spec.get("remove"):
+        if len(address) > 0:
+            raise PsmoBuildError("setDefaultDpAddress takes 'default_dp_address' or 'remove', not both.")
+        return _tlv("BF65", _tlv("80", b""))
     if len(address) == 0:
-        raise PsmoBuildError("setDefaultDpAddress needs 'default_dp_address'.")
+        raise PsmoBuildError("setDefaultDpAddress needs 'default_dp_address', or 'remove' to remove the address.")
     if len(address) > 128:
         raise PsmoBuildError("setDefaultDpAddress address cannot exceed 128 characters.")
     return _tlv("BF65", _tlv("80", _utf8(address)))
@@ -362,15 +372,42 @@ ECO_OPERATIONS: dict[str, Any] = {
 }
 
 
+# --- private alternatives (SGP.32 v1.3 is EXTENSIBILITY IMPLIED) -------------
+#
+# A card's own PSMOs and eCOs under PRIVATE-class tags are rows of the tables in
+# ``private_alternatives``. PSMO_OPERATIONS and ECO_OPERATIONS stay SGP.32's
+# (the simulator dispatches each of them); build_psmo and build_eco reach a
+# private row when the name is none of those, so everything that builds
+# through them (the queue, the package lint, the package import) builds it too.
+
+
+def _private(operation: str, kind: str) -> Any:
+    found = private_alternatives.by_operation(operation)
+    list_kind = private_alternatives.LIST_PSMO if kind == "PSMO" else private_alternatives.LIST_ECO
+    if found is None or found[1].list_kind != list_kind:
+        return None
+    alternative = found[1]
+
+    def build(spec: dict[str, Any]) -> bytes:
+        try:
+            return private_alternatives.encode_command(alternative, spec)
+        except private_alternatives.PrivateAlternativeError as error:
+            raise PsmoBuildError(f"{alternative.name}: {error}") from error
+
+    return build
+
+
 def _build(table: dict[str, Any], spec: dict[str, Any], *, kind: str) -> bytes:
     if not isinstance(spec, dict):
         raise PsmoBuildError(f"{kind} entry must be a mapping, got {type(spec).__name__}.")
     operation = str(spec.get("operation") or "").strip().lower()
     if len(operation) == 0:
         raise PsmoBuildError(f"{kind} entry needs an 'operation' field.")
-    builder = table.get(operation)
+    builder = table.get(operation) or _private(operation, kind)
     if builder is None:
-        known = ", ".join(sorted(table))
+        private = [alt.operation for _module, alt in private_alternatives.alternatives(
+            private_alternatives.LIST_PSMO if kind == "PSMO" else private_alternatives.LIST_ECO)]
+        known = ", ".join([*sorted(table), *private])
         raise PsmoBuildError(f"Unknown {kind} operation {operation!r}. Known: {known}.")
     return builder(spec)
 

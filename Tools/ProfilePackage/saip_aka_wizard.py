@@ -512,8 +512,9 @@ def apply_aka_configuration(
         sqn_init_hex=sqn_init_hex,
     )
 
+    # The AKA PE keeps its identification, as every other PE does
+    # (saip_pe_identification): the edit adds no PE.
     pes._process_pelist()
-    pes.renumber_identification()
 
     out_document = build_decoded_document_from_sequence(
         pes,

@@ -35,7 +35,7 @@ from .saip_dgi_decode import (
     describe_bearer_description as _dgi_describe_bearer_description,
     describe_transport_level as _dgi_describe_transport_level,
 )
-from .lint_engine import SaipProfileLinter
+from .lint_engine import LintReport, SaipProfileLinter
 from .saip_profile_scaffold import (
     build_scaffold_profile_document,
     build_scaffold_profile_document_from_menu_ids,
@@ -177,6 +177,7 @@ class ProfilePackageShell:
         self._startup_profiles = self.bridge.list_default_profiles()
         self.prompt = f"\n{ShellStyle.BLUE}[SAIP Tool] > {ShellStyle.END}"
         self._commands: dict[str, Callable[[str], None]] = {
+            "AUTOLINT": self._cmd_autolint,
             "CHECK": self._cmd_check,
             "DUMP": self._cmd_dump,
             "ENCODE-JSON": self._cmd_encode_json,
@@ -2234,25 +2235,13 @@ class ProfilePackageShell:
         return _dgi_decode_other_address(value_bytes)
 
     def _decode_oid(self, value_bytes: bytes) -> str | None:
-        if len(value_bytes) == 0:
-            return None
+        """Dotted form of OBJECT IDENTIFIER contents, None when they do not decode (ITU-T X.690 (02/2021) §8.19)."""
+        from SCP11.shared.ber_tlv import decode_object_identifier
 
-        first_value = value_bytes[0]
-        if first_value < 40:
-            arcs = [0, first_value]
-        elif first_value < 80:
-            arcs = [1, first_value - 40]
-        else:
-            arcs = [2, first_value - 80]
-        current_value = 0
-        for octet in value_bytes[1:]:
-            current_value = (current_value << 7) | (octet & 0x7F)
-            if octet & 0x80 == 0:
-                arcs.append(current_value)
-                current_value = 0
-        if current_value != 0:
+        try:
+            return decode_object_identifier(value_bytes)
+        except ValueError:
             return None
-        return ".".join(str(arc) for arc in arcs)
 
     def _ber_tag_name(
         self,
@@ -2592,6 +2581,8 @@ class ProfilePackageShell:
         print("  STATUS                     Show the active profile selection and transcode output directory.")
         print("  PROFILE-DIR [dir]          Show or set the default profile directory used by `USE` and tab completion.")
         print("  TRANSCODE-DIR [dir]        Show or set the default INSPECT save directory.")
+        print("  AUTOLINT [ON|OFF]          Show or set (saved) whether USE prints a one-line lint summary.")
+        print("                             Off by default; INSPECT and OPEN lint in the editor on open and on save.")
         print("  TOOL [command]             Show or override the saip-tool executable command.")
         print("  INFO [APPS]                Run `info` and optionally include `--apps`.")
         print("  TREE                       Run `tree`.")
@@ -2611,7 +2602,8 @@ class ProfilePackageShell:
         print("  INSPECT                    Open a split Textual UI: JSON outline + editor (left) and DER hex (right);")
         print("                             F3 inserts blank PE blocks from pySim templates (before end PE).")
         print("                             Bottom split: left = live selection/whole-profile decode (F4),")
-        print("                             right = live lint; F7 cycles theme (saved). JSON↔DER uses nearest { }/[ ] value.")
+        print("                             right = lint, run on open and on every save (F10 switches it; saved);")
+        print("                             F7 cycles theme (saved). JSON↔DER uses nearest { }/[ ] value.")
         print("                             Full-terminal layout using terminal-native styling; Ctrl+S or F2 save, Ctrl+Q quit.")
         print("  TUI                        Short alias for INSPECT.")
         print("                             Legacy alias: TRANSCODE-TUI.")
@@ -2930,7 +2922,8 @@ class ProfilePackageShell:
     def _cmd_help_edit(self, _arg: str) -> None:
         print(f"\n{ShellStyle.BOLD}Profile editing -- reference{ShellStyle.END}")
         print("  INSPECT (alias TUI) launches a Textual editor with JSON outline + DER hex +")
-        print("  live lint + a read-only decoded viewer. All mutations re-encode DER on save (Ctrl+S).")
+        print("  lint + a read-only decoded viewer. All mutations re-encode DER on save (Ctrl+S).")
+        print("  The profile is linted when it opens and on every save; the F10 pane menu switches that.")
         print("  The decoded pane is a pure viewer in v1 -- structured field / service-table /")
         print("  raw-hex editing has moved to the V2 GUI (see guides/ARCHITECTURE.md).")
         print("")
@@ -3034,13 +3027,51 @@ class ProfilePackageShell:
         )
 
     def _cmd_use(self, arg: str) -> None:
+        self._select_input(arg)
+        if self.bridge.auto_lint:
+            self._print_auto_lint_summary()
+
+    def _select_input(self, arg: str) -> Path:
         selected = self.bridge.set_input_file(arg)
         print(f"{ShellStyle.GREEN}[+] Active profile package: {selected}{ShellStyle.END}")
         self._maybe_prompt_for_token_sidecar(Path(selected))
+        return selected
+
+    def _cmd_autolint(self, arg: str) -> None:
+        value = arg.strip().upper()
+        if len(value) == 0:
+            state = "on" if self.bridge.auto_lint else "off"
+            print(f"{ShellStyle.CYAN}[*] AUTOLINT is {state}.{ShellStyle.END}")
+            return
+        if value not in ("ON", "OFF"):
+            raise ValueError("Usage: AUTOLINT [ON|OFF]")
+        enabled = self.bridge.set_auto_lint(value == "ON")
+        state = "on: USE prints a lint summary" if enabled else "off"
+        print(f"{ShellStyle.GREEN}[+] AUTOLINT {state} (saved).{ShellStyle.END}")
+
+    def _print_auto_lint_summary(self) -> None:
+        """One line with the lint score and counts of the active package; never raises."""
+        try:
+            _linter, report_obj = self._lint_active_input(strict_mode=False)
+            report_dict = report_obj.to_dict()
+            summary = report_dict.get("summary") or {}
+            score = report_dict.get("score")
+        except Exception as error:
+            detail = str(error).strip() or error.__class__.__name__
+            print(f"{ShellStyle.WARNING}[*] Lint skipped: {detail}{ShellStyle.END}")
+            return
+        print(
+            f"{ShellStyle.CYAN}[*] Lint: score {score} | "
+            f"FAIL {int(summary.get('fail', 0) or 0)} | "
+            f"WARN {int(summary.get('warn', 0) or 0)} | "
+            f"INFO {int(summary.get('info', 0) or 0)} "
+            f"(LINT lists the findings){ShellStyle.END}"
+        )
 
     def _cmd_open(self, arg: str) -> None:
         if len(arg.strip()) > 0:
-            self._cmd_use(arg)
+            # The editor lints the package when it opens it.
+            self._select_input(arg)
             if self._preflight_prepared_input(Path(self.bridge.current_input_file)):
                 self._cmd_inspect("")
             return
@@ -7080,17 +7111,10 @@ class ProfilePackageShell:
                 continue
             raise ValueError(self._LINT_USAGE)
 
-        decoded_document = self.bridge.build_decoded_dump_document("all_pe")
-        check_result = self.bridge.run_current(["check"])
-        current_profile = self.bridge.get_input_file()
-        linter = SaipProfileLinter(strict=strict_mode)
-        report_obj = linter.lint_decoded_document(
-            decoded_document=decoded_document,
-            profile_label=str(current_profile),
-            check_return_code=check_result.returncode,
-            check_stderr=check_result.stderr,
-            metadata=metadata_payload,
-            metadata_path=str(metadata_path) if metadata_path is not None else None,
+        linter, report_obj = self._lint_active_input(
+            strict_mode=strict_mode,
+            metadata_payload=metadata_payload,
+            metadata_path=metadata_path,
         )
         if min_score is not None or fail_on_warn or len(gate_prefixes) > 0 or len(gate_codes) > 0:
             linter.evaluate_gate(
@@ -7118,6 +7142,27 @@ class ProfilePackageShell:
         if enforce and isinstance(gate_data, dict):
             if bool(gate_data.get("passed", False)) is False:
                 raise SystemExit(2)
+
+    def _lint_active_input(
+        self,
+        *,
+        strict_mode: bool,
+        metadata_payload: dict | None = None,
+        metadata_path: Path | None = None,
+    ) -> tuple[SaipProfileLinter, LintReport]:
+        decoded_document = self.bridge.build_decoded_dump_document("all_pe")
+        check_result = self.bridge.run_current(["check"])
+        current_profile = self.bridge.get_input_file()
+        linter = SaipProfileLinter(strict=strict_mode)
+        report_obj = linter.lint_decoded_document(
+            decoded_document=decoded_document,
+            profile_label=str(current_profile),
+            check_return_code=check_result.returncode,
+            check_stderr=check_result.stderr,
+            metadata=metadata_payload,
+            metadata_path=str(metadata_path) if metadata_path is not None else None,
+        )
+        return linter, report_obj
 
     def _cmd_split(self, arg: str) -> None:
         command = ["split"]

@@ -17,8 +17,7 @@ Design rules honoured here:
   without dragging in the GUI optional dependencies.
 * Tokens are only ever held inside a ``GuiServerConfig`` for the
   duration of a process. They are never written to disk by this module
-  (the operator supplies a token file or an env var); see
-  ``V2_UNIVERSAL_GUI_PLAN.md`` §9.2 for the security posture.
+  (the operator supplies a token file or an env var).
 * Unknown env values fall back to documented defaults with a single
   ``_LOGGER.warning`` so a typo does not silently escalate privileges.
 """
@@ -36,7 +35,7 @@ from typing import Any, Optional
 _LOGGER = logging.getLogger(__name__)
 
 
-# --- env-flag names (mirrors V2_UNIVERSAL_GUI_PLAN §10) ------------------
+# --- env-flag names (registered in yggdrasim_common/env_flags.py) ---------
 
 ENV_GUI_HOST = "YGGDRASIM_GUI_HOST"
 ENV_GUI_PORT = "YGGDRASIM_GUI_PORT"

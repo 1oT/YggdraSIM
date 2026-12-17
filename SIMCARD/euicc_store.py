@@ -8,7 +8,7 @@ import os
 from typing import Any
 
 from SIMCARD.etsi_fs import apply_security_domain_config
-from SIMCARD.state import SimCardState, SimEimEntry, SimEuiccPackageResultEntry
+from SIMCARD.state import SimCardState, SimEimEntry, SimEuiccPackageResultEntry, SimMepConfig
 from yggdrasim_common.inventory_crypto import read_secret_json_file, write_secret_json_file
 
 STORE_VERSION = 1
@@ -116,6 +116,51 @@ def load_euicc_store_into_state(store_path: str, state: SimCardState) -> bool:
 
 
 def _serialize_state(state: SimCardState) -> dict[str, Any]:
+    payload = _serialize_state_fields(state)
+    # The MEP capability (SIMCARD/lse_base.py) is kept only while it is on, so a
+    # single-interface card's store is what it was before MEP existed.
+    if state.mep.enabled():
+        payload["mep"] = mep_config_payload(state.mep)
+    return payload
+
+
+def mep_config_payload(config: SimMepConfig) -> dict[str, Any]:
+    """The persisted form of ``SimMepConfig`` (key ``"mep"`` of the eUICC store)."""
+    return {
+        "modes": [int(mode) & 0xFF for mode in config.modes],
+        "highest_lsi": int(config.highest_lsi),
+        "enabled_max": int(config.enabled_max),
+        "nad": bool(config.nad),
+        "lsi_used_without_pps": bool(config.lsi_used_without_pps),
+        "strict_isdr_port": bool(config.strict_isdr_port),
+        "multi_profile_state": str(config.multi_profile_state),
+        "a2_refresh_command_error": bool(config.a2_refresh_command_error),
+    }
+
+
+def apply_mep_config_payload(state: SimCardState, raw: Any) -> None:
+    """Read ``mep_config_payload``'s form into ``state.mep``; anything malformed leaves MEP off."""
+    if isinstance(raw, dict) is False:
+        state.mep = SimMepConfig()
+        return
+    modes = [int(mode) for mode in raw.get("modes", []) if isinstance(mode, int) and mode in (1, 2, 3)]
+    config = SimMepConfig(modes=list(dict.fromkeys(modes)))
+    for name in ("highest_lsi", "enabled_max"):
+        value = raw.get(name)
+        if isinstance(value, int) and 0 <= value <= 0x1F:
+            setattr(config, name, value)
+    for name in ("lsi_used_without_pps", "strict_isdr_port", "a2_refresh_command_error"):
+        value = raw.get(name)
+        if isinstance(value, bool):
+            setattr(config, name, value)
+    if str(raw.get("multi_profile_state", "")) in ("enabled", "disabled"):
+        config.multi_profile_state = str(raw.get("multi_profile_state"))
+    # The facade carries no NAD byte, so NAD indication stays off.
+    config.nad = False
+    state.mep = config
+
+
+def _serialize_state_fields(state: SimCardState) -> dict[str, Any]:
     return {
         "store_version": STORE_VERSION,
         "eid": str(state.eid).strip().upper(),
@@ -411,6 +456,8 @@ def apply_euicc_state_payload(
         state.euicc_private_key_pem = _hex_bytes(payload.get("euicc_private_key_pem_hex"), fallback=b"")
     if "conformance_strict" in payload:
         state.conformance_strict = payload.get("conformance_strict") is True
+    if "mep" in payload:
+        apply_mep_config_payload(state, payload.get("mep"))
     raw_ci_certificates = payload.get("ci_certificates_der_hex")
     if isinstance(raw_ci_certificates, list):
         state.ci_certificates = [

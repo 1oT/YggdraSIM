@@ -98,7 +98,10 @@ def test_debug_trace_carries_every_byte(monkeypatch: pytest.MonkeyPatch) -> None
     # Three STORE DATA blocks per segment, each with its command bytes.
     blocks = [line for line in lines if "] > 80E2" in line]
     assert len(blocks) == 6
-    sent = "".join(line.split("> ", 1)[1][10:] for line in blocks)
+    commands = [line.split("> ", 1)[1] for line in blocks]
+    # Every block carries Le '00' (SGP.22 v3.1 clause 5.7.2 Table 47).
+    assert all(command.endswith("00") for command in commands)
+    sent = "".join(command[10:-2] for command in commands)
     assert sent == (SEGMENT.hex().upper()) * 2
     assert "\x1b" not in "".join(lines)
     assert len(text) > 0

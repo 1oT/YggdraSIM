@@ -98,6 +98,80 @@ class ProfilePackageShellTests(unittest.TestCase):
         self.assertIn("Active profile package", text)
         self.assertIn(str(selected_path), text)
 
+    def _auto_lint_profile(self) -> Path:
+        selected_path = self.shell.bridge.workspace_root / "Workspace" / "SAIP" / "profile" / "picked.der"
+        selected_path.parent.mkdir(parents=True, exist_ok=True)
+        selected_path.write_bytes(b"\x01\x02")
+        return selected_path
+
+    @staticmethod
+    def _fake_lint_report() -> mock.Mock:
+        report = mock.Mock()
+        report.to_dict.return_value = {
+            "score": 91,
+            "summary": {"pass": 6, "warn": 3, "fail": 1, "info": 0},
+        }
+        return report
+
+    def test_autolint_is_off_by_default_and_use_prints_no_summary(self) -> None:
+        selected_path = self._auto_lint_profile()
+        with contextlib.redirect_stdout(io.StringIO()) as captured:
+            with mock.patch.object(self.shell, "_lint_active_input") as mocked_lint:
+                self.shell._cmd_autolint("")
+                self.shell._cmd_use(str(selected_path))
+
+        mocked_lint.assert_not_called()
+        self.assertIn("AUTOLINT is off", captured.getvalue())
+        self.assertNotIn("Lint:", captured.getvalue())
+
+    def test_autolint_on_is_saved_and_use_prints_the_summary(self) -> None:
+        selected_path = self._auto_lint_profile()
+        with contextlib.redirect_stdout(io.StringIO()) as captured:
+            self.shell._exec_line("AUTOLINT on")
+            with mock.patch.object(
+                self.shell,
+                "_lint_active_input",
+                return_value=(mock.Mock(), self._fake_lint_report()),
+            ) as mocked_lint:
+                self.shell._cmd_use(str(selected_path))
+
+        mocked_lint.assert_called_once_with(strict_mode=False)
+        text = captured.getvalue()
+        self.assertIn("AUTOLINT on", text)
+        self.assertIn("Lint: score 91 | FAIL 1 | WARN 3 | INFO 0", text)
+        reloaded = ProfilePackageShell(workspace_root=self.shell.bridge.workspace_root)
+        self.assertTrue(reloaded.bridge.auto_lint)
+
+    def test_autolint_summary_failure_is_reported_and_not_raised(self) -> None:
+        selected_path = self._auto_lint_profile()
+        self.shell.bridge.set_auto_lint(True)
+        with contextlib.redirect_stdout(io.StringIO()) as captured:
+            with mock.patch.object(
+                self.shell,
+                "_lint_active_input",
+                side_effect=ValueError("not a profile package"),
+            ):
+                succeeded = self.shell._exec_line(f"USE {selected_path}")
+
+        self.assertTrue(succeeded)
+        self.assertIn("[*] Lint skipped: not a profile package", captured.getvalue())
+
+    def test_autolint_rejects_other_arguments(self) -> None:
+        with self.assertRaises(ValueError):
+            self.shell._cmd_autolint("maybe")
+        self.assertFalse(self.shell.bridge.auto_lint)
+
+    def test_open_with_argument_leaves_the_lint_to_the_editor(self) -> None:
+        selected_path = self._auto_lint_profile()
+        self.shell.bridge.set_auto_lint(True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(self.shell, "_lint_active_input") as mocked_lint:
+                with mock.patch.object(self.shell, "_cmd_inspect") as mocked_inspect:
+                    self.shell._cmd_open(str(selected_path))
+
+        mocked_inspect.assert_called_once_with("")
+        mocked_lint.assert_not_called()
+
     def test_exec_line_dispatches_tui_command(self) -> None:
         recorded: list[str] = []
         self.shell._commands["TUI"] = lambda argument: recorded.append(argument)
@@ -720,9 +794,10 @@ class ProfilePackageShellTests(unittest.TestCase):
         self.assertEqual(selected, actual_profile)
 
     def test_cmd_inspect_reports_invalid_profile_asn1_with_context(self) -> None:
-        workspace_root = Path(__file__).resolve().parents[1]
-        shell = ProfilePackageShell(workspace_root=workspace_root)
-        with tempfile.TemporaryDirectory(dir=workspace_root) as temp_dir:
+        # The setUp shell's temporary workspace: set_input_file saves the
+        # bridge's configuration there, not in the checkout's Workspace.
+        shell = self.shell
+        with tempfile.TemporaryDirectory(dir=shell.bridge.workspace_root) as temp_dir:
             invalid_profile = Path(temp_dir) / "invalid_profile.der"
             invalid_profile.write_bytes(b"\xDE\xAD\xBE\xEF")
             shell.bridge.set_input_file(str(invalid_profile))

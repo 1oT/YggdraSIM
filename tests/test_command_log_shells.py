@@ -402,3 +402,27 @@ def test_suci_and_saip_shells_take_the_flag_off(tmp_path) -> None:
             shell._exec_line(f'STATUS now --log "{path}"')
         assert seen == [("now", "1")], name
         assert path.is_file(), name
+
+
+def test_scp03_writes_no_file_under_a_web_request_refusal(tmp_path) -> None:
+    # The GUI's Run script runs the batch under refuse_command_logs, so a line
+    # read from a RUN file cannot write a file on the server host either.
+    from yggdrasim_common.command_log import refuse_command_logs
+
+    shell = _scp03_shell()
+    seen: list[str] = []
+    shell.commands = {"SELECT": seen.append, "TRACE": shell._handle_trace}
+    log_path = tmp_path / "select.log"
+    trace_path = tmp_path / "trace.log"
+    terminal = io.StringIO()
+    with contextlib.redirect_stdout(terminal):
+        with refuse_command_logs("read from a terminal command line only."):
+            shell._exec_line(f'SELECT 3F00 --log "{log_path}"')
+            shell._exec_line(f'TRACE START "{trace_path}"')
+        shell._exec_line("SELECT 7FFF")
+
+    assert seen == ["7FFF"]
+    assert not log_path.exists()
+    assert not trace_path.exists()
+    assert shell._active_trace_log() is None
+    assert terminal.getvalue().count("terminal command line only") == 2

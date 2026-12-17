@@ -376,6 +376,10 @@ class SimProfileEntry:
     # notification_address; an empty list means metadata without the object, so no
     # Notification is generated.
     notification_configuration: list[tuple[int, str]] | None = None
+    # The eSIM Port the Profile is enabled on under Multiple Enabled Profiles
+    # (SGP.22 v3.1 §2.12; enabledOnEsimPort '9F24', §5.7.15); None for a disabled
+    # Profile and on a single-interface card.
+    esim_port: int | None = None
 
 
 @dataclass
@@ -484,6 +488,10 @@ class SimSgpSession:
     # CERT.DPauth.SIG (SGP.22 v3.1 §5.7.5), so PrepareDownload verifies against this chain.
     smdp_other_certificates: list[bytes] = field(default_factory=list)
     session_open: bool = False
+    # SGP.32 v1.2 §5.9.6: granted at AuthenticateServer when immediate Profile enabling is
+    # activated, CtxParams1 has no MatchingID and the server's OID and FQDN are the default
+    # SM-DP+ data; ES10b.ImmediateEnable reads it after the installation.
+    immediate_enable_granted: bool = False
     prepare_download_done: bool = False
     pending_bpp_segments: list[bytes] = field(default_factory=list)
     install_command_id: int = 0
@@ -574,6 +582,15 @@ class SimScp80SecurityConfig:
     tar: str = "B00000"
     key_enc: bytes = bytes.fromhex("1111111111111111")
     key_mac: bytes = bytes.fromhex("1111111111111111")
+    # The counter of the last Command Packet taken under a checking SPI (TS
+    # 102 225 v19 clause 5.1.4); held for the card's life in this process.
+    counter: int = 0
+    # A low counter answered with the unsecured '06' (Unidentified security
+    # error, CNTR zero, no CC, nothing ciphered) where Table 5 gives '02'
+    # (CNTR low), as a card that cannot secure its PoR does under clause 4.1
+    # rule 4. Off: '02'. The shared engine also takes it from
+    # YGGDRASIM_SIM_OTA_LOW_COUNTER_06.
+    low_counter_unsecured_06: bool = False
 
 
 @dataclass
@@ -616,17 +633,25 @@ class SimToolkitState:
     battery_state: int = 0
     access_technology: int = 0
     terminal_profile: bytes = b""
-    terminal_capabilities: list[bytes] = field(default_factory=list)
-    # ETSI TS 102 221 §11.1.19 Terminal Capability decoded fields
-    # (round 13). Each TERMINAL CAPABILITY APDU carries a sequence
-    # of optional TLVs; the latest decoded values are latched here
-    # so an applet / test can introspect terminal support without
-    # walking the raw blob list.
+    # The last TERMINAL CAPABILITY data field as sent; the decoded values follow.
+    terminal_capability: bytes = b""
+    # ETSI TS 102 221 v18.4 clause 11.1.19 Terminal Capability decoded
+    # fields. Each TERMINAL CAPABILITY APDU carries the objects of the
+    # template 'A9' (clause 11.1.19.2); the latest decoded values are
+    # latched here so an applet / test can introspect terminal support
+    # without walking the raw blob list, and cleared at card reset.
+    #   terminal_extended_logical_channels: stays 0; clause 11.1.19.2.2
+    #     has the UICC read every '81' as if it had zero length.
+    #   terminal_extended_logical_channels_declared: an '81' arrived in
+    #     this card session, at any length (clause 11.1.19.2.2).
+    #   terminal_euicc_capabilities / terminal_sgp32_euicc_capabilities:
+    #     '83' (GSMA SGP.22) and '84' (GSMA SGP.32), clause 11.1.19.2.4.
     terminal_power_supply: int = 0
     terminal_extended_logical_channels: int = 0
+    terminal_extended_logical_channels_declared: bool = False
     terminal_additional_interfaces: bytes = b""
     terminal_euicc_capabilities: bytes = b""
-    terminal_eutran_secure_channel: bytes = b""
+    terminal_sgp32_euicc_capabilities: bytes = b""
     envelope_history: list[bytes] = field(default_factory=list)
     last_terminal_response: bytes = b""
     bootstrap_initialized: bool = False
@@ -1059,6 +1084,64 @@ class SimGbaKeyMaterial:
 
 
 @dataclass
+class SimMepConfig:
+    """The simulated eUICC's Multiple Enabled Profiles capability (SGP.22 v3.1 §2.12).
+
+    Off while ``modes`` is empty: the card is a single-interface card, its ATR
+    offers no LSIs and MANAGE LSI is not an instruction it knows. On, the ATR
+    sets b8 and b1 of the first tBi after T = 15 (ETSI TS 102 221 v18.4 §6.3.3,
+    Table 6.7) and the card answers MANAGE LSI (§11.1.25).
+
+    - ``modes``: the MEP modes the eUICC supports, '01' MEP-A1, '02' MEP-A2,
+      '03' MEP-B (SGP.22 v3.1 §3.4.1.1, Table 6d), in the order the configure
+      LSIs answer lists them ("in arbitrary order", Table 6e).
+    - ``highest_lsi``: the highest LSI the card offers (at most '1F', TS 102 221
+      v18.4 §7.5); ``enabled_max``: how many Profiles it can hold enabled.
+    - ``nad``: LSI indication by the NAD byte (Table 11.34d). The facade has no
+      NAD, so it stays off.
+    - ``lsi_used_without_pps``: take LSIs as indicated for every card session in
+      place of the PPS2 a PC/SC-shaped facade cannot carry (§7.5).
+    - ``strict_isdr_port``: under MEP-B, refuse ES10 on a port without a
+      TERMINAL PROFILE in its LSE session.
+    - ``multi_profile_state``: the profileState GetProfilesInfo reports under
+      MEP-B for a Profile enabled on a port other than the Command Port, which
+      SGP.22 v3.1 §5.7.15 leaves EUM specific ("enabled" or "disabled").
+    - ``a2_refresh_command_error``: under MEP-A2 answer a set refreshFlag with
+      commandError, the option SGP.22 v3.1 §5.7.16 gives the eUICC ("MAY").
+    """
+
+    modes: list[int] = field(default_factory=list)
+    highest_lsi: int = 2
+    enabled_max: int = 2
+    nad: bool = False
+    lsi_used_without_pps: bool = True
+    strict_isdr_port: bool = True
+    multi_profile_state: str = "enabled"
+    a2_refresh_command_error: bool = True
+
+    def enabled(self) -> bool:
+        return len(self.modes) > 0
+
+
+@dataclass
+class SimLseSession:
+    """What the LSE base agreed for the current card session (ETSI TS 102 221 v18.4 §7.5, §11.1.25).
+
+    Forgotten at every reset of the physical interface; LSI 0 is selected at the
+    start of a card session.
+    """
+
+    used: bool = False
+    configured: bool = False
+    selected: int = 0
+    highest: int = 0
+    nad: bool = False
+    mode: int = 0
+    enabled_max: int = 0
+    terminal_modes: tuple[int, ...] = ()
+
+
+@dataclass
 class SimCardState:
     atr: bytes
     eid: str
@@ -1158,6 +1241,13 @@ class SimCardState:
     # channel and is implicitly available. ISO 7816-4 §7.1.2 / GP Card
     # Spec v2.3.1 §11.1.2 allow channels 1..3 on a baseline card.
     open_logical_channels: set[int] = field(default_factory=lambda: {0})
+    # Extended logical channels 4 to 19 (ETSI TS 102 221 v18.4
+    # clause 11.1.17.1, classes '4X'/'CX' of clause 10.1.1). Off: channels 1 to 3
+    # only. On: 4 to 19 are assigned once 1 to 3 are taken, after the
+    # terminal declared tag '81' in TERMINAL CAPABILITY in the card session
+    # (clause 11.1.19.2.2). The shared engine also takes it from
+    # YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS.
+    extended_logical_channels: bool = False
     # GP Card Spec v2.3.1 §11.4 application registry plus an INSTALL/LOAD
     # context. INSTALL [for load] populates ``gp_install``; LOAD blocks
     # accumulate into ``gp_install.load_buffer``; on the final block the
@@ -1208,3 +1298,142 @@ class SimCardState:
     # application store its own. The B-TID and key lifetime are not kept
     # here; the ME writes them to EF_GBABP after the BSF answers.
     gba_key_material: dict[str, SimGbaKeyMaterial] = field(default_factory=dict)
+    # The Multiple Enabled Profiles capability (platform, persisted) and the LSE
+    # base's agreement for this card session; ``esim_port`` is the LSI of the
+    # LSE whose fields are loaded (SIMCARD/lse_base.py).
+    mep: SimMepConfig = field(default_factory=SimMepConfig)
+    lse_session: SimLseSession = field(default_factory=SimLseSession)
+    esim_port: int = 0
+
+
+# The split of SimCardState between the LSE base (the platform) and each logical
+# secure element (ETSI TS 102 221 v18.4 §8.10: an LSE has its own file system,
+# applications, AIDs, security status, CAT session and runtime). The engine
+# keeps one SimCardState; the fields in LSE_FIELDS are swapped in and out when
+# the selected LSI changes (SIMCARD/lse_base.py). Every field of SimCardState is
+# in exactly one list; tests/test_simcard_lse_split.py fails on a field in
+# neither or both. Reasons beside a field where the placement is not obvious.
+LSE_FIELDS: tuple[str, ...] = (
+    "current_node_id",
+    "nodes",
+    # The Profile enabled on this LSE's eSIM Port.
+    "active_profile_aid",
+    "iccid",
+    "imsi",
+    "open_logical_channels",
+    "pending_fetch_queue",
+    # The CAT session: "several of them can run interleaved in parallel on the
+    # different LSIs" (§8.10).
+    "toolkit",
+    "scp03_session",
+    "chv_references",
+    "last_response_buffer",
+    # A chained STORE DATA belongs to the interface it arrives on.
+    "store_data_buffer",
+    "store_data_expected_block",
+    "rfm_instances",
+    "last_challenge_bytes",
+    "last_suspend_token",
+    "last_suspend_duration_seconds",
+    "terminated_card_usage",
+    "gba_key_material",
+    # RETRIEVE DATA / SET DATA objects answer for the logical UICC (§11.0).
+    "card_data_objects",
+    "extended_logical_channels",
+    # Rewritten in place from the enabled Profile's MNO-SD
+    # (etsi_fs._hydrate_mno_scp03_keys, SIMCARD/scp80.py); each LSE holds its
+    # own objects.
+    "scp03_keys",
+    "scp03_sequence_counter",
+    "mno_sd_aid",
+    "scp80_security",
+    # The GP registry follows the enabled Profile
+    # (etsi_fs._apply_security_domains_from_profile drops the other Profile's
+    # SD rows), and an LSE has its own applications (§8.10). The design's
+    # starting proposal placed both on the platform.
+    "gp_apps",
+    "gp_install",
+    "esim_port",
+)
+PLATFORM_FIELDS: tuple[str, ...] = (
+    "atr",
+    "eid",
+    "default_dp_address",
+    "root_ci_pkid",
+    "isdr_aid",
+    "isdr_label",
+    "ecasd_aid",
+    "ecasd_label",
+    "mno_sd_label",
+    "euicc_store_path",
+    "profile_store_path",
+    "euicc_info",
+    "configured_data",
+    "eim_entries",
+    "eum_certificate_der",
+    "euicc_certificate_der",
+    "euicc_private_key_pem",
+    "ota_count",
+    "apdu_count",
+    # The protocol of the physical interface.
+    "current_protocol",
+    "reset_counter",
+    "profiles",
+    # The template every LSE's file system is built from.
+    "base_nodes",
+    "notifications",
+    "next_notification_seq",
+    "euicc_package_results",
+    "last_euicc_package_result",
+    "loaded_crls",
+    "ci_certificates",
+    "association_token_counter",
+    "conformance_strict",
+    "immediate_enable_flag",
+    "immediate_enable_smdp_oid",
+    "immediate_enable_smdp_address",
+    "previous_enabled_aid",
+    "emergency_profile_active",
+    "emergency_pre_aid",
+    # One RSP session per eUICC (SGP.22 v3.1 §3.0.3).
+    "sgp_session",
+    "mep",
+    "lse_session",
+)
+# The engine's sub-modules' own attributes, split the same way: the LSE's are
+# saved and loaded by their ``save_lse`` / ``load_lse``.
+LSE_MODULE_ATTRIBUTES: dict[str, tuple[str, ...]] = {
+    "naa": ("_verified_references",),
+    "scp03": (
+        "_static_keys",
+        "_session_keys",
+        "_authenticated_channel",
+        "_last_command_ins",
+        "_last_command_channel",
+    ),
+    # Chained INSTALL and DELETE belong to the interface they arrive on.
+    "gp": ("_install_chain", "_delete_chain"),
+    # A concatenated short message arrives through one LSE's toolkit session.
+    "scp80": ("_concat_asm_key", "_concat_asm_parts", "_concat_first"),
+}
+PLATFORM_MODULE_ATTRIBUTES: dict[str, tuple[str, ...]] = {
+    "fs": ("state",),
+    "naa": ("state",),
+    "auth": ("state", "fs"),
+    "identity": ("state", "fs"),
+    "scp03": ("state",),
+    "gp": ("state",),
+    "sgp": (
+        "state",
+        "_store_data_extensions",
+        "_immediate_enable_context",
+        "_sim_eim_identity_path_override",
+        "_ci_certificate_der",
+        "_ci_private_key",
+        "_eum_private_key",
+        "_builtin_euicc_private_key",
+        "_euicc_key_cache",
+    ),
+    "scp80": ("state", "_transmit", "_follow_environment"),
+    "toolkit": ("state", "_extensions"),
+}

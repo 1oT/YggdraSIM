@@ -140,7 +140,7 @@ class FetchedPorReply(unittest.TestCase):
         self.assertIn("Command 2 is a GET RESPONSE", output)
         self.assertIn("the command sent after it did not run", output)
 
-    def test_a_clean_success_stays_on_one_line_unless_verbose(self) -> None:
+    def test_a_clean_success_has_its_por_line_with_and_without_verbose(self) -> None:
         transport, _calls = _transport(POR_TWO_COMMANDS)
         result = transport.send_ota_sequence([ENVELOPE])
         script = "80F24002054F005C014F" "00C0000000"
@@ -148,7 +148,7 @@ class FetchedPorReply(unittest.TestCase):
         quiet = _shell_output(result, script)
         verbose = _shell_output(result, script, verbose=True)
 
-        self.assertNotIn("[POR]", quiet)
+        self.assertIn("[POR] PoR OK (00), TAR B00001", quiet)
         self.assertIn("[POR] PoR OK (00), TAR B00001", verbose)
         self.assertIn("commands 2 of 2", verbose)
 
@@ -250,7 +250,7 @@ class WrongLengthRetry(unittest.TestCase):
                 reader_apdus=[],
             )
         )
-        shell.transport = SimpleNamespace(send_ota_sequence=lambda apdus, verbose=False: result)
+        shell.transport = SimpleNamespace(send_ota_sequence=lambda apdus, verbose=False, payload_hex="": result)
         shell.decoder = SimpleNamespace(
             sniff_context=lambda raw_apdu: (None, 0),
             try_decode=lambda fid, le, por_hex, por_info=None: None,

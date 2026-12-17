@@ -238,6 +238,32 @@ class BuildStoreMetadataRequestPayloadTests(unittest.TestCase):
         self.assertIsInstance(payload["notificationConfigurationInfo"], list)
         self.assertEqual(len(payload["notificationConfigurationInfo"]), 1)
 
+    def test_profile_owner_without_gids_leaves_them_out(self) -> None:
+        doc = _minimal_doc()
+        doc["operator"].update({"mcc": "001", "mnc": "01"})
+        payload = build_store_metadata_request_payload(doc)
+        self.assertEqual(payload["profileOwner"], {"mccMnc": bytes.fromhex("00F110")})
+
+    def test_profile_owner_keeps_one_gid_given(self) -> None:
+        doc = _minimal_doc()
+        doc["operator"].update({"mcc": "001", "mnc": "01", "gid2": "AB"})
+        payload = build_store_metadata_request_payload(doc)
+        self.assertEqual(payload["profileOwner"], {"mccMnc": bytes.fromhex("00F110"), "gid2": b"\xab"})
+
+    def test_no_policy_rule_set_leaves_the_member_out(self) -> None:
+        doc = _minimal_doc()
+        doc["policy_rules"] = {"update_control_forbidden": False, "disable_not_allowed": False,
+                               "delete_not_allowed": False}
+        self.assertNotIn("profilePolicyRules", build_store_metadata_request_payload(doc))
+        self.assertNotIn("profilePolicyRules", build_store_metadata_request_payload(_minimal_doc()))
+
+    def test_a_policy_rule_set_writes_the_member(self) -> None:
+        doc = _minimal_doc()
+        doc["policy_rules"] = {"delete_not_allowed": True}
+        payload = build_store_metadata_request_payload(doc)
+        # PprIds defines three bits (ppr2 is bit 2), so the BIT STRING declares three.
+        self.assertEqual(payload["profilePolicyRules"], (b"\x20", 3))
+
 
 # ---------------------------------------------------------------------------
 # build_update_metadata_request_payload

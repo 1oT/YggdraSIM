@@ -15,8 +15,8 @@ LIVE_CONSOLE_PATH = ROOT / "SCP11" / "live" / "console.py"
 TEST_CONSOLE_PATH = ROOT / "SCP11" / "test" / "console.py"
 ISD_R_AID = bytes.fromhex("A0000005591010FFFFFFFF8900000100")
 # SGP.22 v3.1 §5.7.20: GetEuiccDataRequest with the mandatory tagList '5C 01 5A'.
-TAGGED_GET_EID = bytes.fromhex("80E2910006BF3E035C015A")
-BARE_GET_EID = bytes.fromhex("80E2910003BF3E00")
+TAGGED_GET_EID = bytes.fromhex("80E2910006BF3E035C015A00")
+BARE_GET_EID = bytes.fromhex("80E2910003BF3E0000")
 # SGP.26 v3.0.2 §3.2.1 Table 5 test eUICC.
 TEST_EID = "89049032123451234512345678901235"
 # A BF3E answer that carries no '5A', returned under a success status word.
@@ -216,7 +216,7 @@ class LogicalChannelFallbackTests(unittest.TestCase):
         )
         self.assertEqual(
             console.apdu_channel.send_calls[4][1],
-            bytes.fromhex("80AA000005A903840101"),
+            bytes.fromhex("80AA00000AA9088100830107840101"),
         )
         self.assertEqual(console.apdu_channel.send_calls[5][1], bytes([0x00, 0xA4, 0x04, 0x00, len(ISD_R_AID)]) + ISD_R_AID)
         self.assertEqual(console.apdu_channel.send_calls[6][1], TAGGED_GET_EID)

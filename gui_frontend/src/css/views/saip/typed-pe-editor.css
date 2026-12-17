@@ -710,6 +710,15 @@ button.saip-chip:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* The decoded usage and access of an SD key, under its summary line. */
+.saip-sd-key-decode {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+
 /* One editable member of a typed PE: label, hex input, Apply; the decoded
    caption sits under the input. */
 .saip-typed-field-row {

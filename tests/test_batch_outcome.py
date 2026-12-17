@@ -241,6 +241,22 @@ class EimLocalBatchTests(unittest.TestCase):
                     self.assertFalse(shell.run_commands("OPS all; OP 999"))
                     self.assertFalse(shell.run_commands("NOT-A-VERB"))
 
+    def test_the_reset_confirmation_is_a_warning_not_a_failure(self) -> None:
+        # The notice before an eIM reset of a card printed as a bare [!], so a confirmed
+        # ASSOCIATE or HANDOVER ended its batch with exit code 1.
+        from SCP11.eim_local.engine_shell import EngineVerbs
+
+        lines: list[str] = []
+        verbs = EngineVerbs(None, emit=lines.append)
+        eid = "89049032123451234512345678901235"
+        with mock.patch("builtins.input", return_value=eid[-8:]):
+            self.assertTrue(verbs._confirm_reset({}, eid, "adds an eIM"))
+        with mock.patch("builtins.input", return_value="00000000"):
+            self.assertFalse(verbs._confirm_reset({}, eid, "adds an eIM"))
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertFalse(is_failure_line(line), line)
+
 
 if __name__ == "__main__":
     unittest.main()

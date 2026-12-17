@@ -100,12 +100,67 @@ SGP22_NOTIFICATIONS_LIST_RESULT_ERROR: Dict[int, str] = {
     127: "undefinedError",
 }
 
-# SGP.22 PrepareDownload / DownloadErrorCode
+# SGP.22 v3.1 section 5.7.5 PrepareDownloadResponseError downloadErrorCode, all six
+# values; SGP.22 v2.7 has the same codes and spells 4 noSessionContext.
 SGP22_DOWNLOAD_ERROR_CODE: Dict[int, str] = {
     1: "invalidCertificate",
     2: "invalidSignature",
     3: "unsupportedCurve",
     4: "noSession",
+    5: "invalidTransactionId",
+    127: "undefinedError",
+}
+
+# SGP.22 v3.1 section 5.7.13 AuthenticateResponseError authenticateErrorCode, all
+# fifteen values. SGP.22 v2.7 has 1 to 7 and 127, with 4 spelt noSessionContext;
+# 8 to 14 came with version 3.
+SGP22_AUTHENTICATE_ERROR_CODE: Dict[int, str] = {
+    1: "invalidCertificate",
+    2: "invalidSignature",
+    3: "unsupportedCurve",
+    4: "noSession",
+    5: "invalidOid",
+    6: "euiccChallengeMismatch",
+    7: "ciPKUnknown",
+    8: "transactionIdError",
+    9: "missingCrl",
+    10: "invalidCrlSignature",
+    11: "revokedCert",
+    12: "invalidCertOrCrlTime",
+    13: "invalidCertOrCrlConfiguration",
+    14: "invalidIccid",
+    127: "undefinedError",
+}
+
+# SGP.22 v3.1 section 5.7.14 CancelSessionReason, all 21 values. SGP.22 v2.7 has
+# 0 to 5 and 127; 16 to 30 came with version 3.
+SGP22_CANCEL_SESSION_REASON: Dict[int, str] = {
+    0: "endUserRejection",
+    1: "postponed",
+    2: "timeout",
+    3: "pprNotAllowed",
+    4: "metadataMismatch",
+    5: "loadBppExecutionError",
+    16: "sessionAborted",
+    17: "enterpriseProfilesNotSupported",
+    18: "enterpriseRulesNotAllowed",
+    19: "enterpriseProfileNotAllowed",
+    20: "enterpriseOidMismatch",
+    21: "enterpriseRulesError",
+    22: "enterpriseProfilesOnly",
+    23: "lprNotSupported",
+    24: "lprNetworkDataNotAllowed",
+    25: "emptyProfileOrSpName",
+    27: "rpmDisabled",
+    28: "invalidRpmPackage",
+    29: "loadRpmPackageError",
+    30: "operationAbandoned",
+    127: "undefinedReason",
+}
+
+# SGP.22 v3.1 section 5.7.14 CancelSessionResponse cancelSessionResponseError, both
+# values (SGP.22 v2.7 the same).
+SGP22_CANCEL_SESSION_RESPONSE_ERROR: Dict[int, str] = {
     5: "invalidTransactionId",
     127: "undefinedError",
 }
@@ -180,6 +235,16 @@ SGP32_PROFILE_DOWNLOAD_ERROR_REASON: Dict[int, str] = {
     127: "undefinedError",
 }
 
+# SGP.32 v1.2 section 5.9.15 ImmediateEnableResponse.immediateEnableResult; SGP.32 v1.3
+# lists the same five values.
+SGP32_IMMEDIATE_ENABLE_RESULT: Dict[int, str] = {
+    0: "ok",
+    1: "immediateEnableNotAvailable",
+    4: "noSessionContext",
+    5: "catBusy",
+    127: "undefinedError",
+}
+
 
 def _describe_code(table: Dict[int, str], code: int, label: str) -> str:
     name = table.get(code, "unknown")
@@ -212,6 +277,18 @@ def describe_sgp22_notifications_list_result_error(code: int) -> str:
     return _describe_code(SGP22_NOTIFICATIONS_LIST_RESULT_ERROR, code, "notificationsListResultError")
 
 
+def describe_sgp22_authenticate_error(code: int) -> str:
+    return _describe_code(SGP22_AUTHENTICATE_ERROR_CODE, code, "authenticateErrorCode")
+
+
+def describe_sgp22_cancel_session_reason(code: int) -> str:
+    return _describe_code(SGP22_CANCEL_SESSION_REASON, code, "CancelSessionReason")
+
+
+def describe_sgp22_cancel_session_response_error(code: int) -> str:
+    return _describe_code(SGP22_CANCEL_SESSION_RESPONSE_ERROR, code, "cancelSessionResponseError")
+
+
 def describe_sgp22_download_error(code: int) -> str:
     return _describe_code(SGP22_DOWNLOAD_ERROR_CODE, code, "downloadErrorCode")
 
@@ -234,6 +311,10 @@ def describe_sgp32_eim_package_result_error(code: int) -> str:
 
 def describe_sgp32_profile_download_error_reason(code: int) -> str:
     return _describe_code(SGP32_PROFILE_DOWNLOAD_ERROR_REASON, code, "profileDownloadErrorReason")
+
+
+def describe_sgp32_immediate_enable_result(code: int) -> str:
+    return _describe_code(SGP32_IMMEDIATE_ENABLE_RESULT, code, "immediateEnableResult")
 
 
 def _resolve_code_value(

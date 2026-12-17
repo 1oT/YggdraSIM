@@ -29,7 +29,6 @@ from SCP11.eim_local.engine import notifications as outbox
 from SCP11.eim_local.engine import smds as smds_module
 from SCP11.eim_local.engine.catalogue import (
     CERTIFICATE_TAGS,
-    IPA_DATA_TAGS,
     PACKAGE_DEVICE,
     RECOVERY_TAGS,
     REFUSED_TAG_LIST,
@@ -39,9 +38,11 @@ from SCP11.eim_local.engine.catalogue import (
     OperationType,
     build_items,
     build_unsigned_request,
+    damaged_items,
     describe,
     expand_eim_configuration,
     fault_warning,
+    ipa_data_tag_list,
     normalize_params,
     operation_type,
     package_rule_warnings,
@@ -166,6 +167,8 @@ class Served:
     error: int | None = None
     operation: Operation | None = None
     blocked: bool = False
+    # Operations passed over because the route cannot carry them (``pass_over``); each stays CREATED.
+    waiting: list[Operation] = field(default_factory=list)
 
     @property
     def response(self) -> bytes:
@@ -802,12 +805,16 @@ class LocalEim:
         state_change_cause: int | None = None,
         only: int | None = None,
         refuse_packages: tuple[str, ...] = (),
+        pass_over: bool = False,
     ) -> Served:
         """Answer GetEimPackage for *eid* (SGP.32 v1.3 §5.14.5, p.168-170).
 
         *refuse_packages* names package kinds the caller cannot run; when the
         next operation is one of them it stays queued and the answer is
-        noEimPackageAvailable with ``blocked`` set.
+        noEimPackageAvailable with ``blocked`` set. With *pass_over* such an
+        operation (and a device-side function off the direct route) stays
+        queued in its place, the next one the route can carry is served, and
+        ``waiting`` lists the ones passed over.
         """
         try:
             normalized = codec.normalize_eid(eid)
@@ -832,9 +839,13 @@ class LocalEim:
                     connection, normalized, "PROFILE_INFO_LIST", {},
                     f"notifyStateChange (cause {cause}) in GetEimPackage",
                 )
-            candidate = self._select(connection, record, only=only)
+            skip: frozenset[str] = frozenset()
+            if pass_over:
+                skip = frozenset(refuse_packages) | (frozenset() if route == ROUTE_DIRECT else {PACKAGE_DEVICE})
+            waiting: list[Operation] = []
+            candidate = self._select(connection, record, only=only, skip=skip, passed=waiting)
             if candidate is None:
-                return Served(error=codec.NO_EIM_PACKAGE_AVAILABLE)
+                return Served(error=codec.NO_EIM_PACKAGE_AVAILABLE, waiting=waiting)
             if operation_type(candidate.type).package in refuse_packages:
                 return Served(error=codec.NO_EIM_PACKAGE_AVAILABLE, operation=candidate, blocked=True)
             if operation_type(candidate.type).package == PACKAGE_DEVICE and route != ROUTE_DIRECT:
@@ -846,15 +857,15 @@ class LocalEim:
                 # A configuration gap, not the operation's fault: it stays queued.
                 _event(candidate, f"not served: {error}")
                 self.store.save_operation(candidate, connection)
-                return Served(error=codec.UNDEFINED_ERROR, operation=candidate)
+                return Served(error=codec.UNDEFINED_ERROR, operation=candidate, waiting=waiting)
             except (OperationError, ValueError) as error:
                 candidate.state = STATE_ERROR
                 candidate.finished_at = utc_now()
                 candidate.error = f"not served: {error}"
                 _event(candidate, candidate.error)
                 self.store.save_operation(candidate, connection)
-                return Served(error=codec.UNDEFINED_ERROR, operation=candidate)
-            return Served(package=package, operation=candidate)
+                return Served(error=codec.UNDEFINED_ERROR, operation=candidate, waiting=waiting)
+            return Served(package=package, operation=candidate, waiting=waiting)
 
     def note_state_report(self, eid: str, request: codec.GetEimPackageRequest) -> str:
         """Record what an IPA reports about the eUICC outside a package: its registered PLMN, a state change.
@@ -885,7 +896,8 @@ class LocalEim:
             self.store.save_record(record, connection)
             return ", ".join(notes) or "nothing new"
 
-    def _select(self, connection: Any, record: EuiccRecord, *, only: int | None = None) -> Operation | None:
+    def _select(self, connection: Any, record: EuiccRecord, *, only: int | None = None,
+                skip: frozenset[str] = frozenset(), passed: list[Operation] | None = None) -> Operation | None:
         queue = self.store.queue(record.eid, connection)
         sent = sorted((entry for entry in queue if entry.state == STATE_SENT), key=lambda entry: (entry.served_at or "", entry.id))
         if sent:
@@ -906,6 +918,11 @@ class LocalEim:
             if only is None and not_before is not None and not_before > now:
                 continue
             kind = operation_type(entry.type)
+            if kind.package in skip:
+                # Before the requests below: a passed-over download asks the IPA for nothing.
+                if passed is not None:
+                    passed.append(entry)
+                continue
             if (
                 kind.signed
                 and len(record.euicc_certificate) == 0
@@ -1080,6 +1097,8 @@ class LocalEim:
                 eim_id = eim_id + ".unknown"
             signing_token = (token or 0) + 1 if operation.fault == "wrong-token" else token
             items = build_items(kind, operation.params, operation.raw_items, record=record)
+            if operation.fault == "damaged-list":
+                items = damaged_items(items)
             signed = codec.build_euicc_package_signed(
                 eim_id=eim_id, eid=eid, counter_value=counter, transaction_id=transaction_id,
                 kind=kind.package, items=items,
@@ -1612,11 +1631,18 @@ class LocalEim:
         for key in ("euicc_info1", "euicc_info2", "ipa_capabilities", "device_info"):
             if key in members:
                 record.data[f"{key}_hex"] = members[key].hex().upper()
-        asked_tags = str((operation.params if operation is not None else {}).get("tags") or "")
-        asked = compact_forms.tag_list_names(" ".join(IPA_DATA_TAGS) if asked_tags == TAG_LIST_ALL else asked_tags)
+        # What the request asked for is the tagList it was built with, the default one included:
+        # reading only an operation's own tags took a default request for one that asked nothing.
+        asked = compact_forms.tag_list_names(ipa_data_tag_list(operation.params)) if operation is not None else set()
         if "A8" in asked and "ipa_capabilities" not in members:
             # Asked and not given: the capabilities on record belong to another IPA, or to none.
             record.data.pop("ipa_capabilities_hex", None)
+        for tag, key in (("81", "default_smdp_address"), ("83", "root_smds_address")):
+            if tag in asked and key not in members:
+                # Asked and not given: the eUICC holds no such address (both are OPTIONAL in
+                # EuiccConfiguredAddressesResponse 'BF3C', SGP.22 v2.7 §5.7.3); the one on record
+                # was an earlier state's. Kept as "" so "none" reads apart from "never read".
+                record.data[key] = ""
         record.data.setdefault("refreshed", {})["ipa_data"] = utc_now()
         for notification in decoded.notifications:
             self._take_notification(record, notification, accepted, route)
@@ -1689,6 +1715,8 @@ class LocalEim:
             state = STATE_ERROR
         else:
             text = f"profileDownloadError reason {decoded.error_reason}"
+            if decoded.error_response:
+                text += f"; errorResponse: {codec.describe_download_error_response(decoded.error_response)}"
             state = STATE_ERROR
         if operation is None:
             accepted.messages.append(f"download result for no known operation: {text}")
@@ -1713,6 +1741,8 @@ class LocalEim:
             return
         operation.result_hex = raw.hex().upper()
         operation.result = {"ok": decoded.ok, "error_reason": decoded.error_reason, "relayed": relayed}
+        if decoded.error_response:
+            operation.result["error_response"] = decoded.error_response.hex().upper()
         if state == STATE_ERROR:
             operation.error = text
         self._finish(operation, state, f"{text} ({source})" if relayed else text)
@@ -2002,7 +2032,8 @@ def store_data_script(package: bytes) -> tuple[ScriptStep, ...]:
         ScriptStep("MANAGE CHANNEL: open, the card assigns the channel", MANAGE_CHANNEL_OPEN),
         ScriptStep(f"SELECT ISD-R on channel {channel}", bytes([select_cla, 0xA4, 0x04, 0x00, len(ISD_R_AID)]) + ISD_R_AID),
     ]
-    blocks = plan_chunked_apdus(bytes(package), cla=store_cla, ins=0xE2, p1_last=0x91)
+    # GSMA SGP.22 v3.1 clause 5.7.2 Table 47: Le '00' on every ES10b block.
+    blocks = plan_chunked_apdus(bytes(package), cla=store_cla, ins=0xE2, p1_last=0x91, le=0x00)
     for block in blocks:
         label = "STORE DATA: eIM Package"
         if block.total > 1:

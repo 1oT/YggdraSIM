@@ -42,6 +42,7 @@ _FUNCTIONS = (
     "saipGfmCurrentDfList",
     "saipGfmParentSourceText",
     "saipGfmComputeParentSummary",
+    "saipGfmBuildCurrentDfStrip",
 )
 _TABLES = ("_SAIP_FD_STRUCTURE", "_SAIP_FD_FILETYPE", "_GFM_FID_NAMES", "_GFM_DF_NAMES")
 
@@ -116,6 +117,25 @@ def _table(source: str, name: str) -> str:
 
 
 _HARNESS = r"""
+var document = {
+  createElement: function (tag) {
+    return {
+      tag: tag, className: "", textContent: "", title: "", children: [],
+      appendChild: function (child) { this.children.push(child); return child; },
+      setAttribute: function () {},
+    };
+  },
+};
+function stripOf(card) {
+  return {
+    tag: card.tag,
+    className: card.className,
+    title: card.title,
+    parts: card.children[0].children.map(function (part) {
+      return [part.className, part.textContent, part.title];
+    }),
+  };
+}
 %(defs)s
 var cases = %(cases)s;
 var adfRows = { fileRows: [{ kind: "adf", file_id: "7FF0", friendly_name: "ADF.USIM" }] };
@@ -154,6 +174,7 @@ Object.keys(cases).forEach(function (name) {
           text: saipGfmParentSourceText(v, views),
           creates: v.createsContainer,
           adf: v.createsAdf,
+          strip: stripOf(saipGfmBuildCurrentDfStrip(v, views, adfMap)),
         };
       }),
       summary: {
@@ -274,6 +295,34 @@ class GfmCurrentDfResolverTests(unittest.TestCase):
         self.assertEqual(case["summary"]["state"], "mixed")
         self.assertEqual([d[0] for d in case["summary"]["dfs"]], ["", "7F10"])
 
+    def test_detail_strip_is_one_line_with_the_clause_as_its_tooltip(self) -> None:
+        views = self._case("explicit_df")["views"]
+        strip = views[0]["strip"]
+        self.assertEqual(strip["tag"], "section")
+        self.assertEqual(strip["className"], "saip-gfm-where")
+        self.assertTrue(strip["title"].startswith("TCA SAIP v3.4.1 §8.3.5: a file is created in the current DF"))
+        self.assertEqual(
+            [part[0] for part in strip["parts"]],
+            [
+                "saip-gfm-where-title",
+                "saip-gfm-where-path",
+                "saip-gfm-where-label",
+                "saip-gfm-where-note",
+                "saip-gfm-where-actions",
+            ],
+        )
+        self.assertEqual(strip["parts"][1][1:], ["7F10 · DF.TELECOM", "Path"])
+        self.assertEqual(strip["parts"][3][1], views[0]["text"])
+        # A created DF says it becomes the current DF; an ADF's temporary
+        # file ID is named; both on the same line, before the controls.
+        created = self._case("created_df")["views"][0]["strip"]["parts"]
+        self.assertIn("then DF.GSM is the current DF", [part[1] for part in created])
+        self.assertEqual(created[-1][0], "saip-gfm-where-actions")
+        adf = self._case("adf_temp_fid")["views"][0]["strip"]["parts"]
+        self.assertIn("7FF0 is the temporary file ID of ADF.USIM", [part[1] for part in adf])
+        no_rows = self._case("adf_temp_fid", "norows")["views"][0]["strip"]["parts"]
+        self.assertNotIn("7FF0 is the temporary file ID of ADF.USIM", [part[1] for part in no_rows])
+
 
 class GfmCurrentDfSurfaceTests(unittest.TestCase):
     """The chip, the list groups and the detail card carry the label."""
@@ -288,7 +337,7 @@ class GfmCurrentDfSurfaceTests(unittest.TestCase):
             "saip-gfm-df-pill",
             "saip-gfm-list-group-head",
             'setAttribute("role", "group")',
-            'saipEditorKv(whereCard, "Selected by", saipGfmParentSourceText(v, cmdViews));',
+            "var whereCard = saipGfmBuildCurrentDfStrip(v, cmdViews, adfMap);",
             "saipLoadFileRows(pkg).then(function () {",
         ):
             self.assertIn(needle, self.js, needle)

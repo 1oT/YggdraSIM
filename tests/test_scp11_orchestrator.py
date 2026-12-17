@@ -315,7 +315,7 @@ class DecliningRelayApduChannel(FakeApduChannel):
         self.declined_error = declined_error
 
     def send(self, apdu: bytes, log_name: str) -> bytes:
-        if "EIM: RelayPackage" in log_name and apdu[5:].startswith(self.declined_tag):
+        if "EIM: RelayPackage" in log_name and apdu[5:5 + apdu[4]].startswith(self.declined_tag):
             self.send_calls.append((log_name, apdu))
             raise self.declined_error
         return super().send(apdu, log_name)
@@ -349,7 +349,7 @@ class NotificationQueueApduChannel(FakeApduChannel):
             return wrap_tlv("BF2B", wrap_tlv("A0", self.pending.get(seq_number, b"")))
         if "RemoveNotificationFromList" in log_name:
             self.send_calls.append((log_name, apdu))
-            _tag, request_value, _raw, _end = _read_test_tlv(apdu[5:], 0)
+            _tag, request_value, _raw, _end = _read_test_tlv(apdu[5:5 + apdu[4]], 0)
             _tag, seq_bytes, _raw, _end = _read_test_tlv(request_value, 0)
             if self.pending.pop(int.from_bytes(seq_bytes, "big"), None) is not None:
                 return bytes.fromhex("BF3003800100")
@@ -495,7 +495,10 @@ class OrchestratorFlowTests(unittest.TestCase):
         )
         self._seed_local_credentials(orchestrator)
 
-        orchestrator.run_flow(matching_id="MATCH-DIRECT", smdp_address="rsp.example.com")
+        # The fake SM-DP+ brings no Bound Profile Package, which the IPA rejects as a lost answer;
+        # the challenge is what this test reads.
+        with self.assertRaises(RuntimeError):
+            orchestrator.run_flow(matching_id="MATCH-DIRECT", smdp_address="rsp.example.com")
 
         call_names = [name for name, _ in apdu_channel.send_calls]
         self.assertIn("HANDSHAKE: GetEuiccChallenge", call_names)
@@ -751,7 +754,7 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertEqual(orchestrator.state.load_bpp_sima_response, bytes.fromhex("3007A0053003800100"))
         remove_calls = [call for call in apdu_channel.send_calls if "RemoveNotificationFromList" in call[0]]
         self.assertEqual(len(remove_calls), 1)
-        self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910007BF3004800201FD"))
+        self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910007BF3004800201FD00"))
         load_calls = [call for call in apdu_channel.send_calls if call[0].startswith("DOWNLOAD: LoadBoundProfilePackage")]
         self.assertEqual(len(load_calls), expected_block_count)
 
@@ -775,7 +778,7 @@ class OrchestratorFlowTests(unittest.TestCase):
                 is_last = block_number == len(chunks) - 1
                 expected_p1 = 0x91 if is_last else 0x11
                 expected_label = f"DOWNLOAD: LoadBoundProfilePackage [{segment_index}/{len(expected_segments)}] [Block {block_number}]"
-                expected_apdu = bytes([0x80, 0xE2, expected_p1, block_number & 0xFF, len(chunk)]) + chunk
+                expected_apdu = bytes([0x80, 0xE2, expected_p1, block_number & 0xFF, len(chunk)]) + chunk + b"\x00"
                 self.assertEqual(load_calls[call_index][0], expected_label)
                 self.assertEqual(load_calls[call_index][1], expected_apdu)
                 call_index += 1
@@ -917,7 +920,7 @@ class OrchestratorFlowTests(unittest.TestCase):
 
         cancel_session_calls = [call for call in apdu_channel.send_calls if call[0] == "DOWNLOAD: CancelSession"]
         self.assertEqual(len(cancel_session_calls), 1)
-        self.assertEqual(cancel_session_calls[0][1], bytes.fromhex("80E2910010BF410D80081010101010101010810102"))
+        self.assertEqual(cancel_session_calls[0][1], bytes.fromhex("80E2910010BF410D8008101010101010101081010500"))
         self.assertEqual(len(provider.cancel_session_calls), 1)
         self.assertEqual(provider.cancel_session_calls[0].transaction_id, "EBAQEBAQEBAQEBAQEBAQEA==")
         self.assertEqual(
@@ -1023,10 +1026,10 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertEqual(provider.handle_notification_calls[0].pending_notification, expected_notification)
         retrieve_calls = [call for call in apdu_channel.send_calls if "RetrieveNotification" in call[0]]
         self.assertEqual(len(retrieve_calls), 1)
-        self.assertEqual(retrieve_calls[0][1], bytes.fromhex("80E2910008BF2B05A003800102"))
+        self.assertEqual(retrieve_calls[0][1], bytes.fromhex("80E2910008BF2B05A00380010200"))
         remove_calls = [call for call in apdu_channel.send_calls if "RemoveNotificationFromList" in call[0]]
         self.assertEqual(len(remove_calls), 1)
-        self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910006BF3003800102"))
+        self.assertEqual(remove_calls[0][1], bytes.fromhex("80E2910006BF300380010200"))
 
     def test_install_failure_cleanup_forwards_direct_bf37_pending_notification(self):
         bf23_value = b"".join(
@@ -1311,7 +1314,7 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertNotIn("no decodable pending notification", rendered)
         retrieve_calls = [call for call in apdu_channel.send_calls if call[0] == "DOWNLOAD: RetrieveNotification [186]"]
         self.assertEqual(len(retrieve_calls), 1)
-        self.assertEqual(retrieve_calls[0][1], bytes.fromhex("80E2910009BF2B06A004800200BA"))
+        self.assertEqual(retrieve_calls[0][1], bytes.fromhex("80E2910009BF2B06A004800200BA00"))
 
     def test_retrieve_notification_request_encodes_high_bit_sequence_as_positive_integer(self):
         orchestrator = SGP22Orchestrator(
@@ -2150,9 +2153,9 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertEqual(orchestrator._es10b_logical_channel, 1)
         self.assertFalse(any("CLOSE LOGICAL CHANNEL" in name for name, _apdu in apdu_channel.send_calls))
         removals = [apdu for name, apdu in apdu_channel.send_calls if "RemoveNotificationFromList" in name]
-        self.assertEqual(removals, [bytes.fromhex("81E2910006BF3003800121")])
+        self.assertEqual(removals, [bytes.fromhex("81E2910006BF300380012100")])
         list_reads = [apdu for name, apdu in apdu_channel.send_calls if name == "DOWNLOAD: ListNotifications"]
-        self.assertEqual(list_reads, [bytes.fromhex("81E2910003BF2800")] * 2)
+        self.assertEqual(list_reads, [bytes.fromhex("81E2910003BF280000")] * 2)
         self.assertEqual(apdu_channel.pending, {})
         self.assertIn("removed seq=33 from the eUICC (ok(0))", rendered)
         self.assertIn(
@@ -2489,7 +2492,7 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertEqual(response, bytes.fromhex("A003020102"))
         self.assertEqual(payload, bytes.fromhex("BF50175A10" + TEST_EID + "A003020102"))
         relay_apdus = [apdu for name, apdu in apdu_channel.send_calls if name.startswith("EIM: RelayPackage")]
-        self.assertEqual(relay_apdus, [bytes([0x80, 0xE2, 0x91, 0x00, len(package)]) + package])
+        self.assertEqual(relay_apdus, [bytes([0x80, 0xE2, 0x91, 0x00, len(package)]) + package + b"\x00"])
 
     def test_relay_passes_on_card_answer_to_unknown_package_under_its_tag(self):
         package = bytes.fromhex("CA0401020304")
@@ -2634,7 +2637,7 @@ class OrchestratorFlowTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             orchestrator.run_eim_poll()
 
-        relayed = [apdu[5:] for name, apdu in apdu_channel.send_calls if name.startswith("EIM: RelayPackage")]
+        relayed = [apdu[5:5 + apdu[4]] for name, apdu in apdu_channel.send_calls if name.startswith("EIM: RelayPackage")]
         self.assertEqual(relayed, [unknown_package, queued_package])
         provide_bodies = [call.raw_body for call in provider.provide_eim_package_result_calls]
         self.assertEqual(
@@ -2735,7 +2738,7 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertEqual(len(relay_calls), 1)
         self.assertEqual(
             relay_calls[0][1],
-            bytes([0x80, 0xE2, 0x91, 0x00, len(card_package)]) + card_package,
+            bytes([0x80, 0xE2, 0x91, 0x00, len(card_package)]) + card_package + b"\x00",
         )
 
     def test_poll_eim_timeout_probes_one_variant_then_raises(self):
@@ -3095,14 +3098,14 @@ class OrchestratorFlowTests(unittest.TestCase):
             if "RetrieveNotificationsList" in call[0]
         ]
         self.assertEqual(len(notification_calls), 1)
-        self.assertEqual(notification_calls[0][1], bytes.fromhex("80E2910003BF2B00"))
+        self.assertEqual(notification_calls[0][1], bytes.fromhex("80E2910003BF2B0000"))
         package_result_calls = [
             call
             for call in orchestrator.apdu_channel.send_calls
             if "RetrieveEuiccPackageResults" in call[0]
         ]
         self.assertEqual(len(package_result_calls), 1)
-        self.assertEqual(package_result_calls[0][1], bytes.fromhex("80E2910007BF2B04A0028200"))
+        self.assertEqual(package_result_calls[0][1], bytes.fromhex("80E2910007BF2B04A002820000"))
 
     def test_device_information_item_is_the_rsp_device_info_under_a9(self):
         # IpaEuiccData deviceInfo [9] (SGP.32 v1.3 ASN.1 module) is the SGP.22 DeviceInfo, IMPLICIT:
@@ -3262,7 +3265,7 @@ class OrchestratorFlowTests(unittest.TestCase):
         self.assertEqual(len(package_result_calls), 1)
         # ES10b has no sequence-filtered euiccPackageResults variant, so the
         # IPA always asks for the whole list and filters it itself.
-        self.assertEqual(package_result_calls[0][1], bytes.fromhex("80E2910007BF2B04A0028200"))
+        self.assertEqual(package_result_calls[0][1], bytes.fromhex("80E2910007BF2B04A002820000"))
 
     def test_relay_package_data_request_selects_notifications_by_management_operation(self):
         notification_item = wrap_tlv("A0", wrap_tlv("BF2F", wrap_tlv("80", b"\x02")))
@@ -3289,7 +3292,7 @@ class OrchestratorFlowTests(unittest.TestCase):
             if "RetrieveNotificationsList" in call[0]
         ]
         self.assertEqual(len(notification_calls), 1)
-        self.assertEqual(notification_calls[0][1], bytes.fromhex("80E2910009BF2B06A00481020640"))
+        self.assertEqual(notification_calls[0][1], bytes.fromhex("80E2910009BF2B06A0048102064000"))
 
     def test_run_eim_poll_finishes_on_no_package_result(self):
         configured_data = wrap_tlv("BF3C", wrap_tlv("80", b"rsp.example.com"))

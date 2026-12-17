@@ -16,6 +16,7 @@ INCLUDED_TOP_LEVEL_DIRS = {
     "plugins",
     "scripts",
     "SCP11",
+    "SCP80",
     "tests",
 }
 
@@ -53,6 +54,7 @@ GROUP_TITLES = {
     "plugins": "Plugins",
     "scripts": "Scripts",
     "SCP11": "SCP11 Module Docs",
+    "SCP80": "SCP80 Module Docs",
     "tests": "Test And Harness Docs",
 }
 
@@ -60,6 +62,7 @@ GROUP_ORDER = [
     "Repository Root",
     "Authored Guides",
     "SCP11 Module Docs",
+    "SCP80 Module Docs",
     "Plugins",
     "Scripts",
     "Test And Harness Docs",
