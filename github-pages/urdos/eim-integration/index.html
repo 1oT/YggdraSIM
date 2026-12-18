@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>eIM integration — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/eim-integration/index.html" data-ygg-open-sections="urdos-eim-integration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">eIM integration</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">eIM integration</h1>
+        <p class="page-lead mb-8">This section is for an eIM's maker who adds UrdOS's alternatives of SGP.32's eUICC Package to the eIM's proprietary package
+list. With it an eIM can read and set the IPAe's settings on a UrdOS eUICC and start its Fallback Mechanism or its Profile
+Rollback. The card side of the alternatives is <a href="../register/ux-20-euicc-package-alternatives.html">UX-20</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-the-alternatives-are" class="toc-link">What the alternatives are</a>
+            <a href="#how-they-fit-sgp32" class="toc-link">How they fit SGP.32</a>
+            <a href="#the-specifications-parts" class="toc-link">The specification&#x27;s parts</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-the-alternatives-are">What the alternatives are</h2>
+<p>Four operations are added to the CHOICEs of SGP.32 v1.3's eUICC Package. Each sits beside SGP.32's own operations, in the
+same lists, and is answered by a UrdOS alternative of EuiccResultData in the signed EuiccPackageResult:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Operation</th>
+<th>List</th>
+<th>Tag</th>
+<th>Result tag</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ipaeReadSettings</td>
+<td>ecoList</td>
+<td>[PRIVATE 16] <code>F0</code></td>
+<td><code>F0</code></td>
+</tr>
+<tr>
+<td>ipaeSetSettings</td>
+<td>ecoList</td>
+<td>[PRIVATE 17] <code>F1</code></td>
+<td><code>F1</code></td>
+</tr>
+<tr>
+<td>ipaeExecuteFallback</td>
+<td>psmoList</td>
+<td>[PRIVATE 18] <code>F2</code></td>
+<td><code>D2</code></td>
+</tr>
+<tr>
+<td>ipaeProfileRollback</td>
+<td>psmoList</td>
+<td>[PRIVATE 19] <code>F3</code></td>
+<td><code>D3</code></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>eCO alternatives</strong> read and set the IPAe's settings: its timers, its counts of attempts, and the flags that say what the
+  IPAe does when the network is lost and when a new country is seen (<a href="../register/ux-18-ipae-settings-in-the-image.html">UX-18</a>).
+  They sit in ecoList beside addEim and the rest.</li>
+<li><strong>PSMO alternatives</strong> start the Fallback Mechanism and the Profile Rollback (SGP.32 v1.3 clauses 5.9.20 and 5.9.16). They
+  sit in psmoList.</li>
+<li><strong>Result alternatives</strong>, signed by the eUICC, answer them in the EuiccPackageResult.</li>
+</ul>
+<h2 id="how-they-fit-sgp32">How they fit SGP.32</h2>
+<ul>
+<li><strong>Tags.</strong> SGP.32's ASN.1 module is EXTENSIBILITY IMPLIED (SGP.32 v1.3 pages 15 and 203), so its CHOICE types may carry
+  alternatives SGP.32 does not define. Each UrdOS alternative takes a PRIVATE-class tag, so that no tag GSMA adds later can
+  meet it; SGP.32's own PRIVATE tags, [PRIVATE 1] and [PRIVATE 3], are outside these types. An eUICC that does not know the
+  alternatives refuses them as SGP.32 says for an unknown element. The tags are defined in
+  <code>asn1/urdos-sgp32-extensions.asn</code> (<a href="asn1-module.html">ASN.1 module</a>).</li>
+<li><strong>Signing.</strong> They are signed, counted and verified exactly as any eUICC Package (<a href="signing-and-counters.html">Signing and counters</a>).</li>
+<li><strong>Delivery.</strong> The same object reaches the card from the eIM through ESipa GetEimPackage to the IPAe, or relayed with ES10b
+  LoadEuiccPackage (<code>BF51</code>) (<a href="delivery-paths.html">Delivery paths</a>).</li>
+<li><strong>Discovery.</strong> A card announces its support in EUICCInfo2: one UrdOS element, [PRIVATE 20] <code>F4</code>, which an eIM reads with
+  IpaEuiccDataRequest as it reads EUICCInfo2 (<a href="discovery.html">Discovery</a>).</li>
+</ul>
+<p>Only "poll now" stays outside the eUICC Package: it is an unsigned STORE DATA from the terminal, [PRIVATE 96] <code>FF60</code>
+(<a href="../register/ux-19-poll-now.html">UX-19</a>).</p>
+<h2 id="the-specifications-parts">The specification's parts</h2>
+<ul>
+<li><a href="asn1-module.html">ASN.1 module</a>: the one versioned module, <code>asn1/urdos-sgp32-extensions.asn</code>.</li>
+<li><a href="operations.html">Operations</a>: each operation's request, preconditions, effect, result and error codes.</li>
+<li><a href="signing-and-counters.html">Signing and counters</a>.</li>
+<li><a href="delivery-paths.html">Delivery paths</a>: ESipa to the IPAe; ES10b LoadEuiccPackage.</li>
+<li><a href="discovery.html">Discovery</a>: the EUICCInfo2 element.</li>
+<li><a href="test-vectors.html">Test vectors</a>: signed requests and the card's signed results in hex, under <code>tests/data/</code>.</li>
+<li><a href="worked-example.html">Worked example</a>.</li>
+</ul>
+<p>A card built without the IPAe has none of the operations and reads each as an operation it does not know.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-the-alternatives-are" class="toc-link">What the alternatives are</a>
+            <a href="#how-they-fit-sgp32" class="toc-link">How they fit SGP.32</a>
+            <a href="#the-specifications-parts" class="toc-link">The specification&#x27;s parts</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

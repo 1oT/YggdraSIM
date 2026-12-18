@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-18: The IPAe&#x27;s settings and the initial eIM in the image — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-18-ipae-settings-in-the-image.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-18: The IPAe&#x27;s settings and the initial eIM in the image</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-18: The IPAe&#x27;s settings and the initial eIM in the image</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: SGP.32 v1.3 clause 3.8.5 (no interval named), clause 3.3.1 step 10, clauses 5.9.4, 5.9.16, 5.9.20; TS 102 223 v18.3 clause 6.4.21.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The IPAe's timers, its counts and what it does on its own when the network is lost are settings kept on the platform. They
+survive a reset and a power cycle, and a profile switch does not change them. The image builder writes the first settings
+and the eIM the IPAe polls. After that only an eIM changes the settings, with ipaeSetSettings in a signed eUICC Package
+(<a href="ux-20-euicc-package-alternatives.html">UX-20</a>); the terminal can neither read nor set them.</p>
+<p>The settings, each with its range and default :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Range</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>firstSeconds</td>
+<td>1 to 86400</td>
+<td>30</td>
+<td>the first attempt of a CAT session</td>
+</tr>
+<tr>
+<td>pollSeconds</td>
+<td>1 to 86400</td>
+<td>3600</td>
+<td>the poll interval</td>
+</tr>
+<tr>
+<td>retrySeconds</td>
+<td>1 to 86400, not above pollSeconds</td>
+<td>60</td>
+<td>the wait after a failed attempt, doubled at each next failure up to the interval</td>
+</tr>
+<tr>
+<td>waitSeconds</td>
+<td>1 to 86400</td>
+<td>30</td>
+<td>the watchdog of a wait for data</td>
+</tr>
+<tr>
+<td>lostPollSeconds</td>
+<td>1 to 86400, not above pollSeconds</td>
+<td>60</td>
+<td>the poll while the network is lost (<a href="ux-21-network-loss-trigger.html">UX-21</a>)</td>
+</tr>
+<tr>
+<td>rollbackAfter</td>
+<td>0 to 255</td>
+<td>5</td>
+<td>attempts in a row that did not reach the eIM, while a granted rollback waits, before ProfileRollback; 0 never</td>
+</tr>
+<tr>
+<td>lossAttempts</td>
+<td>0 to 255</td>
+<td>5</td>
+<td>failed attempts while the network is lost before the rollback or the fallback; 0 never</td>
+</tr>
+<tr>
+<td>flags</td>
+<td>lossRollback, lossFallback, mccPoll</td>
+<td>all set</td>
+<td>at lossAttempts: the Profile Rollback when one is granted; else the Fallback Mechanism when a Fallback Profile is there; a new country polls (<a href="ux-22-mcc-change-poll.html">UX-22</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The numbers of seconds are TIMER MANAGEMENT's "1 second to 24 hours" (TS 102 223 v18.3 clause 6.4.21). SGP.32 names no
+interval: clause 3.8.5 names the poll timer's expiration as a trigger and leaves its value. rollbackAfter is the
+"SHOULD apply" of clause 3.3.1 step 10 (a result that cannot be sent for lack of connectivity), and lossAttempts and the
+flags start the Profile Rollback and the Fallback Mechanism of clauses 5.9.16 and 5.9.20.</p>
+<h2 id="why">Why</h2>
+<p>The image builder supports the IPAe's configuration, its timers among it, and an APDU updates the IPAe's poll timer;
+fallback and rollback take the same configuration. Access to it is not open to the terminal alone but kept behind the
+eIM's signature verification. rollbackAfter has the default 5, as lossAttempts has.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The settings code is in every build, with or without the IPAe: <code>core/src/ipae_settings.c</code>, with the table in
+<code>urdos/ipae_settings.h</code>. Each range is checked by one function for the card's set command and for <code>urdos-mkimage</code> alike</p>
+
+<p>. The IPAe reads the settings at each step that needs one</p>
+
+<p>; a set takes effect at the next timer.</p>
+<p>The settings and the last country seen are platform items :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Item</th>
+<th>Name</th>
+<th>Holds</th>
+<th>An OS update's factory reset</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>7068</code></td>
+<td>IPAE_SETTINGS</td>
+<td>the settings an eIM set, written only by ipaeSetSettings; 19 octets</td>
+<td>removes it</td>
+</tr>
+<tr>
+<td><code>7069</code></td>
+<td>IPAE_SETTINGS_INITIAL</td>
+<td>the settings the image was made with, written only by <code>urdos-mkimage</code>; 19 octets</td>
+<td>keeps it</td>
+</tr>
+<tr>
+<td><code>706A</code></td>
+<td>IPAE_MCC</td>
+<td>the last country code seen (<a href="ux-22-mcc-change-poll.html">UX-22</a>); 4 octets</td>
+<td>removes it</td>
+</tr>
+<tr>
+<td><code>706B</code></td>
+<td></td>
+<td>kept free</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The reset rows are in <code>urdos/osupdate.h</code> . The card reads <code>7068</code>,
+then <code>7069</code>, then its defaults; an item that is absent or damaged is passed over as an absent one, so an image made without
+settings runs on the defaults.</p>
+<p>The record is 19 octets: a version octet (1), five numbers of seconds of three octets each, big-endian (first, poll, retry,
+wait, lost poll), rollbackAfter, lossAttempts and the flags (bit 0 lossRollback, bit 1 lossFallback, bit 2 mccPoll).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>In <code>urdos-build</code>, the <code>[ipae]</code> section and the <code>[[isd_r.eim]]</code> tables (the keys, ranges and defaults are on the
+<a href="../configuration/urdos-build.html">urdos-build</a> page and the generated <a href="../reference/urdos-build-keys.html">urdos-build keys</a>
+page) . Every value is held to the card's ranges and an unknown key is
+refused, naming the key. A section that is absent writes no <code>7069</code>.</p>
+<p><code>[[isd_r.eim]]</code> is written as AddInitialEim's eimConfigurationDataList entry (SGP.32 v1.3 clause 5.9.4)</p>
+
+<p>. The eIM the IPAe polls (<code>ipae_polls</code>, default true) needs an FQDN, a TLS
+trust and a retrieve protocol; the build refuses one that lacks any of them. <code>ports/host/slot_ipae.c</code> writes the section
+and the entries into the image through the core's creation functions, in one transaction.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The builder is run as for any image (<a href="ux-10-urdos-build.html">UX-10</a>). At run time an eIM reads all settings with
+ipaeReadSettings and sets one or more with ipaeSetSettings, both in a signed eUICC Package (<a href="ux-20-euicc-package-alternatives.html">UX-20</a>).
+The terminal can only ask for a poll (<a href="ux-19-poll-now.html">UX-19</a>).</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>At run time the card writes <code>7068</code>, and only when a signed set changes a value; a set that changes nothing writes nothing and
+is answered ok. The IPAe's own running (polls, timers, events) writes none of the settings. It never touches a profile, the
+profiles' own eIM associations or the eIM Configuration Data.</p>
+<h2 id="limits">Limits</h2>
+<p>rollbackAfter and lossAttempts count only up to 255. The store writes on the IPAe's paths are: none in normal running, one
+(<code>7068</code>) for a signed set that changes something, and one (<code>706A</code>) for a new country. Each write is one transaction of the
+store, held by the power-cut suite on every geometry.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ipae_settings.c</code>: <code>test_table</code> (the table transcribed a second time), <code>test_ranges</code>, <code>test_record</code>,
+<code>test_precedence</code> (<code>7068</code>, then <code>7069</code>, then the defaults, a damaged item passed over), <code>test_power_cuts</code> (each write cut at
+each flash operation, page and sector stores). <code>tests/test_urdos_build.py</code> <code>test_ipae_build</code> (the record, AddInitialEim
+decoded and compared value by value, the whole image read back through GetEimConfigurationData, the refusals).
+<code>tests/test_osupdate.c</code> (the reset rows). <code>tests/test_urdos_ext.py</code> and <code>tests/test_esipa_e2e.c</code> (<code>test_urdos_ext</code>) read and
+set the settings through LoadEuiccPackage and ESipa.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

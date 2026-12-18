@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>urdos-build: the image builder — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/configuration/urdos-build.html" data-ygg-open-sections="urdos-configuration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Configuration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">urdos-build: the image builder</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">urdos-build: the image builder</h1>
+        <p class="page-lead mb-8">This page is the reference of the image builder's configuration. Every key of the configuration, with what it accepts, is listed in
+<a href="../reference/urdos-build-keys.html">the generated key reference</a>; <a href="index.html">Configuration</a> says where each kind of
+setting lives.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#surfaces" class="toc-link">Surfaces</a>
+            <a href="#commands" class="toc-link">Commands</a>
+            <a href="#the-shell" class="toc-link">The shell</a>
+            <a href="#the-gui" class="toc-link">The GUI</a>
+            <a href="#a-configuration-kept-for-the-next-card" class="toc-link toc-link-sub">A configuration kept for the next card</a>
+            <a href="#library-api" class="toc-link">Library API</a>
+            <a href="#what-a-build-writes" class="toc-link">What a build writes</a>
+            <a href="#the-configuration" class="toc-link">The configuration</a>
+            <a href="#format-board-os" class="toc-link toc-link-sub">format, [board], [os]</a>
+            <a href="#oskeys" class="toc-link toc-link-sub">[os.keys]</a>
+            <a href="#identity" class="toc-link toc-link-sub">[identity]</a>
+            <a href="#isd_r" class="toc-link toc-link-sub">[isd_r]</a>
+            <a href="#ipae" class="toc-link toc-link-sub">[ipae]</a>
+            <a href="#isd_a-and-domain-keys" class="toc-link toc-link-sub">[isd_a] and domain keys</a>
+            <a href="#profile-store" class="toc-link toc-link-sub">[profile], [store]</a>
+            <a href="#hpsim-an-extension-ux-29" class="toc-link toc-link-sub">[hpsim]: an extension (UX-29)</a>
+            <a href="#orders" class="toc-link">Orders</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>urdos-build turns one configuration file into what a card needs to start: the store image, the signed OS image and, for the
+Pico 2, the board file. It also makes the signed orders the boot code takes over the OS's life and shows what any of these
+files holds. The tool writes files into a folder the user names and stops. It never talks to a board: no picotool, no
+probe, no copy to a drive. The user copies <code>board.uf2</code> to the board's BOOTSEL drive.</p>
+<p>The tool carries no key and no certificate of any kind, test ones included. Every build names the EUM certificate (and the
+EUM's key when the tool signs the eUICC certificate), the CI certificates and the OS keys as files the user supplies.
+Within this project only test material is used (SGP.26 test certificates, test EIDs, names under example.test).</p>
+<h2 id="surfaces">Surfaces</h2>
+<p>One core (tools/urdos_build/api.py) has five surfaces: the commands below, the interactive shell, <code>--cmd</code> and <code>--stdin</code>
+as YggdraSIM's shells take them (its guides/CLI_AND_PIPING_GUIDE.md), <code>--json</code> output with stable exit codes, and a GUI
+builder of its own. Each gives the same answers, since each calls the same functions.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>done</td>
+</tr>
+<tr>
+<td>1</td>
+<td>refused: the configuration, an order or a file; the answer lists each refusal with its place and clause</td>
+</tr>
+<tr>
+<td>2</td>
+<td>usage: a missing argument, an unknown command, a shell line that does not parse</td>
+</tr>
+<tr>
+<td>3</td>
+<td>failed: a tool or the file system (urdos-mkimage missing, a folder that cannot be written)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="commands">Commands</h2>
+<div class="code-block"><pre><code>tools/urdos_build.py [--json] check &lt;config.toml&gt; [--isdr-keys-card-pending]
+tools/urdos_build.py [--json] build &lt;config.toml&gt; --out &lt;empty folder&gt; [--mkimage build/host/urdos-mkimage] [--dry-run] [--isdr-keys-card-pending]
+tools/urdos_build.py keygen &lt;private.pem&gt; [--passphrase-file &lt;file&gt;]
+tools/urdos_build.py boot-keys --operational &lt;pem&gt; [--root &lt;pem&gt;] [--operational-passphrase-file F] [--root-passphrase-file F] --out &lt;boot-keys.h&gt;
+                     [--operational-ml &lt;pem&gt; [--root-ml &lt;pem&gt;]]
+tools/urdos_build.py order (delete|terminate|rotate|update|update-retain|reflash) --key &lt;pem&gt; --running &lt;image&gt; --rollback N --out &lt;file&gt; ...
+                     [--ml-key &lt;pem&gt;] [--new-ml-key &lt;pem&gt;]
+tools/urdos_build.py inspect &lt;file&gt;
+tools/urdos_build.py card-request &lt;store.flash&gt; --config &lt;config.toml&gt; --curve nist|brp --out &lt;request.der&gt; [--host &lt;urdos-host&gt;]
+tools/urdos_build.py card-install &lt;store.flash&gt; --config &lt;config.toml&gt; --cert &lt;cert.der&gt; [--cert ...] [--eum-cert &lt;der&gt; ...] [--host &lt;urdos-host&gt;]
+tools/urdos_build.py gui [&lt;config.toml&gt;] [--port N] [--no-window] [--mkimage &lt;path&gt;]
+</code></pre></div>
+<p>With <code>--json</code> a command writes one JSON object to standard output: <code>command</code>, <code>ok</code>, <code>exit</code>, <code>refusals</code> (each with
+<code>where</code>, <code>what</code>, <code>clause</code>, <code>kind</code>) and what the command made (<code>files</code>, <code>manifest</code>, <code>board</code>, <code>lines</code>, ...). Without it,
+a check's refusals go to standard output and any other command's to standard error.</p>
+<h2 id="the-shell">The shell</h2>
+<p><code>tools/urdos_build.py</code> with no command is the interactive shell (prompt <code>urdos-build&gt;</code> on a terminal). The same commands
+run without a prompt:</p>
+<div class="code-block"><pre><code>tools/urdos_build.py --cmd &quot;USE card.toml; SET os.rollback 2; CHECK; BUILD --out out/card-1; EXIT&quot;
+tools/urdos_build.py --json --stdin &lt; build-script.txt
+</code></pre></div>
+<p><code>--cmd</code> takes commands separated by <code>;</code>, <code>--stdin</code> one per line; blank lines and lines starting with <code>#</code> are skipped;
+<code>EXIT</code> ends the script. A script runs in order and stops at the first command whose exit code is not 0, with that code
+(the interactive shell goes on). Commands, case not significant:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>USE &lt;config.toml&gt;</code></td>
+<td>reads a configuration; CHECK and BUILD use it with the edits made since</td>
+</tr>
+<tr>
+<td><code>NEW &lt;config.toml&gt;</code></td>
+<td>starts from the example; nothing is written until SAVE</td>
+</tr>
+<tr>
+<td><code>SHOW [&lt;key&gt;]</code></td>
+<td>the configuration as TOML, or one value; keys are dotted, list items numbered (<code>isd_a.keys.0.key_access</code>)</td>
+</tr>
+<tr>
+<td><code>SET &lt;key&gt; &lt;value&gt;</code></td>
+<td>a TOML value (<code>true</code>, <code>12</code>, <code>"text"</code>, <code>["ppr1"]</code>); a word that is no TOML value is taken as text</td>
+</tr>
+<tr>
+<td><code>UNSET &lt;key&gt;</code></td>
+<td>removes a value</td>
+</tr>
+<tr>
+<td><code>SAVE [&lt;config.toml&gt;]</code></td>
+<td>writes the configuration through tools/urdos_build/tomlw.py; comments of the file read are not kept</td>
+</tr>
+<tr>
+<td><code>CHECK</code>, <code>BUILD</code>, <code>INSPECT</code>, <code>KEYGEN</code>, <code>BOOT-KEYS</code>, <code>ORDER</code></td>
+<td>the commands above, with the same arguments; CHECK and BUILD without a file take the configuration in use</td>
+</tr>
+<tr>
+<td><code>JSON ON</code> / <code>JSON OFF</code></td>
+<td>JSON Lines or text</td>
+</tr>
+<tr>
+<td><code>HELP</code>, <code>EXIT</code></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="the-gui">The GUI</h2>
+<p><code>tools/urdos_build.py gui [card.toml]</code> opens a window with the look of YggdraSIM's GUI Command Center. The
+configuration is filled in as fields; nobody has to write TOML. Without a file it starts a new card.</p>
+<p><img alt="The image builder after a build: the configuration's sections on the left, the fields of one section in the middle, and on the right the files written and the manifest" src="../assets/images/urdos-build-build.png" /></p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Part of the window</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Top bar</td>
+<td>the file open, the target and the OS version it names, the server's state, the theme (Nord or 1oT, light or dark; the system's by default)</td>
+</tr>
+<tr>
+<td>Configuration</td>
+<td>the sections, from the target and the Profile to the Security Domains; a yellow number counts what is still to fill in, a red one what is refused</td>
+</tr>
+<tr>
+<td>File</td>
+<td>Import, Save (Ctrl+S), Save as, New and Example; Browse at a field opens the system's file dialog</td>
+</tr>
+<tr>
+<td>Fields</td>
+<td>the settings of the section under the names the standards give them (<code>eimSupportedProtocol</code>, <code>pprIds</code>, <code>keyVersionNumber</code>), each with its range and what the card has when it is left empty; Undo takes the last change back</td>
+</tr>
+<tr>
+<td>Text</td>
+<td>the same configuration as TOML in an editor</td>
+</tr>
+<tr>
+<td>Check</td>
+<td>holds every setting to its clause and writes nothing (Ctrl+Enter); the tick box is <code>--isdr-keys-card-pending</code></td>
+</tr>
+<tr>
+<td>Build</td>
+<td>writes the card's files into an empty folder, or nothing with Dry run</td>
+</tr>
+<tr>
+<td>Inspect</td>
+<td>shows what an image, an order, a board file or a store holds</td>
+</tr>
+<tr>
+<td>Result</td>
+<td>the answer: each refusal with its clause, or the files and the manifest</td>
+</tr>
+<tr>
+<td>Messages</td>
+<td>one line for each command run</td>
+</tr>
+</tbody>
+</table></div>
+<p>The core's check runs after every change, so a field says at once when it is required or when its value cannot be. Check
+lists all of it with the clauses, and a click on a refusal goes to its field (or its line, in the Text view):</p>
+<p><img alt="A check with two refused settings: each is listed with its clause and marked at its field" src="../assets/images/urdos-build-refused.png" /></p>
+<p>Fields that depend on another appear with it: the card's own certificate and key when the identity is imported, the boot
+code for a Pico 2. A setting that has a value in the file is always shown, so that nothing is hidden that would be
+refused. Key sets are added whole, with the next free version, and key values are covered until Show is pressed:</p>
+<p><img alt="The security domain's keys, one of them open" src="../assets/images/urdos-build-keys.png" /></p>
+<p>The fields and the text are one file. A field changes its own setting in the text and leaves the rest, comments included;
+an emptied field takes the key out. When the file has a form the window cannot edit in place (a dotted key, a text over
+several lines), it is written anew without its comments, the window says so, and Undo brings it back. While the text is
+no TOML, the fields wait and the window names the line.</p>
+<h3 id="a-configuration-kept-for-the-next-card">A configuration kept for the next card</h3>
+<p>A configuration is a TOML file, and the same one serves the window, the shell, the command line and the library. Save as
+writes it under a name of its own, Import takes it into the builder again, and "Save the configuration with the image"
+puts a copy, <code>card.toml</code>, into the folder of the build. For the next card it is imported, given its individual
+identification number, and built.</p>
+<p>The files a configuration names are found from its own folder. Saved to another folder, it names the same files from
+there; the certificates, keys and payloads themselves are not copied. A typed name never writes over a file that is not
+the one open, and the window asks before it leaves changes that are not saved. A configuration holds the key values of
+<code>[[isd_a.keys]]</code> and the ECASD's key set as they are, so a new file is readable by its owner alone; keep it as the
+keys are kept.</p>
+<p>In a browser, without the window, Import picks a file through the browser, which gives its text and not its folder: its
+relative paths start from the folder the builder works in, and the page says which. Open and Save take a typed path.</p>
+<p>Inspect reads a file back and shows its fields, never a key:</p>
+<p><img alt="Inspect on a signed OS image, in the light theme" src="../assets/images/urdos-build-inspect.png" /></p>
+<p>The pictures show test values alone: an SGP.26 EID and test certificates, and names under example.test.</p>
+<p>It works as YggdraSIM's GUI Command Center does: a local server serves one page and a JSON
+API, shown in a pywebview window (<code>--no-window</code>, or no pywebview: the address is printed for a browser). The server is
+Python's standard library alone, bound to 127.0.0.1; every <code>/api/</code> request needs the launch's bearer token, which the
+page gets from its address's fragment; a Host other than the loopback's is refused; the page's CSP allows its own script
+alone. The GUI never writes a board file: a Pico 2 build through it makes and checks the board file in memory and shows
+its size and digest; the command line's <code>build</code> writes <code>board.uf2</code>.</p>
+<p>API routes (JSON in and out, as the command line's <code>--json</code>): <code>GET /api/health</code>, <code>GET /api/example</code>, <code>GET /api/form</code>
+(the fields, <code>tools/urdos_build/form.py</code>), <code>POST /api/read</code> <code>{text}</code> (what it says), <code>POST /api/edit</code> <code>{text, where, value}</code>
+or <code>{text, where, remove}</code> (one setting changed), <code>POST /api/pick</code> <code>{kind, path, relative}</code> (the window's file dialog),
+<code>POST /api/open</code> <code>{path}</code>, <code>POST /api/save</code> <code>{path, text, from, replace}</code> (a <code>.toml</code> name; text that is no TOML is not saved;
+<code>from</code>: the file whose folder the text's paths start from, when it is saved under another name), <code>POST /api/format</code>
+<code>{text}</code>, <code>POST /api/check</code> <code>{text, path, isdr_keys_card_pending}</code>, <code>POST /api/build</code> <code>{text, path, out, dry_run,
+isdr_keys_card_pending, keep_config}</code>, <code>POST /api/inspect</code> <code>{path}</code>.</p>
+<h2 id="library-api">Library API</h2>
+<p>For UrdOS's module in YggdraSIM and any other program, <code>tools/urdos_build/api.py</code> (with <code>tools</code> on <code>sys.path</code>: <code>from
+urdos_build import api</code>). It prints nothing, reads no standard input and talks to no board; every function returns a
+dictionary that <code>json.dumps</code> takes, with <code>ok</code>, <code>exit</code> (<code>api.EXIT_OK</code>, <code>EXIT_REFUSED</code>, <code>EXIT_USAGE</code>, <code>EXIT_FAILED</code>) and
+<code>refusals</code>. <code>api.API_VERSION</code> is 1.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Function</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>check(config, *, base=None, isdr_keys_card_pending=False)</code></td>
+<td><code>target</code>, <code>isd_r_keys</code></td>
+</tr>
+<tr>
+<td><code>build(config, out, *, base=None, mkimage=None, dry_run=False, isdr_keys_card_pending=False, write_board=False)</code></td>
+<td><code>files</code>, <code>manifest</code>, <code>board</code> (<code>octets</code>, <code>sha256</code>, <code>written</code>), <code>isdr_report</code>, <code>uf2_set</code></td>
+</tr>
+<tr>
+<td><code>inspect(path)</code></td>
+<td><code>kind</code>, <code>lines</code></td>
+</tr>
+<tr>
+<td><code>keygen(path, *, passphrase_file=None)</code></td>
+<td><code>public_point</code>, <code>fingerprint</code> (never the key)</td>
+</tr>
+<tr>
+<td><code>boot_keys(out, operational, *, operational_index=0, root=None, root_index=1, operational_passphrase_file=None, root_passphrase_file=None, operational_ml=None, root_ml=None)</code></td>
+<td><code>path</code>, <code>indexes</code>, and <code>pq_path</code> when the ML-DSA files are given</td>
+</tr>
+<tr>
+<td><code>order(kind, *, key, running, out, rollback, key_index=0, passphrase_file=None, eid=None, installs=None, payload=None, version=None, rotation=None, new_key=None, new_passphrase_file=None, ml_key=None, new_ml_key=None)</code></td>
+<td><code>path</code>, <code>lines</code></td>
+</tr>
+<tr>
+<td><code>card_request(store, config, curve, out, *, host=None, base=None)</code></td>
+<td><code>path</code>, <code>subject</code>, <code>public_key_sha256</code></td>
+</tr>
+<tr>
+<td><code>card_install(store, config, certificates, *, eum=None, host=None, base=None)</code></td>
+<td><code>curves</code></td>
+</tr>
+<tr>
+<td><code>example()</code></td>
+<td>the example's text</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>config</code> is a <code>pathlib.Path</code> (a TOML file; its paths are taken from its folder), a <code>str</code> of TOML text or a <code>dict</code> as
+<code>tomllib</code> reads one (paths from <code>base</code>, else the working folder). <code>write_board=True</code> writes <code>out/board.uf2</code>; a caller
+other than the command line leaves it False.</p>
+<p>A first Pico 2 build goes: <code>keygen</code> for both tiers, <code>boot-keys</code> for the boot code's header, the build of the boot code with it, then <code>build</code>.
+<code>check</code> reads the configuration and prints every refusal; it writes nothing. <code>build --dry-run</code> also reads the keys and certificates, makes the
+eUICC identity in memory and stops before the first file. A build with any refusal writes nothing. A refusal names the place in the file, what is
+wrong and the clause it is held to. Its <code>kind</code> is "refused" (the specification or the card's own check forbids the value) or "not built" (the
+specification allows the value and the image has no place for it). A value is never accepted and dropped.</p>
+<h2 id="what-a-build-writes">What a build writes</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.flash</code></td>
+<td>the store image, written by the card's own code (<code>urdos-mkimage --flash</code>), mode 0600: it holds the eUICC's private keys</td>
+</tr>
+<tr>
+<td><code>os-image.urdos</code></td>
+<td>the signed OS image of the first install (urdos/osupdate.h), which binds the operational key</td>
+</tr>
+<tr>
+<td><code>boot-keys.h</code></td>
+<td>the boot code's trusted keys as public points, the form of ports/pico2/osboot_keys.h, with the root key's index as OSBOOT_ROOT_KEYS, for the build of the boot code</td>
+</tr>
+<tr>
+<td><code>boot-keys-pq.h</code></td>
+<td>with the tiers' ML-DSA key files only: their sets and the SHA-256 of their public keys, and the root's ML-DSA public key whole, the form of ports/pico2/osboot_keys_pq.h, for a boot code built with URDOS_OSBOOT_HYBRID</td>
+</tr>
+<tr>
+<td><code>manifest.txt</code></td>
+<td>what the build holds: key fingerprints, the EID, certificate subjects and fingerprints, the image's fields; never a key value</td>
+</tr>
+<tr>
+<td><code>board.uf2</code></td>
+<td>Pico 2 only: the boot code, slot 0 with the image, slot 1 erased, the store and its life-cycle unit (tools/uf2.py)</td>
+</tr>
+<tr>
+<td><code>firmware.region</code></td>
+<td>workstation only: the OS update region <code>urdos-host --flash store.flash --firmware firmware.region</code> takes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The flash layout: boot area 64 KB, slots of 0x138000 at 0x010000 and 0x148000 (a payload of at most 1,273,856 octets), the
+store's 383 sectors from 0x280000 and the life-cycle unit in the flash's last sector. It is one table,
+tools/urdos_build/layout.py.</p>
+<p>The private keys and the provisioning script live only in a working folder of mode 0700 that the build removes when it
+ends. A key the tool makes is written once, mode 0600, to a file that did not exist, encrypted when a passphrase file is
+given. Signatures are deterministic (RFC 6979), so the same keys and inputs give the same image.</p>
+<h2 id="the-configuration">The configuration</h2>
+<p><code>docs/urdos-build.example.toml</code> is a whole example of test values. Relative paths are taken from the configuration's
+folder.</p>
+<h3 id="format-board-os"><code>format</code>, <code>[board]</code>, <code>[os]</code></h3>
+<p><code>format = 1</code>. <code>board.target</code> is <code>pico2</code> or <code>workstation</code>. <code>board.applications</code> lists the optional toolkit applications the card is made
+for, by the names of their build options (<code>scws_local</code>, <code>usat_interpreter</code>, <code>ecat</code>; empty by default): the Pico 2's release firmware
+carries none of them, so a Pico 2 build that names one is refused as not built; a workstation build hands each to <code>urdos-mkimage</code> as an
+<code>application</code> line, which refuses one its build does not carry
+(<a href="../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>). <code>[os]</code>: <code>version</code> (euiccFirmwareVer, three numbers 0 to 255),
+<code>sgp22</code> (INFOOS3), <code>rollback</code> (the floor carried by every image), <code>impact</code> (<code>none</code>, <code>temporary</code>, <code>permanent</code>; SGP.21 v3.1 Table 40
+INFOOS4), <code>reboots</code> (INFOOS5), <code>payload</code> (the firmware as it lies in a slot, the user's build, at most a slot's payload) and, for the
+Pico 2, <code>boot_elf</code> (the boot code's ELF, built with <code>boot-keys.h</code>). A build is refused before it writes anything when the boot code
+does not hold the operational key's public point. The check finds the point anywhere in the boot code's octets, not at its index in the
+table. <code>sgp22</code> is declared, not held to the build's feature table.</p>
+<h3 id="oskeys"><code>[os.keys]</code></h3>
+<p>Two tiers: <code>operational</code> signs images and orders; <code>root</code>, kept offline, signs rotations and recovery. Each is a PEM file
+with an optional <code>&lt;tier&gt;_passphrase_file</code> and an <code>&lt;tier&gt;_index</code> (0 to 3) among the boot code's keys; the two indexes
+differ. <code>make = true</code> makes a key that is not there yet, on the workstation only: on the Pico 2 the keys come first
+(<code>keygen</code>, <code>boot-keys</code>), since the boot code is built with them. <code>boot_keys</code> lists the public points (hex, '04' X Y) the
+boot code was built with; the operational key has to be at its index.</p>
+<p>Format 2: <code>operational_ml</code> and <code>root_ml</code> name each tier's ML-DSA key file (both or neither; test keys from <code>os_image.py
+ml-keygen --test</code>; the example has the two lines commented). The first image is then of format 2, <code>boot-keys-pq.h</code> is
+written beside <code>boot-keys.h</code>, and a Pico 2 build is refused before it writes anything when the boot code's ELF lacks the
+operational key's ML-DSA set and hash, the root's, or the root's ML-DSA public key (a boot code built with
+URDOS_OSBOOT_HYBRID and that header). On the command line, <code>boot-keys --operational-ml F --root-ml F</code> writes the same
+<code>boot-keys-pq.h</code> beside <code>--out</code> (its stem and <code>-pq</code>), and <code>order ... --ml-key F</code> (a rotation also <code>--new-ml-key F</code>) makes
+an order of format 2; the GUI has a field for each file.</p>
+<h3 id="identity"><code>[identity]</code></h3>
+<p>How to bring a chain of your own is a guide: <a href="../getting-started/your-own-material.html">your own certificates</a>.</p>
+<p><code>form = "make"</code>: per curve (<code>[identity.nist]</code>, <code>[identity.brp]</code>) the EUM's <code>eum_cert</code> and <code>eum_key</code>; the tool makes the
+eUICC's key pair and CERT.EUICC.ECDSA (SGP.22 v2.7 clause 4.5.2.1.0.2, Table 11) under an EID whose first 8 digits are an
+IIN of the EUM certificate's name constraints (<code>iin</code> picks one), with <code>number</code> as digits 19 to 30. <code>form = "import"</code>: per
+curve <code>eum_cert</code>, <code>euicc_cert</code> and <code>euicc_key</code>, held to Table 11 and to one another. <code>ci</code> lists one to four CI
+certificates the card trusts (SGP.22 v2.7 clause 2.4.2).</p>
+<p><code>form = "card"</code> (register page <a href="../register/ux-93-identity-born-on-the-card.html">UX-93</a>): the EID as for <code>make</code>, per curve
+only <code>eum_cert</code>; the image holds no eUICC key and no eUICC certificate, and its ECASD is SELECTABLE. The card makes each key
+pair itself: <code>card-request</code> drives the workstation card of the build's <code>store.flash</code> through <code>urdos-host</code> and writes its
+PKCS#10 request (DER), checked with OpenSSL; the EUM certifies the request's key; <code>card-install</code> sends the certificates back
+in one sequence, which the card holds to the key it made and to its EID, and which ends its personalisation. A request asked
+again before the certificate is over the same key; after it, the card makes no request.</p>
+<p><code>[identity.ecasd]</code>: the ECASD's EUM key set (urdos/ecasd.h), required with <code>form = "card"</code>, allowed with the others:
+<code>key_version</code> (<code>30</code> to <code>3F</code>, default <code>30</code>), <code>enc</code>, <code>mac</code> and <code>dek</code>, AES keys of 16, 24 or 32 octets, one length for the
+three. It is the image's <code>ecasd_keys</code> file, and the key set <code>card-request</code> and <code>card-install</code> open their session with.</p>
+<p>Besides each CI's key the image holds a record of the CI (platform item <code>CI_INFO</code>, 86 octets a CI after a format octet):
+the certificate's serial number, the CI's registered OID and the SHA-256 of its subject. The builder reads them from the
+CI certificate and refuses, at <code>identity.ci[n]</code>, a certificate whose serial number is longer than 20 octets, that has not
+exactly one registeredID in its subjectAltName, or whose OID takes more than 32 octets once encoded. The image tool
+refuses an identity whose <code>ci_info</code> is not format 1 with one record for each CI key.</p>
+<h3 id="isd_r"><code>[isd_r]</code></h3>
+<p>The ISD-R's domain parameters (AID, privileges, life cycle, install parameters) are fixed by SGP.22 v2.7 clause 2.4.3 and
+are refused when given. The values the specifications leave to the issuer or EUM:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Key</th>
+<th>Held to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>default_smdp_address</code></td>
+<td>an FQDN (SGP.22 v2.7 clauses 5.7.3, 5.7.4); also the one a memory reset puts back</td>
+</tr>
+<tr>
+<td><code>root_smds_address</code></td>
+<td>an FQDN, required (clause 5.7.3: rootDsAddress is not OPTIONAL); <code>identity_pack.py</code> and the image tool both refuse an identity with eUICC certificates and no Root SM-DS address</td>
+</tr>
+<tr>
+<td><code>sas_accreditation_number</code></td>
+<td>text of 0 to 64 characters in at most 64 octets of UTF-8 (clause 5.7.8); absent or empty by default, and the card answers EUICCInfo2's sasAcreditationNumber empty, a deviation (<a href="../register/ud-34-sas-accreditation-number.html">UD-34</a>); a maker who holds an accreditation sets it here</td>
+</tr>
+<tr>
+<td><code>rat</code></td>
+<td>in DER as urdos/rat.h checks it (named bits without trailing zero bits, X.690 clause 11.2.2): a list of PPARs: <code>pprs</code> (ppr1, ppr2), <code>operators</code> (<code>mcc_mnc</code> with 'E' wildcards, <code>gid1</code>, <code>gid2</code>), <code>consent_required</code> (clause 2.9.2.1); an empty list forbids every PPR; absent, the card's default of SGP.33-1 v1.2 Annex G.1.4</td>
+</tr>
+<tr>
+<td><code>lower_time_reference</code></td>
+<td>YYYYMMDDHHMMSS (SGP.22 v3.1 clause 4.6.3.1)</td>
+</tr>
+<tr>
+<td><code>fault_limit</code></td>
+<td>0 to 65535 (65535 never)</td>
+</tr>
+<tr>
+<td><code>eim_inject_port</code></td>
+<td>0 to 65535 (SGP.32 v1.3 clause 3.1.1.2)</td>
+</tr>
+<tr>
+<td><code>eim_tls_crls</code></td>
+<td>CRL files, 1024 octets together (SGP.32 v1.3 clause 2.7.3)</td>
+</tr>
+<tr>
+<td><code>key_dek_policy</code></td>
+<td><code>enforced</code> or <code>not enforced</code> (GP Amendment D v1.1.2 clause 6.1)</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>mep_mode</code> and <code>notifications</code> are the ISD-R's MEP mode and notification handling. <code>ipae</code> under <code>[isd_r]</code> is refused:
+the IPAe's settings are the section <code>[ipae]</code> below; <a href="../register/ux-18-ipae-settings-in-the-image.html">UX-18</a> and <a href="../reference/urdos-build-keys.html">the
+generated key reference</a> hold the same keys.</p>
+<h4 id="isd_reim-the-initial-eim-configuration"><code>[[isd_r.eim]]</code>: the initial eIM configuration</h4>
+<p>Each table is one eIM, written as SGP.32 v1.3's EimConfigurationData (clause 2.11.1.1) in one AddInitialEimRequest
+'BF57' (clause 5.9.4). urdos-mkimage makes it on the card with AddInitialEim's own code and checks
+(core/src/eim_config.c <code>urdos_eim_add_initial_made</code>), so an image holds exactly what the function would have stored, and
+refuses the image with AddInitialEim's result code otherwise.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Key</th>
+<th>Held to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eim_id</code></td>
+<td>text of 1 to 128 octets (SGP.32 v1.3 clause 4.3), required</td>
+</tr>
+<tr>
+<td><code>eim_fqdn</code></td>
+<td>an FQDN</td>
+</tr>
+<tr>
+<td><code>eim_id_type</code></td>
+<td><code>oid</code>, <code>fqdn</code> or <code>proprietary</code> (EimIdType)</td>
+</tr>
+<tr>
+<td><code>counter_value</code></td>
+<td>0 to 8388607, required (clause 5.9.4)</td>
+</tr>
+<tr>
+<td><code>association_token</code></td>
+<td>true: the card assigns one ("set to -1", clause 5.9.4)</td>
+</tr>
+<tr>
+<td><code>public_key</code></td>
+<td>a file: a SubjectPublicKeyInfo or a Certificate, PEM or DER, required (eimPublicKeyData)</td>
+</tr>
+<tr>
+<td><code>tls_trust</code></td>
+<td>a file: the same, for trustedPublicKeyDataTls</td>
+</tr>
+<tr>
+<td><code>protocols</code></td>
+<td>a list of <code>retrieve_https</code>, <code>retrieve_coaps</code>, <code>inject_https</code>, <code>inject_coaps</code>, <code>proprietary</code> (EimSupportedProtocol)</td>
+</tr>
+<tr>
+<td><code>euicc_ci_pkid</code></td>
+<td>hex, the Subject Key Identifier of a CI of <code>[identity]</code></td>
+</tr>
+<tr>
+<td><code>indirect_profile_download</code></td>
+<td>true: the NULL is present</td>
+</tr>
+<tr>
+<td><code>ipae_polls</code></td>
+<td>default true: the IPAe polls this eIM, so <code>eim_fqdn</code>, <code>tls_trust</code> and a retrieve protocol are required; false for an eIM an IPAd reaches</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="ipae"><code>[ipae]</code></h3>
+<p>The IPAe's settings as the card is made with them: platform item '7069' (IPAE_SETTINGS_INITIAL), a record of 19 octets
+urdos-mkimage checks with the card's own decoder (urdos/ipae_settings.h). The card reads '7068' (the settings a signed
+ipaeSetSettings wrote) first, then '7069', then its defaults; a factory reset forgets '7068' and keeps '7069'. A key left
+out is the default.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Key</th>
+<th>Range</th>
+<th>Default</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>first_seconds</code></td>
+<td>1 to 86400</td>
+<td>30</td>
+<td>the first attempt after a CAT session starts</td>
+</tr>
+<tr>
+<td><code>poll_seconds</code></td>
+<td>1 to 86400</td>
+<td>3600</td>
+<td>the poll interval</td>
+</tr>
+<tr>
+<td><code>retry_seconds</code></td>
+<td>1 to 86400, not above <code>poll_seconds</code></td>
+<td>60</td>
+<td>the first wait after a failed attempt (doubled per failure up to the interval)</td>
+</tr>
+<tr>
+<td><code>wait_seconds</code></td>
+<td>1 to 86400</td>
+<td>30</td>
+<td>the watchdog of each wait for data</td>
+</tr>
+<tr>
+<td><code>lost_poll_seconds</code></td>
+<td>1 to 86400, not above <code>poll_seconds</code></td>
+<td>60</td>
+<td>the poll while the service is limited or lost</td>
+</tr>
+<tr>
+<td><code>rollback_after</code></td>
+<td>0 to 255</td>
+<td>5</td>
+<td>attempts in a row that did not reach the eIM, while a granted rollback waits, before the Profile Rollback (0 never)</td>
+</tr>
+<tr>
+<td><code>loss_attempts</code></td>
+<td>0 to 255</td>
+<td>5</td>
+<td>failed attempts while the network is lost (limited service, no service, a Network Rejection) before the rollback or fallback (0 never)</td>
+</tr>
+<tr>
+<td><code>loss_rollback</code></td>
+<td>true or false</td>
+<td>true</td>
+<td>at <code>loss_attempts</code>, roll back when a rollback is armed</td>
+</tr>
+<tr>
+<td><code>loss_fallback</code></td>
+<td>true or false</td>
+<td>true</td>
+<td>else, fall back when the fallback is allowed</td>
+</tr>
+<tr>
+<td><code>mcc_poll</code></td>
+<td>true or false</td>
+<td>true</td>
+<td>a mobile country code not seen last starts an attempt</td>
+</tr>
+</tbody>
+</table></div>
+<p>The seconds are TS 102 223 v18.3 clause 6.4.21's timer range (one second to 24 hours); SGP.32 v1.3 names no interval.</p>
+<h4 id="isd_rkeys-an-extension-ux-12"><code>[[isd_r.keys]]</code>: an extension (<a href="../register/ux-12-isd-r-key-sets.html">UX-12</a>)</h4>
+<p>SGP.22 and SGP.32 give the ISD-R no key set: an image without <code>[[isd_r.keys]]</code> is SGP.32's keyless ISD-R. With the
+section, an image selects ISD-R key sets, an UrdOS extension beyond both: SCP80, SCP81 and SCP03 sets, each key set in
+the fields of a PE-SecurityDomain's KeyObject and held to the same rules as the ISD-A's below (another key version is
+refused). The keys are to let the card accept secured sessions to the ISD-R for the administration the ISD-A offers;
+the ISD-R's AID, privileges, life cycle and install parameters stay fixed. urdos-mkimage
+stores them in the ISD-R's record on the platform's file system; the builder does not read them back from the card,
+so a build with the section is refused unless <code>--isdr-keys-card-pending</code> (the tick box beside the GUI's Check, the API's
+<code>isdr_keys_card_pending</code>) says that this is known; then the keys are checked, written to urdos-mkimage as lines
+<code>key owner=isdr sd=0 ...</code>, which it holds to its ranges and stores, and the manifest and the answer say so
+(<code>isdr_report</code>). A key of the ISD-R carries no keyUsageQualifier, and a key's components take at most 660 octets
+together (urdos/sd.h URDOS_SD_VALUES_MAX), as for every domain. A factory reset keeps at most two ISD-R key sets
+(platform item '7055', urdos/osupdate.h URDOS_OSU_ISDR_SETS_MAX): the builder refuses a plan with more, at <code>isd_r.keys</code>,
+before the image tool is run; the image tool refuses it too, and nothing is cut. A set is a distinct key version of SCP80
+('01' to '0F'), the DAP ('11') or SCP03 ('30' to '3F'); two keys of one version are one set.</p>
+<h3 id="isd_a-and-domain-keys"><code>[isd_a]</code> and domain keys</h3>
+<p>The ISD-A is this card's own domain and is set as any security domain: <code>aid</code> (5 to 16 octets, none of the eUICC's own),
+<code>privileges</code> (three octets, held by the card to what an ISD-A may hold), <code>life_cycle</code> (<code>selectable</code> or <code>personalized</code>) and
+<code>[[isd_a.keys]]</code>. A key is written as a PE-SecurityDomain's KeyObject (TCA eUICC Profile Package v3.4.1 clause 8.6.3):
+<code>key_version</code>, <code>key_identifier</code>, <code>key_usage_qualifier</code>, <code>key_access</code>, <code>counter</code> and <code>components</code> with <code>type</code>, <code>data</code>,
+<code>mac_length</code>. It is held to the key versions and identifiers of GP CIC v2.1 Tables 4-1 and 4-2, the key types of GPCS
+v2.3.1 Table 11-16 and the access conditions of Table 11-19; keyAccess and keyUsageQualifier are refused for SCP80 and
+SCP81 keys (the card would ignore them), macLength for anything but an SCP80 KID. The keys reach the image through the
+card's own code, the functions a profile's PE-SecurityDomain takes (ports/host/provision.c, lines of owner=isda). A
+factory reset keeps at most four ISD-A key sets (platform item FACTORY_ISDA, urdos/osupdate.h URDOS_OSU_ISDA_SETS_MAX):
+the builder refuses a plan with more, at <code>isd_a.keys</code>, before the image tool is run, and the image tool refuses it too; nothing is cut. A set is counted as for the ISD-R: a distinct key version of SCP80, the DAP or SCP03.</p>
+<h3 id="profile-store"><code>[profile]</code>, <code>[store]</code></h3>
+<p><code>store.profile_slots</code>: the platform's profile slots, set per image, default 16. The builder passes it to <code>urdos-mkimage
+--slots</code>, which takes 2 to 64, and the manifest records the count.</p>
+
+
+<p><code>profile.package</code> (a profile package, through tools/upp2prov.py and pySim) or <code>profile.script</code> (a provisioning script):
+the profile the card starts with, enabled. <code>store.seed_file</code>: 32 octets for the card's seed, for a reproducible store
+image; without it the seed is drawn at random. The SCP81 polling applet is the profile owner's: it comes in the profile
+package, and urdos-build adds none to an image.</p>
+<h3 id="hpsim-an-extension-ux-29"><code>[hpsim]</code>: an extension (<a href="../register/ux-29-hpsim-poll-interval.html">UX-29</a>)</h3>
+<p><code>hpsim.poll_interval</code>: the seconds between the HPSIM's polls (TS 31.104 v19 clause 8.5), 0 to 4294967295, written as the
+platform item <code>HPSIM_POLL_INTERVAL</code> (<code>706C</code>) in four octets. Without the table or the key the image has no item, and the
+HPSIM registers once (clause 8.3) and does not poll again; 0 says the same. The table takes no other key, and the manifest
+records the interval.</p>
+
+
+<h2 id="orders">Orders</h2>
+<p><code>order</code> makes, from the image the card runs: <code>update</code> (ends in a factory reset), <code>update-retain</code> (keeps the profiles),
+<code>reflash</code> (the running version and rollback version again) and <code>delete</code> (names the card's EID, the running image and the
+installation), <code>terminate</code> (the same order under its own flag, the card TERMINATED for good) and <code>rotate</code> (signed by the
+root key at its <code>--key-index</code>, with <code>--rotation</code> and <code>--new-key</code>, the new operational key). The format of all of them is
+the repository file <code>docs/os-orders.md</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#surfaces" class="toc-link">Surfaces</a>
+            <a href="#commands" class="toc-link">Commands</a>
+            <a href="#the-shell" class="toc-link">The shell</a>
+            <a href="#the-gui" class="toc-link">The GUI</a>
+            <a href="#a-configuration-kept-for-the-next-card" class="toc-link toc-link-sub">A configuration kept for the next card</a>
+            <a href="#library-api" class="toc-link">Library API</a>
+            <a href="#what-a-build-writes" class="toc-link">What a build writes</a>
+            <a href="#the-configuration" class="toc-link">The configuration</a>
+            <a href="#format-board-os" class="toc-link toc-link-sub">format, [board], [os]</a>
+            <a href="#oskeys" class="toc-link toc-link-sub">[os.keys]</a>
+            <a href="#identity" class="toc-link toc-link-sub">[identity]</a>
+            <a href="#isd_r" class="toc-link toc-link-sub">[isd_r]</a>
+            <a href="#ipae" class="toc-link toc-link-sub">[ipae]</a>
+            <a href="#isd_a-and-domain-keys" class="toc-link toc-link-sub">[isd_a] and domain keys</a>
+            <a href="#profile-store" class="toc-link toc-link-sub">[profile], [store]</a>
+            <a href="#hpsim-an-extension-ux-29" class="toc-link toc-link-sub">[hpsim]: an extension (UX-29)</a>
+            <a href="#orders" class="toc-link">Orders</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

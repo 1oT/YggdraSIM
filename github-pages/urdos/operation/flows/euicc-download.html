@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: profile download over ES10b — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/euicc-download.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: profile download over ES10b</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: profile download over ES10b</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: the LPA in the device (an LPAd or an IPAd), or the card's own IPAe, active by default, after its eIM gave
+a download trigger.
+<strong>Clauses</strong>: SGP.22 v2.7 clauses 2.5 (the Bound Profile Package, 2.5.5 its segments, 2.5.6 the Profile Installation
+Result), 3.1.3 (the download procedure), 5.7.2 (the ES10 transport), 5.7.3 to 5.7.7 and 5.7.13 (the ES10b functions);
+SGP.32 v1.3 clauses 3.2 and 5.8 (the IoT forms); TCA eUICC Profile Package v3.4.1 (the profile elements). On a card
+without a platform (a plain image) there is no ISD-R: SELECT of its AID answers <code>6A82</code></p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-es10-transport" class="toc-link">The ES10 transport</a>
+            <a href="#beside-the-ipae" class="toc-link">Beside the IPAe</a>
+            <a href="#a-link-lost-under-the-ipaes-download" class="toc-link">A link lost under the IPAe&#x27;s download</a>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>.</p>
+<h2 id="the-es10-transport">The ES10 transport</h2>
+<p>Every function is one STORE DATA to the ISD-R :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT the ISD-R</td>
+<td><code>00 A4 04 00 10 A0000005591010FFFFFFFF8900000100</code> , on any channel</td>
+</tr>
+<tr>
+<td>CLA INS</td>
+<td><code>80 E2</code> (or the channel's class)</td>
+</tr>
+<tr>
+<td>P1</td>
+<td><code>11</code> for a block, <code>91</code> for the last block ; <code>10</code> and <code>90</code> (the case 3 form) only for EnableProfile, DisableProfile, DeleteProfile</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>the block number, from <code>00</code></td>
+</tr>
+<tr>
+<td>Data</td>
+<td>the function's DER, at most 1536 octets in all </td>
+</tr>
+<tr>
+<td>Answer</td>
+<td>the response's DER and <code>90 00</code>; over T=0 <code>61 XX</code> and GET RESPONSE, chained in pieces of 256 for a long answer</td>
+</tr>
+</tbody>
+</table></div>
+<p>Which functions are open depends on what TERMINAL CAPABILITY declared: tag <code>83</code> b2 (LPDd) or tag <code>84</code> b1 (IPAd) open
+the ES10b functions of the download . The Bound Profile Package
+is not collected: each segment goes to the RSP session as it comes .</p>
+<h2 id="beside-the-ipae">Beside the IPAe</h2>
+<p>The terminal's session and the IPAe's are one at a time: whichever began first runs to its end and the card holds the
+other (<a href="../../register/ud-05-rsp-one-session.html">UD-05</a>). The terminal's session runs from its GetEUICCChallenge to the
+Profile Installation Result, a CancelSession, a failure that ends it or a reset; while it is open the IPAe starts no
+session and its poll waits. While the IPAe's session is open (an attempt of its own, from its start to its end) the
+terminal's GetEUICCChallenge, AuthenticateServer, PrepareDownload, segments, CancelSession and the functions that change
+profiles or remove notifications are answered <code>69 85</code>, and the IPAe's session goes on as it was; the terminal comes again
+after it.</p>
+<h2 id="a-link-lost-under-the-ipaes-download">A link lost under the IPAe's download</h2>
+<p>When the link to the eIM is lost while a Bound Profile Package is being installed, and no Profile Installation Result
+was made, the IPAe cancels the RSP session in the card with loadBppExecutionError (SGP.32 v1.3 clause 3.2.3.2 step 20)
+and the half-made ISD-P goes with it . The signed
+ESipa.CancelSession is the first request of the next session with that eIM, and the ProfileDownloadTriggerResult follows
+it . A link lost under the cancellation leaves it owed, for
+three further sessions at the most; any answer of the eIM settles it.</p>
+<ul>
+<li>The SM-DP+ ends the download order for this reason (SGP.22 v2.7 clause 5.7.14: "terminate the download order"), so the
+  profile needs a new order.</li>
+<li>Before the first octet of the package nothing is being installed, and nothing is sent.</li>
+<li>The cancellation is kept in RAM, one at a time: a reset or a REFRESH before the next session loses it, and the SM-DP+'s
+  session then ends by its own time limit. The same holds when the terminal is in the middle of an ISD-R command of its
+  own as the link goes.</li>
+<li>On a direct download the result goes to the eIM as clause 2.11.2.3 has it, with undefinedError.</li>
+</ul>
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal (LPA or IPAd)
+    participant C as Card (the OS)
+    participant R as ISD-R
+    T-&gt;&gt;C: 80 AA .. A9 .. 83 or 84 (TERMINAL CAPABILITY, LPDd or IPAd)
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 00 A4 04 00 10 ISD-R AID
+    C--&gt;&gt;T: 61 XX, FCI, 90 00
+    T-&gt;&gt;C: 80 E2 91 00 .. BF20 (GetEUICCInfo1)
+    C-&gt;&gt;R: EUICCInfo1
+    C--&gt;&gt;T: 61 XX, BF20 .., 90 00
+    T-&gt;&gt;C: 80 E2 91 00 .. BF2E (GetEUICCChallenge)
+    C--&gt;&gt;T: BF2E 80 challenge, 90 00
+    T-&gt;&gt;C: 80 E2 11/91 .. BF38 (AuthenticateServer, serverSigned1, CERT.DPauth)
+    C-&gt;&gt;R: verify the server, sign euiccSigned1
+    C--&gt;&gt;T: BF38 .. AuthenticateResponseOk, 90 00
+    T-&gt;&gt;C: 80 E2 11/91 .. BF21 (PrepareDownload, smdpSigned2, CERT.DPpb)
+    C-&gt;&gt;R: ephemeral key pair, sign euiccSigned2
+    C--&gt;&gt;T: BF21 .. PrepareDownloadResponseOk, 90 00
+    T-&gt;&gt;C: 80 E2 91 00 .. BF36 BF23 (InitialiseSecureChannel)
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 80 E2 91 00 .. A0 87 (ConfigureISDP)
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 80 E2 91 00 .. A1 88 (StoreMetadata)
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 80 E2 91 00 .. A3 86 .. (profile elements, one segment per STORE DATA)
+    C--&gt;&gt;T: 90 00 (after the last segment, BF37 ProfileInstallationResult, 90 00)</code></pre>
+<h2 id="steps">Steps</h2>
+<ol>
+<li><strong>GetEUICCInfo1 <code>BF20</code>, GetEUICCChallenge <code>BF2E</code>.</strong> The challenge comes from <code>urdos_card_random</code>
+   </li>
+</ol>
+<p>; the RSP session begins.
+2. <strong>AuthenticateServer <code>BF38</code>.</strong> The card checks the server's certificate chain against its CI keys, the signature
+   over serverSigned1 and the challenge, and answers euiccSigned1 signed with its key
+   </p>
+<p>. An error is an AuthenticateResponseError in the
+   DER, with <code>90 00</code>.
+3. <strong>PrepareDownload <code>BF21</code>.</strong> The card checks smdpSigned2 and CERT.DPpb, makes the one-time key pair and answers
+   euiccSigned2 .
+4. <strong>LoadBoundProfilePackage <code>BF36</code>.</strong> InitialiseSecureChannel derives the session keys; ConfigureISDP makes the ISD-P;
+   StoreMetadata keeps the metadata; ReplaceSessionKeys where present; then the profile elements, each segment <code>86</code>
+   ciphered and MACed under the session keys . The profile
+   interpreter installs each element as it comes. The last segment answers the Profile Installation Result <code>BF37</code>,
+   signed and kept among the notifications.
+5. <strong>An applet in the package.</strong> A profile whose package carries an applet is installed whatever profile is enabled.
+   The PE-Application's instance is made inside its ISD-P during the download, in the download's transaction (TCA eUICC
+   Profile Package v3.4.1 clause 8.7.1: a mandatory PE that fails fails the installation), in a short-lived third Java
+   Card space that holds the installing profile's heap and code beside the enabled profile's. What the instance
+   registers takes effect only from the profile's enable.
+6. <strong>CancelSession <code>BF41</code></strong> ends a session at any step and answers a signed cancel result
+   </p>
+<p>.</p>
+<p>A download cut by a power loss is recovered at the next start: the half-installed profile is removed</p>
+
+<p>.</p>
+<h2 id="status-words">Status words</h2>
+<p>ES10 results are in the DER, with <code>90 00</code>. SW1 SW2 report the transport and the gate. STORE DATA is a GlobalPlatform
+command with no column in Table 10.16 .</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>6D00</code></td>
+<td>no ISD-R selected on this channel</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A86</code></td>
+<td>P1 neither form, a block out of order or of another form, more than 256 blocks, the case 3 form for another function</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6700</code></td>
+<td>no data</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A84</code></td>
+<td>the request over 1536 octets</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A80</code></td>
+<td>not one whole DER object</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A88</code></td>
+<td>not a context-constructed tag, or a tag the gate does not know</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6985</code></td>
+<td>the terminal did not declare what opens the function; a profile change waits for its REFRESH (for the functions that change profiles)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6985</code></td>
+<td>the IPAe's own session is open, for a function that would open or join an RSP session or change the profiles or the notifications (<a href="../../register/ud-05-rsp-one-session.html">UD-05</a>)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6985</code>, <code>6A88</code></td>
+<td>a BPP segment with no RSP session</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6F00</code></td>
+<td>the answer could not be made</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>the profile (its ISD-P, file system, applications, keys) in a platform slot, its metadata, the Profile Installation Result as a pending notification, the next notification sequence number</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>the RSP session (challenge, transaction, session keys, the one-time key), the request being put together; ended by a reset or a store failure </td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_isdr.c</code> <code>test_selection</code>, <code>test_store_data</code>, <code>test_long_response</code>, <code>test_gate_table</code></td>
+<td>the transport and the gate</td>
+</tr>
+<tr>
+<td><code>tests/test_es10_rsp.c</code> <code>test_signed_responses</code>, <code>test_error_responses</code>, <code>test_bpp_vectors</code>, <code>test_bpp_refusals</code>, <code>test_bpp_order</code></td>
+<td>the download functions</td>
+</tr>
+<tr>
+<td><code>tests/test_download_replay.py</code></td>
+<td>a recorded download replayed octet for octet on the workstation card</td>
+</tr>
+<tr>
+<td><code>tests/test_package_install.py</code></td>
+<td>the profile interpreter held to the workstation path</td>
+</tr>
+<tr>
+<td><code>tests/test_sgp33_download.py</code>, <code>tests/test_sgp33_cases.py</code></td>
+<td>the SGP.33-1 test cases</td>
+</tr>
+<tr>
+<td><code>tests/test_esipa_download.c</code> <code>test_triggers</code>, <code>test_reactions</code></td>
+<td>the IPAe's download from an eIM trigger</td>
+</tr>
+<tr>
+<td><code>tests/test_esipa_e2e.c</code> <code>test_rsp_one_session</code>, <code>tests/test_rsp_one_session.py</code></td>
+<td>one RSP session at a time beside the IPAe</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-es10-transport" class="toc-link">The ES10 transport</a>
+            <a href="#beside-the-ipae" class="toc-link">Beside the IPAe</a>
+            <a href="#a-link-lost-under-the-ipaes-download" class="toc-link">A link lost under the IPAe&#x27;s download</a>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

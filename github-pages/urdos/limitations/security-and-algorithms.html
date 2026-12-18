@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Security and algorithms — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/limitations/security-and-algorithms.html" data-ygg-open-sections="urdos-limitations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Limitations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Security and algorithms</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Security and algorithms</h1>
+        <p class="page-lead mb-8">This page says what the card leaves out in authentication, algorithms and physical security, and what that means for a user.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-the-design-leaves-out" class="toc-link">What the design leaves out</a>
+            <a href="#what-it-means-for-a-user" class="toc-link">What it means for a user</a>
+            <a href="#rows-excluded-or-deferred-by-a-decision" class="toc-link">Rows excluded or deferred by a decision</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-the-design-leaves-out">What the design leaves out</h2>
+<p><strong>Algorithm families.</strong> Single DES and everything built on it are not offered: SCP02, single DES keys, the DES modes of TS
+31.114, and the options of the test specifications that depend on them. Triple DES of two or three keys serves SCP80's KIc
+and KID and the DES DAPs, as backward compatibility (<a href="../register/ux-38-triple-des-backward-compatibility.html">UX-38</a>). SM2,
+SM3 and SM4 are not offered. The card's symmetric cryptography is AES, and triple DES where UX-38 says.</p>
+<p><strong>Authentication and key agreement.</strong> More than one secret key K in a USIM has no normative coding and is not offered, and neither is disabling GSM AKA on a
+visited network. The MBMS keys are served (<a href="../register/ud-13-mbms-security-context.html">UD-13</a>); the BCAST keys wait for the OMA BCAST Smart Card Profile to be
+in the library. HTTP Digest and VGCS/VBS are not offered.</p>
+<p><strong>Physical claims.</strong> Tamper and side-channel resistance need a secure IC and are not claimed: the card stands on software
+countermeasures (constant-time code, blinding and masking where the algorithm allows, doubled checks of security decisions, the
+fault count of <a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>) and, once the board is sealed by its owner, on the
+RP2350's own security. The certification route, EAL4 augmented with ALC_DVS.2 and AVA_VAN.5, is a step of its own.</p>
+<p><strong>Entropy.</strong> The health tests of NIST SP 800-90B run on every sample (<a href="../register/ux-16-entropy-6f00.html">UX-16</a>); the raw
+noise dataset of the standard comes from the board's source alone.</p>
+<h2 id="what-it-means-for-a-user">What it means for a user</h2>
+<p>A card that must stand an invasive or side-channel evaluation is not this card: the Pico 2 is a development board and the software countermeasures are the OS's share only. A
+deployment that needs SCP02, single DES, BCAST keys or the SM algorithms finds them absent; triple DES serves SCP80 and the DAPs only. The AKA contexts, the SUCI with its protection
+schemes and the algorithms of the test sets are served.</p>
+<h2 id="rows-excluded-or-deferred-by-a-decision">Rows excluded or deferred by a decision</h2>
+<p>Every row is a row of <code>design/coverage.tsv</code>; <a href="index.html#how-to-read-the-pages">how to read the pages</a> says what the columns mean.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Id</th>
+<th>Document</th>
+<th>Version</th>
+<th>Clause</th>
+<th>State</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X2</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>Tamper and side-channel resistance need a secure IC. The software countermeasures (constant time, blinding, masking, doubled checks) are the OS's share.</td>
+</tr>
+<tr>
+<td>X5</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>SM2, SM3 and SM4 are a regional family.</td>
+</tr>
+<tr>
+<td>X7</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>DES and everything built on it (SCP02, DES keys) are legacy.</td>
+</tr>
+<tr>
+<td>A26</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "DES and everything built on it (SCP02, DES keys)" (X7).</td>
+</tr>
+<tr>
+<td>A90</td>
+<td>GSMA SGP.22</td>
+<td>v2.7</td>
+<td>2.4.11 (eUICC security)</td>
+<td>excluded</td>
+<td>A tamper-resistant, side-channel-resistant implementation needs a secure IC; the software share is the OS's.</td>
+</tr>
+<tr>
+<td>A195</td>
+<td>3GPP TS 31.102; 3GPP TS 33.102</td>
+<td>v19.5; v19.1</td>
+<td>6.1; 7.1.1.1; Annex M.2; TS 33.102 Annex F.1</td>
+<td>excluded</td>
+<td>More than one secret key K in a USIM has no normative coding: TS 33.102 Annex F is informative and TS 31.102 Annex M.2 is "specific to an Operator".</td>
+</tr>
+<tr>
+<td>A245</td>
+<td>3GPP TS 33.102; 3GPP TS 31.102</td>
+<td>v19.1; v19.5</td>
+<td>6.8.1.4</td>
+<td>excluded</td>
+<td>Disabling GSM AKA on a visited network (TS 33.102 clause 6.8.1.4): TS 31.102 v19.5 defines no elementary file for it, and the GSM-only application is excluded.</td>
+</tr>
+<tr>
+<td>A422</td>
+<td>GSMA SGP.25; GSMA SGP.22; RFC 8017</td>
+<td>v2.1; v2.7; November 2016</td>
+<td>SGP.25 6.1.6 FPT_EMS.1/Base and application note ...</td>
+<td>excluded</td>
+<td>Emissions over the attack surface are a physical property, measured with equipment; the masking and blinding that software can do are the OS's share.</td>
+</tr>
+<tr>
+<td>A426</td>
+<td>GSMA SGP.25; CC:2022 Part 3</td>
+<td>v2.1; CC:2022 Revision 1</td>
+<td>SGP.25 1.1 (the PP reference: Assurance Level) ...</td>
+<td>deferred</td>
+<td>The certification route, EAL4 augmented with ALC_DVS.2 and AVA_VAN.5, is a step of its own, after the Java Card runtime.</td>
+</tr>
+<tr>
+<td>C12</td>
+<td>applications</td>
+<td></td>
+<td></td>
+<td>deferred</td>
+<td>Its remaining part (BCAST keys, VGCS/VBS) is deferred or not offered; the MBMS keys are served (A5, <a href="../register/ud-13-mbms-security-context.html">UD-13</a>); the row closes as deferred.</td>
+</tr>
+<tr>
+<td>A319</td>
+<td>TCA eUICC Profile Package; 3GPP TS 31.102</td>
+<td>v3.4.1; v19.5</td>
+<td>PE-USIM/PE-OPT-USIM; 7.1.1.3</td>
+<td>deferred</td>
+<td>V_Ki for key-group authentication serves VGCS/VBS, which the card does not offer.</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-the-design-leaves-out" class="toc-link">What the design leaves out</a>
+            <a href="#what-it-means-for-a-user" class="toc-link">What it means for a user</a>
+            <a href="#rows-excluded-or-deferred-by-a-decision" class="toc-link">Rows excluded or deferred by a decision</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

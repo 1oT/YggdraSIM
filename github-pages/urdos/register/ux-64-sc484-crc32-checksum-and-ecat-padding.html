@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-64: The 8-octet checksum with CRC 32, and the padding of an Encrypted TLV list — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-64-sc484-crc32-checksum-and-ecat-padding.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-64: The 8-octet checksum with CRC 32, and the padding of an Encrypted TLV list</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-64: The 8-octet checksum with CRC 32, and the padding of an Encrypted TLV list</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Decision</strong>: coverage row A179. <strong>Clauses</strong>: TS 102 484 v11.2 clauses 7.3, 10.1.1 (Table 10.1) and
+10.2.1 (Table 10.4); TS 102 225 v19 clauses 5.1, 5.1.2 and 5.1.3.2; TS 102 223 v18.3 clause 8.99.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Two codings that the documents name but do not give:</p>
+<ul>
+<li>D1, the checksum of the secure channel of TS 102 484 with CRC 32. Clause 7.3 lists "CRC32 as defined in ETSI TS
+  102 225" among the integrity mechanisms, and Tables 10.1 and 10.4 give the checksum 8 octets: "This is the 8 byte
+  checksum". CRC 32 of TS 102 225 v19 clause 5.1.3.2 has 4. UrdOS writes the four octets of the CRC, the register's
+  highest octet first, then four '00', and checks a received checksum the same way.</li>
+<li>D7, the padding of the Encrypted TLV list of eCAT. TS 102 223 v18.3 clause 8.99 has the COMPREHENSION-TLVs "padded
+  and encrypted as defined for the encryption method used with the eCAT client". The one encryption method UrdOS takes
+  is AES-128 in CBC mode (TS 102 225 v19 clause 5.1.2), whose clause gives no padding. A secured packet of TS 102 225
+  v19 clause 5.1 has its padding found by a counter: "Padding octets may consist of any plaintext value", and the
+  Padding Counter gives their number. The Encrypted TLV list carries no such counter. UrdOS pads with '00' to the AES
+  block: '00' is never a COMPREHENSION-TLV tag, so on receipt the objects end where a tag would be '00', and every
+  octet after that has to be '00'.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>Both codings are the card's reading (row A179): no document fixes them. The four '00' fill the length the tables give; the '00' padding is the one a receiver can tell from the objects
+without a counter. A terminal of another implementation that fills the checksum or pads otherwise is refused, and the coding is the first thing to compare with it.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built with the secure channel of TS 102 484 and with eCAT. </p>
+
+
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing to configure. CRC 32 is used when the terminal offers it alone in TSIM and agreed by the card
+(<code>urdos_sc484_choose_integrity</code> prefers AES-128 CMAC whenever it is offered); the padding applies to every encrypted
+eCAT message.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The terminal's MANAGE SECURE CHANNEL sets up the Connection SA with its TSCA and TSIM (TS 102 484 v11.2 clause 7.3);
+the checksum and the padding follow without a further command.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the octets of a secured message. Neither coding reaches the keys or the counters of the connection.</p>
+<h2 id="limits">Limits</h2>
+<p>The checksum's four trailing '00' carry no integrity of their own: with CRC 32 the integrity is that of CRC 32, which
+only the encryption protects, as TS 102 484 lists it.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_sc484.c</code> <code>sc484_platform_channel</code> and <code>sc484_application_channel</code> (a Connection SA with TSIM '01', the
+terminal's own CRC 32 then four '00'); <code>tests/test_ecat.c</code> <code>test_ecat_secured</code> (the client's Encrypted TLV list padded
+with '00', the card's answer read up to the first '00' tag).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

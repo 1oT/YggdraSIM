@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ASN.1 module — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/eim-integration/asn1-module.html" data-ygg-open-sections="urdos-eim-integration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">eIM integration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">ASN.1 module</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">ASN.1 module</h1>
+        <p class="page-lead mb-8">The module is the file <code>asn1/urdos-sgp32-extensions.asn</code> of the repository, module <code>UrdosSgp32ExtensionsV1</code>. It has no
+object identifier. It is versioned by its name and by moduleVersion in the capability element (<a href="discovery.html">Discovery</a>),
+and the tests compile it with asn1tools together with SGP.32 v1.3's module and the SGP.22 modules, and hold the card's
+encoder and decoder against it.</p>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>It defines, as alternatives that SGP.32 v1.3's EXTENSIBILITY IMPLIED module allows (pages 15 and 203):</p>
+<ul>
+<li>the eCO alternatives that read and set the IPAe's settings, for ecoList (page 33): <code>F0</code> and <code>F1</code>;</li>
+<li>the PSMO alternatives that start the Fallback Mechanism and the Profile Rollback, for psmoList (page 204): <code>F2</code> and <code>F3</code>;</li>
+<li>the result alternatives of the EuiccPackageResult, signed by the eUICC: <code>F0</code>, <code>F1</code>, <code>D2</code> and <code>D3</code>;</li>
+<li>the UrdOS element of EUICCInfo2 that lists the extensions a card supports with their version: <code>F4</code>;</li>
+<li>the terminal's PollNowRequest and its answer: <code>FF60</code>.</li>
+</ul>
+<p>Every alternative takes a PRIVATE-class tag. The module imports only what the extended types name: from SGP32Definitions
+(SGP.32 v1.3) Psmo, Eco, EuiccResultData, EuiccPackageErrorSigned and EuiccPackageErrorUnsigned, and from RSPDefinitions
+(SGP.22 v2.7) TransactionId and Octet16. An eIM's maker compiles the module with the ASN.1 tool of the eIM and adds its
+alternatives to the eIM's package list.</p>
+<div class="code-block"><pre><code>UrdosSgp32ExtensionsV1
+DEFINITIONS
+AUTOMATIC TAGS
+EXTENSIBILITY IMPLIED ::=
+BEGIN
+
+-- Imported only what the extended types name: SGP.32 v1.3&#39;s Psmo, Eco and EuiccResultData whole (as the first
+-- alternative of the extended CHOICEs), its two error results as they are, and SGP.22 v2.7&#39;s TransactionId and Octet16
+-- (which SGP32Definitions takes from RSPDefinitions itself).
+IMPORTS Psmo, Eco, EuiccResultData, EuiccPackageErrorSigned, EuiccPackageErrorUnsigned
+    FROM SGP32Definitions {joint-iso-itu-t(2) international-organizations(23) gsma(146) rsp(1) asn1modules(1) sgp32v1(31)}
+TransactionId, Octet16
+    FROM RSPDefinitions {joint-iso-itu-t(2) international-organizations(23) gsma(146) rsp(1) asn1modules(1) sgp22v2(2)};
+
+-- ---- the IPAe&#39;s settings ----
+-- Each range is the card&#39;s (urdos/ipae_settings.h); a value outside it is answered outOfRange with the setting named.
+-- The seconds are TIMER MANAGEMENT&#39;s &quot;1 second to 24 hours&quot; (TS 102 223 v18.3 clause 6.4.21); SGP.32 names no interval.
+UrdosIpaeSettings ::= SEQUENCE {
+    firstSeconds [0] INTEGER (1..86400) OPTIONAL, -- the first attempt of a CAT session; default 30
+    pollSeconds [1] INTEGER (1..86400) OPTIONAL, -- the poll interval; default 3600
+    retrySeconds [2] INTEGER (1..86400) OPTIONAL, -- after a failed attempt, doubled each time; not above pollSeconds; default 60
+    waitSeconds [3] INTEGER (1..86400) OPTIONAL, -- the watchdog of a wait for data; default 30
+    lostPollSeconds [4] INTEGER (1..86400) OPTIONAL, -- the poll while the network is lost; not above pollSeconds; default 60
+    rollbackAfter [5] INTEGER (0..255) OPTIONAL, -- attempts that did not reach the eIM before ProfileRollback; 0 never; default 5
+    lossAttempts [6] INTEGER (0..255) OPTIONAL, -- failed attempts while lost before rollback or fallback; 0 never; default 5
+    flags [7] UrdosIpaeFlags OPTIONAL -- default all three
+}
+UrdosIpaeFlags ::= BIT STRING {
+    lossRollback(0), -- after lossAttempts: the Profile Rollback when one is granted (clause 5.9.16)
+    lossFallback(1), -- else the Fallback Mechanism when a Fallback Profile is there (clause 5.9.20)
+    mccPoll(2) -- a mobile country code other than the last one seen starts a poll
+}
+
+-- ---- the alternatives of Psmo and Eco ----
+UrdosPsmo ::= CHOICE {
+    psmo Psmo, -- every alternative of SGP.32 v1.3&#39;s Psmo, as it is
+    ipaeExecuteFallback [PRIVATE 18] SEQUENCE {}, -- Tag &#39;F2&#39;: the Fallback Mechanism now (clause 5.9.20&#39;s conditions)
+    ipaeProfileRollback [PRIVATE 19] SEQUENCE {} -- Tag &#39;F3&#39;: the Profile Rollback now (clause 5.9.16&#39;s conditions)
+}
+UrdosEco ::= CHOICE {
+    eco Eco, -- every alternative of SGP.32 v1.3&#39;s Eco, as it is
+    ipaeReadSettings [PRIVATE 16] SEQUENCE {}, -- Tag &#39;F0&#39;
+    ipaeSetSettings [PRIVATE 17] UrdosIpaeSettings -- Tag &#39;F1&#39;: the members sent, at least one
+}
+
+-- ---- their results ----
+UrdosEuiccResultData ::= CHOICE {
+    result EuiccResultData, -- every alternative of SGP.32 v1.3&#39;s EuiccResultData, as it is
+    ipaeReadSettingsResult [PRIVATE 16] UrdosIpaeSettings, -- Tag &#39;F0&#39;: every member present
+    ipaeSetSettingsResult [PRIVATE 17] SEQUENCE { -- Tag &#39;F1&#39;
+        setSettingsResult [0] INTEGER {
+            ok(0),
+            outOfRange(1), -- the setting named is outside its own range
+            notConsistent(2), -- in range, and against another setting (retrySeconds or lostPollSeconds above pollSeconds)
+            nothingToSet(3), -- no member was sent
+            undefinedError(127)
+        },
+        refusedSetting [1] INTEGER (0..7) OPTIONAL -- the tag number of the member refused
+    },
+    ipaeExecuteFallbackResult [PRIVATE 18] INTEGER { -- Tag &#39;D2&#39;: ExecuteFallbackMechanismResponse&#39;s codes
+        ok(0),
+        profileNotInDisabledState(2),
+        catBusy(5),
+        fallbackNotAvailable(6),
+        commandError(7),
+        ecallActive(104),
+        undefinedError(127)
+    },
+    ipaeProfileRollbackResult [PRIVATE 19] INTEGER { -- Tag &#39;D3&#39;: ProfileRollbackResponse&#39;s cmdResult codes
+        ok(0),
+        rollbackNotAllowed(1),
+        catBusy(5),
+        commandError(7),
+        undefinedError(127)
+    }
+}
+
+-- ---- SGP.32 v1.3&#39;s request and result with the extended CHOICEs (clauses 2.11.1.1 and 2.11.2.1) ----
+UrdosEuiccPackageRequest ::= [81] SEQUENCE { -- Tag &#39;BF51&#39;, as EuiccPackageRequest
+    euiccPackageSigned UrdosEuiccPackageSigned,
+    eimSignature [APPLICATION 55] OCTET STRING -- Tag &#39;5F37&#39;
+}
+UrdosEuiccPackageSigned ::= SEQUENCE {
+    eimId [0] UTF8String (SIZE(1..128)),
+    eidValue [APPLICATION 26] Octet16, -- Tag &#39;5A&#39;
+    counterValue [1] INTEGER,
+    eimTransactionId [2] TransactionId OPTIONAL,
+    euiccPackage UrdosEuiccPackage
+}
+UrdosEuiccPackage ::= CHOICE {
+    psmoList SEQUENCE OF UrdosPsmo,
+    ecoList SEQUENCE OF UrdosEco
+}
+UrdosEuiccPackageResult ::= [81] CHOICE { -- Tag &#39;BF51&#39;, as EuiccPackageResult
+    euiccPackageResultSigned UrdosEuiccPackageResultSigned,
+    euiccPackageErrorSigned EuiccPackageErrorSigned,
+    euiccPackageErrorUnsigned EuiccPackageErrorUnsigned
+}
+UrdosEuiccPackageResultSigned ::= SEQUENCE {
+    euiccPackageResultDataSigned UrdosEuiccPackageResultDataSigned,
+    euiccSignEPR [APPLICATION 55] OCTET STRING -- Tag &#39;5F37&#39;
+}
+UrdosEuiccPackageResultDataSigned ::= SEQUENCE {
+    eimId [0] UTF8String (SIZE(1..128)),
+    counterValue [1] INTEGER,
+    eimTransactionId [2] TransactionId OPTIONAL,
+    seqNumber [3] INTEGER,
+    euiccResult SEQUENCE OF UrdosEuiccResultData
+}
+
+-- ---- the capability: a member of EUICCInfo2 behind euiccMinimumSecurityLevel [21] ----
+-- urdosExtensions UrdosExtensions OPTIONAL. Present in the answer to GetEUICCInfo2 and IpaEuiccDataRequest&#39;s &#39;BF22&#39; on
+-- every UrdOS eUICC with the IPAe; absent without it; not in euiccSigned1&#39;s euiccInfo2.
+UrdosExtensions ::= [PRIVATE 20] SEQUENCE { -- Tag &#39;F4&#39;
+    moduleVersion [0] INTEGER, -- 1: UrdosSgp32ExtensionsV1
+    operations [1] UrdosOperations, -- what the card runs
+    pollNow [2] NULL OPTIONAL -- the terminal&#39;s PollNowRequest is there (a card with the IPAe)
+}
+UrdosOperations ::= BIT STRING {
+    ipaeReadSettings(0),
+    ipaeSetSettings(1),
+    ipaeExecuteFallback(2),
+    ipaeProfileRollback(3)
+}
+
+-- ---- the terminal&#39;s &quot;poll now&quot;: STORE DATA to the ISD-R, unsigned, never in an eUICC Package ----
+PollNowRequest ::= [PRIVATE 96] SEQUENCE {} -- Tag &#39;FF60&#39;
+PollNowResponse ::= [PRIVATE 96] SEQUENCE { -- Tag &#39;FF60&#39;
+    pollNowResult [0] INTEGER {
+        ok(0), -- an attempt is owed: the IPAe&#39;s next proactive command follows (&#39;91 XX&#39;)
+        ipaeNotActive(1), -- no TERMINAL PROFILE yet, or the device declared an IPAd (SGP.32 v1.3 clause 3.8.4)
+        ipaeClosed(2), -- the IPAe closed for this CAT session
+        attemptUnderWay(3),
+        noService(4), -- the network is lost: an attempt would only count as failed
+        undefinedError(127)
+    }
+}
+
+END
+</code></pre></div>
+<p>The ranges and defaults of UrdosIpaeSettings are those of <code>core/include/urdos/ipae_settings.h</code></p>
+
+<p>; a value outside its range is answered outOfRange with
+the setting named (<a href="operations.html">Operations</a>).</p>
+<p>Back to <a href="index.html">eIM integration</a>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

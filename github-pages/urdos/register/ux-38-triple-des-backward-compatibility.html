@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-38: Triple DES for SCP80 and the DAPs, backward compatibility with TS 102 225 before v18.1.0 — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-38-triple-des-backward-compatibility.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-38: Triple DES for SCP80 and the DAPs, backward compatibility with TS 102 225 before v18.1.0</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-38: Triple DES for SCP80 and the DAPs, backward compatibility with TS 102 225 before v18.1.0</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: TS 102 225 v18.0.0 clauses 5.1.2 and 5.1.3.1 (pages
+14 and 15) and Annex A.2 (page 20); TS 102 226 v12.0.0 clauses 8.2.1.3.2.2.3, 8.2.1.3.2.5.3, 8.2.1.4 and 8.2.1.5 (pages 26, 29 and 31); GPCS v2.4
+clauses B.1, B.1.2.1, B.1.2.2, B.1.3, B.8, C.3 and Tables 11-16 and C-3; NIST SP 800-67 Rev. 2 clauses 3.1, 3.3.2 and 3.4;
+TS 103 481 v16.6 clauses 6.5.3.2.41, 6.5.3.2.43, 6.5.4.1, 6.5.5.1, 6.5.5.2 and Annex C.1.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>TS 102 225 v18.0.0 codes the KIc and the KID with b2 b1 = 01 for DES and b4 b3 = 01 for "triple DES in outer-CBC mode
+using two different keys", 10 for three; TS 102 225 from v18.1.0 on leaves only AES. The card takes triple DES of two and
+of three keys for the secured packets of SCP80: the KIc ciphers in CBC with a zero chaining value and '00' padding, the KID
+gives a CC that is the last block of the CBC-MAC, 8 octets. A key set's keys are AES or triple DES ('80' of GPCS v2.4
+Table 11-16), and "the algorithm to be used with the key shall be the algorithm associated with the key" (Annex A.2): a
+KIc or KID that names AES for a triple DES key, triple DES for an AES key, three keys for two or two for three, is
+refused like any other key it cannot use. Single DES (b4 b3 = 00, and 11 for the KIc) stays refused, and so does a bundle
+whose keys are not pairwise different (SP 800-67 Rev. 2 clause 3.1), wherever it comes from.</p>
+
+<p>A triple DES key is held at the secured packets' key versions '01' to '0F' (KIc, KID, DEK), as key '02' of the DAP key set
+'11', and of 16 octets as the DAP Verification key '73' '01'; nowhere else. It comes in a profile (TCA v3.4.1 clause
+8.6.3), by PUT KEY under an AES Key-DEK in the key data value of TS 102 226 v12.0.0 clause 8.2.1.5.1 (length 16 or 24, the
+key padded to AES's block), or under a triple DES Key-DEK ciphered whole in ECB (clause 8.2.1.5), with the DES check value
+of GPCS v2.4 clause B.8. PUT KEY takes the key type '82' that TS 103 481 v16.6 Annex C.1 sends for "new 3DES 2 keys" as
+'80' at those versions, and keeps it as '80'. A triple DES Key-DEK deciphers triple DES keys alone.</p>
+
+<p>The DAPs: a DAP Verification key of triple DES makes the Load File Data Block Signature the Retail MAC of GPCS v2.4 clause
+B.1.2.2 with the padding of clause B.1.3 over the hash (section C.3), 8 octets; a triple DES key '02' of the set '11' makes
+the UICC toolkit parameters DAP and the Access Domain DAP the CBC-MAC of TS 102 226 v12.0.0, '80' and zero or more '00'
+appended, a zero chaining value, 8 octets.</p>
+
+<h2 id="why">Why</h2>
+<p>Triple DES is built for servers that still run the secured packets of TS 102 225 before v18.1.0 and the DES DAPs of TS
+102 226 before v19; single DES and SCP02 stay out with the rest of the DES family. The card takes the readings below:
+'82' read as '80', no SHA-1 hash for a DES DAP, SP 800-67's block limit not counted. The register page records what the
+current releases no longer define.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The DEA is the pinned library's (mbedtls 3.6.8 des.c, MBEDTLS_DES_C); urdos/tdea.h wraps it with the bundle check, ECB,
+CBC, the full triple DES MAC with either padding, the Retail MAC and the check value, every schedule and buffer wiped,
+every comparison in constant time.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>By the keys alone: a profile's or PUT KEY's key of type '80' at the places above. Nothing else switches it on.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A server addresses a triple DES key set with KIc and KID 'v5' or 'v9' (or 'v0', the key's own algorithm). The Proof of
+Receipt is ciphered and checked the same way, in blocks of 8.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It changes what a key set may hold and what the secured packet, PUT KEY and the three DAPs compute with such a key. It never
+touches SCP03, SCP11, SCP81 or the LwM2M bootstrap's keys, which stay AES (a triple DES set is no key set the LwM2M client
+sends with), and never gives an AES or SCP03 key under a triple DES Key-DEK.</p>
+<h2 id="limits">Limits</h2>
+<p>The counter of a packet under triple DES is '10' or '11', as for AES (<a href="ud-11-triple-des-counter-and-cc.html">UD-11</a>). A DES
+Load File Data Block Signature needs a hash of SHA-256 or longer: SHA-1, which Table C-3 allows for triple DES, is not
+computed. No limit of 2^20 blocks per key (SP 800-67 Rev. 2 clause 3.4) is counted.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_tdea.c</code>: SP 800-20 Tables A.1 to A.4 and the weak, semi-weak and possibly weak keys of SP 800-67 Rev. 2 read
+by <code>tests/tdea_vectors.py</code>, a second DEA (<code>tests/tdea_reference.py</code>) held to the cryptography package and pycryptodome,
+the DES DAP over SHA-256, SHA-384 and SHA-512 hashes, <code>urdos_sd_des_key_allowed</code> over every version and identifier;
+<code>tests/test_ota.c</code>: seventeen packets of <code>tests/ota_reference.py</code> with triple DES (held to pySim's OTA DES3); <code>tests/test_sd_cmd.c</code>
+6.5.5.1 and 6.5.5.2 under both Key-DEKs and their refusals; <code>tests/test_domain.c</code>: PUT KEY of triple DES sets through the
+receiver, a packet under each; <code>tests/test_pkg_sd.c</code>: the profile's keys; <code>tests/test_sd_install.c</code>: the toolkit parameters
+DAP and the Access Domain DAP with a key of 24; <code>tests/test_sd_load.c</code>: INSTALL [for load] and LOAD with a DES DAP over
+SHA-256 and SHA-512 hashes of <code>tools/vectors/dap.py</code>, a signature over the wrong hash and an AES signature refused;
+<code>tests/test_lwm2m.c</code>: the LwM2M client refuses to send under triple DES key sets.
+<code>tests/test_rsp_triple_des.py</code>: SGP.23 v1.14 Annex E's PROFILE_OPERATIONAL1 with its keys of type '80' refused by RSP at
+its single DES SSD key (bad-values, nothing left), the same with every key triple DES installed, and the TS.48 profile with
+RAM / RFM taken by <code>urdos-mkimage --package</code> and <code>tools/upp2prov.py</code>, its single DES copies refused by both;
+<code>tests/test_upp_sd.py</code>: the triple DES and single DES keys of a profile, the DAP set '11' and the record '73' '01', alike on
+both install routes; <code>tests/test_upp_rfm.py</code>: the TS.48 profile as it is installed and a packet under its triple DES key
+version 1 updating a file.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

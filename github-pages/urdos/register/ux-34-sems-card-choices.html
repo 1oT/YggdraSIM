@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-34: The SEMS Application&#x27;s provisioning, and its readings where GP Amendment I is silent — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-34-sems-card-choices.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-34: The SEMS Application&#x27;s provisioning, and its readings where GP Amendment I is silent</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-34: The SEMS Application&#x27;s provisioning, and its readings where GP Amendment I is silent</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension.
+<strong>Clauses</strong>: GP Amendment I v1.2 clauses 4.5.1 (pages 29, 30), 4.6.1, 4.6.2 and 4.14 (pages 41 to 46, 59), 5.1.4 and 5.1.5
+(pages 61, 62), 6.1 and 6.2 (pages 64 to 70), 7.11 (pages 91 to 93), Figure B-3 and its notes (page 117).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The SEMS Application is native, an application of the platform's file system, selected by the instance AID of Annex A.
+Where the document does not say what the card does, it does this:</p>
+<ul>
+<li>Its credentials (SK.CA-SEMS.ENC, PK.CA-SEMS.AUT, the CA-SEMS identifier and key identifier, SK.CASD.ECDSA and
+  CERT.CASD.ECDSA) are put in when the card is made; clause 4.5.1 leaves "the process of provisioning" out of scope.
+  Until both the keys and CERT.CASD.ECDSA are there the application is SELECTABLE and answers '6985' to PROCESS SCRIPT
+  COMMAND and STORE DATA; its FCI carries zeros for '42' and '45'.</li>
+<li>A data field of PROCESS SCRIPT COMMAND is a secured command when a script is open and its SHA-256 is the hash the
+  command before it carried; otherwise it is read by its tag: '7F21' a certificate, '41' or '60' an Authentication
+  Frame (Figure B-3 sends '41' bare, Table 5-1 wraps it in '60'; both are taken).</li>
+<li>The first secured command is AES-CBC[K1, K2 || command 1], as Figure 4-2 and Table 5-3 have it; page 68 writes
+  E[K, K1 || first SEMS command] (row A546).</li>
+<li>The command in a secured command is one TLV of Table 7-2; what follows it in its last block, less than 16 octets, is
+  filler and not read.</li>
+<li>K is the 128 most significant bits of SHA-256 over the x coordinate of the ECDH result, with no counter and no
+  OtherInfo.</li>
+<li>The script execution status of clause 4.14 is '01' from the first PROCESS SCRIPT COMMAND and '00' when it is reset
+  (at the last command, or at a status word other than '9000' and '63XX'); GET DATA '46' returns it.</li>
+<li>SEMS_PULL_KEY with KVN '00' ("a new key or group of keys") makes the key set '30'; its key set is written last, once
+  the response is whole.</li>
+<li>The general error conditions of GPCS v2.4 Table 11-10 are answered beside the status words of chapter 6.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>SEMS is built, and the card takes the readings below; each reading is the one the document's figures and tables
+support where its prose differs or is silent.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/sems.c</code> (<code>urdos_sems_make</code>, <code>urdos_sems_personalize</code>, <code>urdos_sems_put_certificate</code>, <code>urdos_sems_select</code>,
+<code>get_data</code>, <code>urdos_sems_status_put</code>); <code>core/src/sems_script.c</code> (<code>dispatch</code>, <code>frame</code>, <code>secured</code>);
+<code>core/src/sems_cert.c</code> (<code>urdos_sems_kdf</code>); <code>core/src/sems_cmd.c</code> (<code>pull_key</code>); <code>ports/host/provision.c</code> (<code>op_sems</code>,
+<code>op_semscert</code>).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The credentials by two lines of urdos-mkimage's script, on an image made with <code>--flash</code> and an identity that has the
+ISD-A: <code>semscert owner=isda which=A0|01|03 cert=&lt;the '7F21' TLV&gt;</code> for each certificate of the CASD keys (Table 7-36's
+criteria), and <code>sems owner=isda ca= kid= encid= enccurve= enc= autcurve= aut= casdcurve= casd=</code> for the CA-SEMS
+identifier (16 octets), its key identifier (8), SK.CA-SEMS.ENC's identifier (24), SK.CA-SEMS.ENC, PK.CA-SEMS.AUT and
+SK.CASD.ECDSA with their curves (Table B-2's numbers). The SEMS Application is made associated with the ISD-A; its
+credentials are written once every line is read, so that it is PERSONALIZED when CERT.CASD.ECDSA is among them. A key
+off its curve, a certificate that is not one of Table 4-9, a second <code>sems</code> line or an owner other than the ISD-A refuses
+the image. No profile package carries these credentials (TCA eUICC Profile Package v2.3.1 has no element for them), so
+tools/upp2prov.py writes no such line.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A Device Agent sends STORE DATA '4F', the certificates, the frame and the secured commands, as Figure B-3 shows.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The SEMS Application's own records on the platform's file system (its record, the certificates of the CASD keys, the
+owners of what a script creates, the status). No profile's files.</p>
+<h2 id="limits">Limits</h2>
+<p>No STORE DATA or PUT KEY through the ISD loads the credentials: a card is made with them.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_sems.c</code> (<code>test_sems_application</code>, <code>test_sems_frame</code>, <code>test_sems_script</code>, <code>test_sems_commands</code>,
+<code>test_sems_records</code>); <code>tests/sems_reference.py</code>; <code>tests/test_sems_provision.py</code> (the image's lines, the frame verified with
+them on urdos-host, each refusal).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

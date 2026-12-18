@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-33: The board answers a cold reset with its description&#x27;s ATR, before its store is mounted — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-33-atr-before-the-store.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-33: The board answers a cold reset with its description&#x27;s ATR, before its store is mounted</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-33: The board answers a cold reset with its description&#x27;s ATR, before its store is mounted</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Clauses</strong>: TS 102 230-1 v17.3 clauses 5.1.4.4.2 (page 35),
+5.1.5.6.1.6 (page 41) and 6.5.4.2 step 4 (page 84); TS 102 221 v18.4 clauses 6.3, 6.4, 7.2.2.1 and 7.2.2.3.1 with Table
+7.1; TS 102 222 v17.1 clause 6.9.1 (page 21); TS 102 484 v11.2 clause 9.1.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>On the terminal's supply contact alone (<a href="ud-32-board-supply-current.html">UD-32</a>) every activation is a cold start of the
+whole board, and the ATR is owed within 40 000 clock cycles of RST rising (TS 102 230-1 clause 5.1.5.6.1.6: a terminal
+that receives none waits that long and deactivates), 8 ms at 5 MHz. The store's mount is longer. The board therefore
+answers before it mounts its store:</p>
+<ol>
+<li>The contacts are armed right after the SDK's start: RST's rising edge enabled, then RST's level read, so that an RST
+   the reader raised before the firmware ran is answered as a rise. </li>
+<li>The reader's clock is counted over a fresh window of 1 ms, so that its 16-bit count never wraps; the I/O line is looked
+   at (class C stays mute, <a href="ud-01-board-electrical.html">UD-01</a>); the ATR goes out, built from the board's description
+   alone (<code>pico2_features</code>). </li>
+<li>With a reader there or on its way (no USB VBUS, or RST or the reader's clock seen when the contacts are armed), the
+   store waits up to 200 ms for that reader's first ATR: the mount may erase the flash (a recovery after a power cut, an
+   update's factory reset), and an erase holds the interrupts off for up to 240 ms, which an RST rising then would wait
+   out past its window. A board on USB with neither mounts at once. </li>
+<li>The store is mounted, the platform started and the card made on it. Between the store's page reads the contacts are
+   served: an RST that rises is answered, a PPS is answered from the ATR's offer (TS 102 230-1 clause 6.5.4.2 step 4: within
+   the initial waiting time of 9 600 etu), and a command header that comes whole is held, with NULL procedure bytes <code>60</code>
+   sent before each work waiting time ends (TS 102 221 clause 7.2.2.3.1, Table 7.1; clause 7.2.2.1: 0.71 s at 5 MHz with
+   Fi 372) until the card runs it. After a PPS that selected T=1 the characters of the terminal's first block are kept,
+   one block's worth, and nothing is sent: T=1 has no procedure byte, and the terminal waits its block waiting time for
+   the card's first block (TS 102 221 clause 7.2.3.1.4; 1.1 to 1.6 s at 5 to 3.57 MHz with BWI 4). The card takes that
+   block once it is made. A mount that takes longer than that (a recovery that erases) lets the terminal's BWT run out
+   first; the terminal then sends its R-block (or its S(... request) again) behind the kept block, and the card answers
+   once: the last whole block it kept, which asks for the same answer as the first (TS 102 221 clauses 7.2.3.4.1 and
+   7.2.3.4.2). The kept characters are timed as if half of the block waiting time had gone since they came, so a command
+   the kept block completes gets its S(WTX request) at once; a kept block that is not whole is not answered, and its
+   rest comes on the line with its times started from there.
+   </li>
+</ol>
+
+<ol>
+<li>The loopback self-test runs only with USB's VBUS present (GPIO24) and no reader on the contacts.</li>
+</ol>
+<p>Once the card is started, every later ATR is the card's own (<code>urdos_card_atr</code>), cold or warm.</p>
+<p>The ATR built from the description is the card's own for a card on its platform. It differs in three cases, each the
+first ATR of a cold start only: a board whose store did not mount (TB3 says eUICC-related functions, which a card without
+its platform does not have); a card whose MF TERMINATE CARD USAGE ended (TS 102 222 clause 6.9.1: the termination state
+"should be indicated in the ATR"); a card that requires TS 102 484's platform-to-platform secure channel (clause 9.1: "A
+UICC shall indicate that it requires a Platform to Platform APDU secure channel in the ATR"). The firmware notes the
+difference on its display ("ATR: card differs"). A board whose life cycle is TERMINATED is not armed early: it makes its
+card first and answers with the card's ATR or stays silent (<a href="ux-05-fault-count-and-termination.html">UX-05</a>).</p>
+<h2 id="why">Why</h2>
+<p>On the terminal's supply the firmware's start has to answer in the window; it mounted its store first and caught RST
+only by an edge after it listened. Holding the terminal by the procedures TS 102 221 gives T = 0 (the PPS answered, the
+NULL procedure byte) keeps the answer in time whatever the mount takes.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>ports/pico2/start.c</code> (pure code, built in the unit tests too): <code>pico2_start</code> runs the steps in order, <code>pico2_link_*</code>
+answers and polls the contacts through <code>pico2_contacts</code>. <code>ports/pico2/contact.c</code> gives it the pins, the state machines
+and the NULL procedure bytes' timer; <code>ports/pico2/main.c</code> serves the contacts from <code>flash_read</code>, <code>flash_program</code> and
+<code>flash_erase</code>. The core: <code>urdos_t0_atr_offer</code> (an ATR from a description, no card), <code>urdos_t0_bind</code>,
+<code>urdos_t0_held</code> and <code>urdos_t0_resume</code> (<code>core/src/iso_t0.c</code>). The crystal's start is 1 ms
+(<code>PICO_XOSC_STARTUP_DELAY_MULTIPLIER=1</code>, RP2350 datasheet clause 8.2.4, page 508). The board's largest objects (the
+card, the store's map, the tables of the platform, the profile and an installation, and, in the development build, the USB link's frames) are not in <code>.bss</code>, which the SDK's start clears on the ring oscillator before <code>main</code> runs, but in
+<code>.uninitialized_data</code>, cleared by <code>main.c</code> once the first ATR had its chance (<code>zero_late</code>). The store's checksum runs on a table
+of 256 entries (<code>core/src/store.c</code>): the same sums in fewer instructions an octet.
+The core's library for the Cortex-M33 is built without position-independent code (<code>b_staticpic = false</code> in
+<code>cross/cortex-m33.ini</code>): with it, every constant table of pointers (<code>.data.rel.ro</code>) is placed in <code>.data</code>, which the SDK's
+start copies from the flash into RAM; without it they stay in the flash and <code>.data</code> holds only what has to be in RAM, the
+code the release build runs from RAM and the variables with a value. </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The release build (meson option <code>pico2_release</code>, CMake <code>URDOS_RELEASE</code>) has no stdio over USB and no display, waits
+with WFI and keeps the contacts' code in RAM; the development build keeps the display and the USB link.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nothing to operate: a reader activates the card as any card. The development build's display shows, after each ATR, the
+time from RST to its first character: <code>RST&gt;ATR n us</code> from RST's edge, or <code>arm&gt;ATR n us</code> from the moment the contacts were
+armed when RST was already high then (the time from RST is longer by what came before the arm). The link keeps the same
+figure (<code>pico2_link.atr_after_us</code>, <code>by_level</code>; <code>urdos_contact_rst_to_atr</code>), and the power bench's report carries it to the
+reader (register page UX-57: octets 62 to 65 of the report, flag <code>80</code> for a time from the arm), which <code>bench.py</code> logs per
+cycle beside the ATR: on the terminal's supply alone, with the display and USB unplugged, that is the only way out.</p>
+
+
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only when the board answers. The card's ATR, its files and the workstation card do not change.</p>
+<h2 id="limits">Limits</h2>
+<p>A store whose mount is longer than a work waiting time is answered by NULL procedure bytes, which a terminal with a
+timeout of its own may refuse. The three cases above give one ATR per cold start that is the description's and not the
+card's. On the board with the OS update, the boot code checks the image's signature before the firmware runs, and that
+time comes before the contacts are armed. A reset that comes while the store erases a sector (a recovery after a power cut, after the
+first ATR) is answered when the erase is over, up to 240 ms later, and may miss its window; the terminal resets again.</p>
+<p>The time from the board's power-up to the moment the contacts are armed is the boot ROM's, the SDK's start and the
+clocks', and the start runs on the ring oscillator the boot ROM left running: 4.6 to 19.6 MHz on the chip's stepping A2,
+18.4 to 96 MHz on A3 and A4 (RP2350 datasheet clause 8.3.1, page 512). The start copies <code>.data</code> from the flash, about
+14 cycles an octet through the flash's interface at a third of the clock, and clears <code>.bss</code> at about 1.25 cycles an octet;
+the crystal takes 1 ms; from the arm to the ATR's first character the contacts take about 1.1 ms (the clock's window of
+1 ms, then 20 looks at I/O 5 us apart). With the figures of the Pico 2's firmware, expected, not measured:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Build</th>
+<th><code>.data</code></th>
+<th><code>.bss</code></th>
+<th>start, cycles</th>
+<th>A2</th>
+<th>A3 and A4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>development</td>
+<td>5 424 octets</td>
+<td>65 640 octets</td>
+<td>about 157 000</td>
+<td>8.0 to 34 ms</td>
+<td>1.6 to 8.5 ms</td>
+</tr>
+<tr>
+<td>release</td>
+<td>5 136 octets</td>
+<td>63 788 octets</td>
+<td>about 150 000</td>
+<td>7.7 to 33 ms</td>
+<td>1.6 to 8.2 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>To that come the boot ROM's own time and the clocks' set-up past the crystal, which are not worked out here, and, on the
+board with the OS update, the check of the image's signature. The terminal gives 40 000 clock cycles from RST: 11.2 ms at
+3.57 MHz, 8.0 ms at 5 MHz (TS 102 230-1 clause 5.1.5.6.1.6), counted from RST, which a terminal raises at least 400 cycles
+after the clock and, after the supply, at a time of its own. The ATR is in time when the start, the crystal and the
+1.1 ms, counted from the supply's rise, end within the terminal's time from the supply to RST plus 40 000 cycles; on A2
+with a slow ring oscillator the start alone can take that long, and the ATR comes after the window.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pico2_start.c</code>, on a model of the contacts with a clock of its own: the order of the steps; an RST high
+before the firmware runs answered before the mount and within 40 000 cycles; an RST edge during the mount; a PPS right
+after the ATR answered within 9 600 etu, <code>FF 00 FF</code> against TA1 <code>11</code> and taken against <code>95</code>; the board's own ATR with
+T=1, a PPS to T=1 answered and the first block kept with its parity error marked, PPS1 <code>94</code> to <code>96</code> taken against an offer
+of <code>96</code> and <code>96</code> refused against <code>95</code> (<code>test_pps_t1_during_start</code>); a header held with NULL
+procedure bytes owed; RST falling and rising again; I/O low and no clock; the clock's 16-bit window; the self-test only
+with VBUS and no reader; the wait for the first ATR before the mount (<code>test_first_atr_wait</code>: on the terminal's supply
+with RST at 20 ms and at 150 ms, none within 200 ms, RST after the wait, on USB with no reader, on USB with the clock
+running); the description's ATR against the card's, and the card's own once the card is known; the time from RST to the
+ATR's first character the link keeps, from the edge, from the arm and after a warm reset (<code>test_rst_to_atr_time</code>).
+<code>tests/test_iso_t0.c</code> (<code>test_offer_hold_resume</code>) holds the core's side, with the start's own take
+(<code>urdos_t0_take_offer</code>), which answers a PPS from the description alone and runs no command even with a card bound;
+<code>tests/test_store_board.c</code> counts the mount's reads on the board's geometry, full and after cuts, and holds that a start
+writes nothing.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

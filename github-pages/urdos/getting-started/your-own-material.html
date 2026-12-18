@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Your own certificates and development kit — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/getting-started/your-own-material.html" data-ygg-open-sections="urdos-getting-started">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Getting started</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Your own certificates and development kit</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Your own certificates and development kit</h1>
+        <p class="page-lead mb-8">UrdOS ships no certificate, no private key of the GSMA's test PKI and no Java Card development kit. Each comes from its
+publisher, under its publisher's terms, and stays a file of yours outside the checkout. The tools read it from the path
+you name, and copy nothing of it into the source.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#certificates-for-a-card" class="toc-link">Certificates for a card</a>
+            <a href="#the-sgp26-test-certificates" class="toc-link">The SGP.26 test certificates</a>
+            <a href="#the-java-card-development-kit" class="toc-link">The Java Card development kit</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>What</th>
+<th>Needed for</th>
+<th>Where you name it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A certificate chain: CI, EUM and, if you have one, eUICC</td>
+<td>a card that answers an SM-DP+ or an eIM</td>
+<td>the image builder, <code>[identity]</code></td>
+</tr>
+<tr>
+<td>The SGP.26 test certificates</td>
+<td>the tests that act as an SM-DP+ or an eIM</td>
+<td><code>URDOS_SGP26_CERTS</code></td>
+</tr>
+<tr>
+<td>A Java Card development kit</td>
+<td>applets made by the kit's converter; not used by UrdOS 1.0.0</td>
+<td><code>URDOS_JC_KIT</code>, read by the applet runtime's build</td>
+</tr>
+</tbody>
+</table></div>
+<p>The default build and its unit tests need none of them. A test whose files are not there is skipped and says so.</p>
+<h2 id="certificates-for-a-card">Certificates for a card</h2>
+<p>The card trusts the CI certificates it is made with, and shows a server CERT.EUM.ECDSA and CERT.EUICC.ECDSA
+(SGP.22 v2.7 clause 2.4.2). The server has to trust the same CI. Start the <a href="../configuration/urdos-build.html">image builder</a>
+and open "EID and certificates":</p>
+<div class="code-block"><pre><code>tools/urdos_build.py gui card.toml
+</code></pre></div>
+<p>Choose how the card gets its key, SK.EUICC.ECDSA:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>In the window</th>
+<th><code>identity.form</code></th>
+<th>You bring, for each curve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Generated, signed with SK.EUM.ECDSA</td>
+<td><code>make</code></td>
+<td>CERT.EUM.ECDSA and SK.EUM.ECDSA</td>
+</tr>
+<tr>
+<td>Imported</td>
+<td><code>import</code></td>
+<td>CERT.EUM.ECDSA, CERT.EUICC.ECDSA and SK.EUICC.ECDSA</td>
+</tr>
+<tr>
+<td>Key pair generated on the card (PKCS#10)</td>
+<td><code>card</code></td>
+<td>CERT.EUM.ECDSA and an ECASD key set; the EUM certifies the card's request</td>
+</tr>
+</tbody>
+</table></div>
+<p>and one to four CERT.CI.ECDSA in each case. The same as text, for a chain on NIST P-256:</p>
+<div class="code-block"><pre><code>[identity]
+form = &quot;make&quot;
+number = 1                          # EID digits 19 to 30
+ci = [&quot;certs/CERT_CI.der&quot;]
+
+[identity.nist]
+eum_cert = &quot;certs/CERT_EUM.der&quot;
+eum_key = &quot;certs/SK_EUM.pem&quot;
+# eum_key_passphrase_file = &quot;certs/passphrase.txt&quot;
+</code></pre></div>
+<p><code>[identity.brp]</code> is the same for brainpoolP256r1, beside the first or alone. Certificates and keys are PEM or DER.</p>
+<p>The builder refuses, at the field concerned:</p>
+<ul>
+<li>a file that is no certificate or no elliptic-curve key, or one on another curve than its table's;</li>
+<li>a private key that is not the certificate's;</li>
+<li>an EID outside the name constraints of CERT.EUM.ECDSA;</li>
+<li>an imported CERT.EUICC.ECDSA that does not hold to SGP.22 v2.7 clause 4.5.2.1.0.2, Table 11, or was not signed by that EUM;</li>
+<li>a CERT.CI.ECDSA without exactly one registeredID in its subjectAltName.</li>
+</ul>
+<p>It does not hold the EUM's certificate to the CIs you list. A card made with a CI that did not sign its EUM builds, and a
+server refuses it. Check the chain first, with both files as PEM:</p>
+<div class="code-block"><pre><code>openssl verify -CAfile CERT_CI.pem CERT_EUM.pem
+</code></pre></div>
+<p><code>manifest.txt</code> names the EID and each certificate with its SHA-256, and no key.</p>
+<div class="admonition warning">
+<p class="admonition-title">Production keys</p>
+<p>A Pico 2 is no secure IC (<a href="../limitations/board-and-os-update.html">limitations</a>). Use test material on it. An EUM's
+production key belongs in its HSM: with <code>card</code>, the card makes its key pair and the EUM's key is never a file here.</p>
+</div>
+<h2 id="the-sgp26-test-certificates">The SGP.26 test certificates</h2>
+<p>The GSMA publishes SGP.26, the RSP test certificates, with the files themselves. Unpack them anywhere outside the checkout and
+name the folder that holds <code>Valid Test Cases</code>:</p>
+<div class="code-block"><pre><code>export URDOS_SGP26_CERTS=/path/to/SGP.26_test_Certs
+</code></pre></div>
+<p>UrdOS reads these below it:</p>
+<div class="code-block"><pre><code>Valid Test Cases/Variant O/CI/CERT_CI_SIG_NIST.der        and _BRP
+Valid Test Cases/Variant O/EUM/CERT_EUM_SIG_NIST.der      and _BRP
+Valid Test Cases/Variant O/EUM/SK_EUM_SIG_NIST.pem        and _BRP
+Valid Test Cases/Variant O/eUICC/                         the imported identity&#39;s test
+</code></pre></div>
+<p>Run <code>meson setup</code> and <code>meson test</code> with the variable set, and the tests that were skipped run. For a card of your own, name
+the same CI and EUM files in the builder. They are test keys that everyone has: a card made with them proves nothing
+about who made it.</p>
+<h2 id="the-java-card-development-kit">The Java Card development kit</h2>
+<p><strong>UrdOS 1.0.0 needs no kit and uses none.</strong> It installs no applet, and a profile package that carries one is refused.</p>
+<p>Applets come with VefrRT, the applet runtime, which is a project of its own and is built into a later UrdOS release. Its
+build gives the card the platform's packages (<code>java.lang</code>, <code>javacard.framework</code> and seven more) in one of two ways:</p>
+<ul>
+<li>by default under UrdOS's own numbering, for applets made with UrdOS's own converter, and without a kit;</li>
+<li>under the kit's numbering, so that applets made by the kit's converter link, as those in profile packages are. The build
+  reads the numbering from the export files of a kit you bring:<div class="code-block"><pre><code>export URDOS_JC_TABLES=kit
+export URDOS_JC_KIT=/path/to/your/java-card-kit
+</code></pre></div>
+</li>
+</ul>
+<p>You download the kit from its publisher and accept its licence yourself. Nothing of it is in UrdOS's source or
+releases. Whether a card built from it may be passed on is a question for that licence, not for UrdOS's. The register page
+<a href="../register/ud-25-own-numbering-of-the-resident-api.html">UD-25</a> has the two numberings and what a card refuses.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#certificates-for-a-card" class="toc-link">Certificates for a card</a>
+            <a href="#the-sgp26-test-certificates" class="toc-link">The SGP.26 test certificates</a>
+            <a href="#the-java-card-development-kit" class="toc-link">The Java Card development kit</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

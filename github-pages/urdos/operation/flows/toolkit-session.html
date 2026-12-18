@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: the toolkit session — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/toolkit-session.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: the toolkit session</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: the toolkit session</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: the terminal's TERMINAL PROFILE in each card session. <strong>Clauses</strong>: TS 102 221 v18.4 clause 14.6 and
+Tables 10.7 to 10.9 (<code>91 XX</code>, <code>62 F2</code>, <code>63 F2</code>); TS 102 223 v18.3 clauses 6.3 to 6.10 (the proactive session), 6.4.16
+(SET UP EVENT LIST), 7.5 (event download), 8.12 (general results); TS 101 220 v19 Table 7.17 (ENVELOPE tags); TS 102
+241 v18.1 clause 6.2 (the applets' events). The card owns the toolkit session: after TERMINAL PROFILE it issues what
+it needs without waiting for the terminal (<a href="../../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>,
+<a href="../../register/ux-27-bip-agent-and-event-list.html">UX-27</a>). The <a href="../toolkit-session.html">toolkit session page</a> states
+the same rules command by command; this page gives the order of events.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#envelope" class="toc-link">ENVELOPE</a>
+            <a href="#what-the-card-issues" class="toc-link">What the card issues</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant A as Application (IPAe, BIP agent, SCP81 engine, applet)
+    T-&gt;&gt;C: 80 AA 00 00 Lc A9 .. (TERMINAL CAPABILITY)
+    C--&gt;&gt;T: 90 00
+    alt tag 84 b1 (IPAd) declared
+        Note over C,A: the IPAe inactive for this card session
+    else no IPAd declared
+        Note over C,A: the IPAe active
+    end
+    T-&gt;&gt;C: 80 10 00 00 Lc profile (TERMINAL PROFILE)
+    C-&gt;&gt;A: on_profile, events asked
+    Note over C: 09 and 0A always, 0D for the BIP agent, 03, 12 and the network events with the IPAe active
+    Note over C: each event only if the profile offers it
+    C--&gt;&gt;T: 91 LL
+    T-&gt;&gt;C: 80 12 00 00 LL (FETCH)
+    C--&gt;&gt;T: D0 .. 81 03 nn 05 00 .. 99 events, 90 00 (SET UP EVENT LIST)
+    T-&gt;&gt;C: 80 14 00 00 Lc 81 03 nn 05 00 .. 83 01 00 (TERMINAL RESPONSE)
+    opt the IPAe active
+        C--&gt;&gt;T: 91 LL
+        T-&gt;&gt;C: FETCH
+        C--&gt;&gt;T: TIMER MANAGEMENT (timer 01, the first attempt), 90 00
+        T-&gt;&gt;C: TERMINAL RESPONSE
+    end
+    C--&gt;&gt;T: 90 00 (or 91 LL for the next command)
+    T-&gt;&gt;C: 80 C2 00 00 Lc D6 .. 99 01 event .. (ENVELOPE event download)
+    C-&gt;&gt;A: the event, to the channel's owner or the application that asked it
+    C--&gt;&gt;T: 90 00 or 91 LL
+    T-&gt;&gt;C: 80 C2 00 00 Lc D7 .. A4 01 id .. (ENVELOPE timer expiration)
+    C-&gt;&gt;A: the timer's owner
+    C--&gt;&gt;T: 90 00 or 91 LL</code></pre>
+<h2 id="steps">Steps</h2>
+<ol>
+<li><strong>TERMINAL PROFILE</strong> <code>80 10 00 00</code> Lc. P1 and P2 must be 0 (<code>6A86</code>), the data not empty (<code>6700</code>); the content is
+   not checked . The profile is kept in RAM, at most 64
+   octets , for the card session. Every proactive
+   command the card issues is gated on its bit .</li>
+<li><strong>What is owed.</strong> The events asked are the OS's own session events, Data available <code>09</code> and Channel status <code>0A</code>,
+   always, and those the active applications and registered applets ask for
+   </li>
+</ol>
+<dl>
+<dd>Local connection <code>0D</code> by the BIP agent
+   </dd>
+</dl>
+<p>, Location status <code>03</code> ,
+   Network Rejection <code>12</code> by the active IPAe. Each is asked
+   only as far as the profile offers it. SET UP EVENT LIST is owed when that set is not empty and the profile offers
+   byte 5 b1, so a default card answers TERMINAL PROFILE with <code>91 XX</code>; each application's
+   <code>on_profile</code> runs; the applets get EVENT_PROFILE_DOWNLOAD .
+3. <strong>One command per terminal command.</strong> After every command whose transaction held, while the slot is idle, the card
+   issues at most one command, in this order: a REFRESH of the ISD-R that found the slot taken, SET UP EVENT LIST, SET
+   UP MENU, POLL INTERVAL or POLLING OFF, a Proof of Receipt by SEND SHORT MESSAGE, one turn for each application in
+   round robin, then the applets registered for the proactive handler
+   </p>
+<p>.
+4. <strong><code>91 XX</code>.</strong> A command issued and not fetched turns the command's final <code>90 00</code> into <code>91 LL</code> (LL the length of
+   the <code>D0</code> object), <code>62 F1</code> into <code>62 F2</code> and <code>63 F1</code> into <code>63 F2</code>, only after a TERMINAL PROFILE in this session
+   </p>
+<p>. It is not applied to <code>61 XX</code>, to an R-MAC-protected
+   answer , or after SUSPEND UICC.
+5. <strong>FETCH</strong> <code>80 12 00 00</code> Le . Nothing issued: <code>6900</code>. Le larger
+   than the command: <code>6C LL</code>, the command stays pending. Equal: the command and <code>90 00</code>. Smaller: Le octets and
+   <code>61 XX</code>. A command fetched and not answered is handed out again.
+6. <strong>TERMINAL RESPONSE</strong> <code>80 14 00 00</code> Lc . Nothing
+   fetched: <code>6900</code>. Command details and Result are required; Command details must name the command or be number <code>00</code>;
+   the general result must be one of clause 8.12. Understood: <code>90 00</code>. Not understood: <code>6F00</code>
+   (<a href="../../register/ux-24-terminal-response-6f00.html">UX-24</a>). Either way the slot returns to idle and the issuing
+   application gets the outcome .
+7. <strong>Patience.</strong> A fetched command not answered within 32 other commands is abandoned as unanswered
+   </p>
+<p>(<a href="../../register/ux-25-proactive-patience.html">UX-25</a>). A command never fetched stays pending for the card session,
+   and its <code>91 LL</code> follows every <code>90 00</code>.
+8. <strong>Results of the runtime's own commands.</strong> SET UP EVENT LIST performed: the events listed are registered; any
+   other result: no event is registered, and the list is owed again only when the set asked changes or at the next
+   TERMINAL PROFILE. A REFRESH with mode <code>09</code> performed voids the terminal profile: nothing is issued until a new one.
+9. <strong>The applets.</strong> The applets triggered are the instances of the ISD-A's space and of the enabled profile, made by
+   INSTALL [for install] or by a PE-Application, that are selectable and not LOCKED (TS 102 241 v18.1 clause 6.1.0,
+   page 14). A turn the terminal's command starts is in that command's
+   transaction; a turn after a command and a resumption after TERMINAL RESPONSE are in a transaction of the card's own. An applet that waits in <code>send()</code> keeps its frames and what it made
+   before it waited through any other invocation meanwhile (another applet's turn, a download's <code>install()</code> and
+   <code>processData</code>); it is active, so a DELETE of it is answered
+   <code>69 85</code> (JCRE 3.1 clause 11.3.4.1). TERMINAL RESPONSE resumes it. A reset, a change of the enabled profile or a
+   failed transaction of the command it waited in ends it without resuming it
+   </p>
+<p>.
+10. <strong>Files, stored messages and memory.</strong> After a command that held, before the turns of step 3, the applets hear of
+    what it changed (TS 102 241 v18.1 clause 6.2; <a href="../../register/ux-32-file-updates-and-memory-monitoring.html">UX-32</a>):
+    EVENT_EXTERNAL_FILE_UPDATE after the terminal's UPDATE BINARY, UPDATE RECORD, INCREASE or SET DATA, with Device
+    Identities terminal to UICC, the File List of the file and its File Update Information
+    ; EVENT_REMOTE_FILE_UPDATE after an RFM command string, network to UICC, each applet with the
+    files it registered, a file the string deleted left out   ;
+    EVENT_UNFORMATTED_SMS_PP_UPD after an UPDATE RECORD of EF SMS that stores a received SMS-DELIVER (TS 31.130 v19.2.0
+    clause 6.2) ; EVENT_MEMORY_FAILURE once per applet in the card's life after the store found a failure
+    it could not recover from  . One event at a time: while an applet waits in <code>send()</code>,
+    the next waits for its TERMINAL RESPONSE .</p>
+<h2 id="envelope">ENVELOPE</h2>
+<p><code>80 C2 00 00</code> Lc, the BER-TLV of TS 101 220 v19 Table 7.17 . Order:
+eCAT where built, E4E where the Device activated it, the CAT runtime and its applets, then the table's kind.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Tag</th>
+<th>Envelope</th>
+<th>What the card does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>D1</code></td>
+<td>SMS-PP download</td>
+<td>the secured packet layer (see <a href="bip-ota.html">BIP and OTA</a>), a Command Packet to an applet's TAR to that applet, its '6F XX' or '93 00' the ENVELOPE's status; an unformatted message to the applets of EVENT_UNFORMATTED_SMS_PP_ENV, concatenated ones linked first (<a href="../../register/ux-49-formatted-and-linked-messages.html">UX-49</a>)</td>
+</tr>
+<tr>
+<td><code>D2</code>, <code>D9</code></td>
+<td>Cell Broadcast, USSD download</td>
+<td>the same layer for a formatted one (a page in the Message Identifiers <code>1080</code> to <code>109F</code>, a USSD string with DCS <code>96</code>, concatenated USSD Messages by their CCF), a Command Packet to an applet's TAR to that applet; an unformatted page of several linked by serial number and Message Identifier; any other to the applets of EVENT_UNFORMATTED_SMS_CB (no response data) or EVENT_UNFORMATTED_USSD (the posted data is the answer)</td>
+</tr>
+<tr>
+<td><code>D3</code></td>
+<td>menu selection</td>
+<td>the applet whose item it is, else <code>90 00</code></td>
+</tr>
+<tr>
+<td><code>D4</code>, <code>D5</code></td>
+<td>call control, MO SMS control</td>
+<td>the applet registered, else <code>90 00</code> with no data</td>
+</tr>
+<tr>
+<td><code>D6</code></td>
+<td>event download</td>
+<td>only an event the card registered, to the applications that asked and the applets; else <code>90 00</code></td>
+</tr>
+<tr>
+<td><code>D7</code></td>
+<td>timer expiration</td>
+<td>the application that owns the timer (IPAe <code>01</code> and <code>02</code>, the SCP81 session engine <code>07</code> and <code>08</code>), else the applet that owns it</td>
+</tr>
+<tr>
+<td><code>DB</code></td>
+<td>MMS notification download</td>
+<td>the applets of EVENT_UNRECOGNIZED_ENVELOPE, whose posted data is the answer; <code>6F00</code> if nobody takes it </td>
+</tr>
+<tr>
+<td><code>CF</code>, <code>D0</code>, <code>D8</code>, <code>DE</code>, <code>E1</code> to <code>E4</code>; tags outside the table</td>
+<td></td>
+<td><code>6A81</code> </td>
+</tr>
+</tbody>
+</table></div>
+<p>An application that needs the slot while it is taken may answer <code>9300</code>; the OTA layer answers <code>9300</code> while an earlier
+packet's Proof of Receipt is owed.</p>
+<h2 id="what-the-card-issues">What the card issues</h2>
+<p>The default application list is the IPAe, the SCP81 session engine and the BIP agent, in that order, and <code>urdos-host</code> has the USAT Interpreter after the IPAe in a build with its option (off in the release, <a href="../../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>)  
+. After TERMINAL PROFILE the card issues, without waiting for the
+terminal, its SET UP EVENT LIST and what its active applications ask: with the IPAe active, timer <code>01</code> for the first
+attempt, 30 s by default , then PROVIDE LOCAL INFORMATION
+and the channels of its polls. With the IPAe inactive (the terminal declared an IPAd) the card issues only the SET UP
+EVENT LIST and what its other active applications ask. The BIP agent opens channels when a PUSH asks for them; the
+SCP81 session engine when an Administration Session starts. STATUS never starts the IPAe
+(<a href="../../register/ux-04-ipae-timers.html">UX-04</a>).</p>
+<h2 id="status-words">Status words</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TERMINAL PROFILE</td>
+<td><code>6A86</code>, <code>6700</code></td>
+<td>P1 or P2 not 0; empty data</td>
+<td></td>
+</tr>
+<tr>
+<td>TERMINAL PROFILE</td>
+<td><code>90 00</code>, <code>91 LL</code></td>
+<td>otherwise</td>
+<td></td>
+</tr>
+<tr>
+<td>FETCH</td>
+<td><code>6A86</code>, <code>6900</code>, <code>6C LL</code>, <code>61 XX</code></td>
+<td>P1 or P2 not 0; nothing issued; Le too large; Le too small</td>
+<td></td>
+</tr>
+<tr>
+<td>TERMINAL RESPONSE</td>
+<td><code>6A86</code>, <code>6700</code>, <code>6900</code>, <code>6F00</code></td>
+<td>P1 or P2; empty; nothing fetched; not understood</td>
+<td></td>
+</tr>
+<tr>
+<td>ENVELOPE</td>
+<td><code>6A86</code>, <code>6700</code></td>
+<td>P1 or P2; BER or COMPREHENSION-TLV length wrong</td>
+<td></td>
+</tr>
+<tr>
+<td>ENVELOPE</td>
+<td><code>6A81</code>, <code>6F00</code>, <code>9300</code></td>
+<td>a tag the card does not take or outside the table; MMS notification not taken; toolkit busy</td>
+<td></td>
+</tr>
+<tr>
+<td>ENVELOPE</td>
+<td><code>6500</code></td>
+<td>the store transaction failed after a PIN command in a remote session counted</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<p>Everything of the toolkit session is RAM and ends with the card session: the terminal profile, the events asked,
+listed and registered, the proactive slot, the timers' owners . Applets'
+registrations (menu items, events, timers) are kept in the store with the applet and take effect only while its
+profile is enabled: a change of the enabled profile makes the old profile's dormant and the new one's live. An applet
+waiting in <code>send()</code> is RAM too: it ends with the card session.</p>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_terminal.c</code> <code>test_terminal_profile</code>, <code>test_no_proactive_session</code>, <code>test_envelope</code></td>
+<td>the commands and the ENVELOPE table</td>
+</tr>
+<tr>
+<td><code>tests/test_proactive.c</code> <code>test_announce</code>, <code>test_fetch</code>, <code>test_response</code>, <code>test_not_understood</code>, <code>test_patience</code>, <code>test_numbers</code></td>
+<td><code>91 XX</code>, FETCH, TERMINAL RESPONSE, patience</td>
+</tr>
+<tr>
+<td><code>tests/test_toolkit.c</code> <code>test_event_list</code>, <code>test_events</code>, <code>test_timers</code>, <code>test_local_information</code>, <code>test_refresh</code>, <code>test_turns</code></td>
+<td>the runtime's own commands and the turns</td>
+</tr>
+<tr>
+<td><code>tests/test_cat_runtime.c</code> <code>test_menus</code>, <code>test_event_list</code>, <code>test_polling</code>, <code>test_envelopes</code></td>
+<td>the applets' side (TS 102 241)</td>
+</tr>
+<tr>
+<td><code>subprojects/urdos-rt</code> own suites</td>
+<td>the card's installed applets through the interface: the Toolkit Registry entry made at INSTALL and at a download, an event begun and an applet triggered, the proactive command and the applet waiting in <code>send()</code> across another invocation, its resumption and its drop, the registry calls, the transactions of a turn</td>
+</tr>
+<tr>
+<td><code>subprojects/urdos-rt</code> own suites</td>
+<td>no file update event for a change an applet makes through a file view or an administration view</td>
+</tr>
+<tr>
+<td><code>tests/test_ipae_image.py</code></td>
+<td>a default card answers <code>91 XX</code> to TERMINAL PROFILE</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#envelope" class="toc-link">ENVELOPE</a>
+            <a href="#what-the-card-issues" class="toc-link">What the card issues</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

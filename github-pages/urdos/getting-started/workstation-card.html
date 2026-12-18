@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The workstation card — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/getting-started/workstation-card.html" data-ygg-open-sections="urdos-getting-started">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Getting started</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">The workstation card</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">The workstation card</h1>
+        <p class="page-lead mb-8"><code>urdos-host</code> is the card as a process (<code>ports/host/main.c</code>). It runs a card from an image or a flash file and answers
+either a PC/SC virtual reader or standard input.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#without-a-reader" class="toc-link">Without a reader</a>
+            <a href="#behind-the-virtual-reader" class="toc-link">Behind the virtual reader</a>
+            <a href="#other-options" class="toc-link">Other options</a>
+            <a href="#the-replay" class="toc-link">The replay</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="without-a-reader">Without a reader</h2>
+<p><code>--stdin</code> reads one input per line: <code>on</code>, <code>off</code>, <code>reset</code>, <code>atr</code>, or a command APDU in hex (spaces allowed; blank lines
+and lines starting with <code>#</code> are skipped). The answer to an APDU is printed as hex data followed by the status word.</p>
+<div class="code-block"><pre><code>build/host/urdos-host --image build/image/ts48.img --stdin
+</code></pre></div>
+<p>A short session on the TS.48 image of <a href="images.html">card images</a>: <code>atr</code> prints the ATR; <code>on</code> powers the card;
+<code>00A40004023F00</code> selects the MF asking for its FCP and is answered <code>61 xx</code>, the FCP waiting for GET RESPONSE
+(<code>00C00000xx</code>); <code>00A40004022FE2</code> then <code>00B000000A</code> reads EF.ICCID; <code>0020000100</code> (VERIFY with no data) answers <code>63Cx</code>,
+the tries left.</p>
+<p>An image (<code>--image</code>) is a UICC: one profile's files and no eUICC platform. What the card writes stays in the process and
+is gone when it ends. A flash file (<code>--flash</code>) has a platform (the store the profiles live in, the ISD-R, the ECASD, the
+eUICC's identity), and what the card writes is in the file after every operation.</p>
+<h2 id="behind-the-virtual-reader">Behind the virtual reader</h2>
+<div class="code-block"><pre><code>build/host/urdos-host --image build/image/ts48.img --vpcd
+build/host/urdos-host --flash build/image/ts48-383.flash --vpcd --stay
+</code></pre></div>
+<p><code>--vpcd [host[:port]]</code> connects to the <code>vsmartcard-vpcd</code> driver (default <code>127.0.0.1:35963</code>), and the card is in the
+reader the driver names "Virtual PCD 00 00". Select readers by name, never by index: while the driver's file
+<code>/etc/reader.conf.d/vpcd</code> is in place the virtual readers come first in the list. <code>--stay</code> (last on the line) waits for
+the reader to come back when a PC/SC service that ends when unused takes it along.</p>
+<p>A modem on this chain, through YggdraSIM's HIL bridge, is a live session on the owner's rig: it runs only in a session
+the owner started, the bridge is started without the modem's AT port, and the modem's radio is off (<code>AT+CFUN=4</code>) while
+it holds a card with a test identity.</p>
+<h2 id="other-options">Other options</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--t1</code></td>
+<td>the ATR offers T=1 and every answer is the R-APDU of TS 102 221 clause 7.3.2 (<a href="../register/ux-26-t1-internal-get-response.html">UX-26</a>)</td>
+</tr>
+<tr>
+<td><code>--lsi</code></td>
+<td>the card is the one LSE of the LSE base (clause 7.5)</td>
+</tr>
+<tr>
+<td><code>--noise &lt;file&gt;</code></td>
+<td>32 octets of this file in the place of the system's random source as the seed's noise</td>
+</tr>
+<tr>
+<td><code>--log &lt;file&gt;</code></td>
+<td>every power event and command with its answer, in the form <code>--stdin</code> reads</td>
+</tr>
+<tr>
+<td><code>--firmware &lt;region&gt;</code></td>
+<td>with <code>--flash</code>: the OS update region beside the store (<a href="../register/ux-06-os-update.html">UX-06</a>)</td>
+</tr>
+<tr>
+<td><code>--link &lt;device&gt;</code></td>
+<td>the card on a board at the end of the USB link (<a href="../register/ux-01-usb-link.html">UX-01</a>)</td>
+</tr>
+<tr>
+<td><code>--serve-link [&lt;name&gt;]</code></td>
+<td>play the board on a pseudo terminal, for tests</td>
+</tr>
+<tr>
+<td><code>--jc-every-native</code></td>
+<td>tests only: a LOAD links every row of the resident Java Card API as built</td>
+</tr>
+</tbody>
+</table></div>
+<p>Stop a background <code>urdos-host</code> by its own process number, never by name.</p>
+<h2 id="the-replay">The replay</h2>
+<p><code>tests/replay/replay.py</code> is a terminal: it plays the bring-up recorded from a modem (<code>tests/replay/bringup.skel</code>)
+against the card and holds every answer to the recorded class of status; every row that differs is in
+<code>tests/replay/exceptions.tsv</code> with its reason.</p>
+<div class="code-block"><pre><code>python3 tests/replay/replay.py build/host/urdos-host build/image/ts48.img tests/replay/bringup.skel \
+    tests/replay/exceptions.tsv build/image/ts48.prov tests/replay/expected.tsv
+</code></pre></div>
+<p>The second argument may be an image, a flash file, or <code>link:&lt;device&gt;</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#without-a-reader" class="toc-link">Without a reader</a>
+            <a href="#behind-the-virtual-reader" class="toc-link">Behind the virtual reader</a>
+            <a href="#other-options" class="toc-link">Other options</a>
+            <a href="#the-replay" class="toc-link">The replay</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

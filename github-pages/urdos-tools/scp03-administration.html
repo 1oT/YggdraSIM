@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SCP03 Administration of UrdOS — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/scp03-administration.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">SCP03 Administration of UrdOS</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">SCP03 Administration of UrdOS</h1>
+        <p class="page-lead mb-8">Open a GlobalPlatform <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> secure channel from the
+<a href="../subsystems/scp03.html"><abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> admin shell</a> to a security domain on a
+UrdOS card and run commands inside it. The card's side of the session (the
+key sets it takes, the security levels, how a session ends) is UrdOS's
+<a href="../urdos/operation/flows/gp-secure-channels.html">GlobalPlatform secure channels</a> flow.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#the-cards-own-domain" class="toc-link">The card&#x27;s own domain</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>the UrdOS tree built, and a working folder <code>$LAB</code> outside it</li>
+<li>the virtual reader (<a href="virtual-reader.html">Virtual Reader</a>), the reader
+  backend selected</li>
+<li>key values of your own, for test only: 32 hex digits for each AES-128 key
+  below</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<ol>
+<li>
+<p>Give the card a security domain with an <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> key set. The card's files
+   come from a text script, and a domain is two kinds of line in it
+   (UrdOS's <a href="../urdos/configuration/image-script.html">image script</a> page). Copy
+   <code>tests/data/reference.prov</code> from the UrdOS tree to <code>$LAB/domain.prov</code> and
+   insert these lines before its last two lines (<code>seed</code> and <code>end</code>):</p>
+<div class="code-block"><pre><code>sd   index=0 aid=A000000151000000 privileges=82DC00 lcs=0F
+key  sd=0 version=30 id=01 type=88 mac=08 data=&lt;ENC key&gt;
+key  sd=0 version=30 id=02 type=88 mac=08 data=&lt;MAC key&gt;
+key  sd=0 version=30 id=03 type=88 mac=08 data=&lt;DEK key&gt;
+</code></pre></div>
+<p>Key version <code>30</code> is <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr>'s range; <code>id</code> <code>01</code> to <code>03</code> are ENC, MAC and
+DEK; type <code>88</code> is AES.</p>
+</li>
+<li>
+<p>Write the image and start the card:</p>
+<div class="code-block"><pre><code>build/host/urdos-mkimage &quot;$LAB/domain.prov&quot; &quot;$LAB/domain.img&quot;
+build/host/urdos-host --image &quot;$LAB/domain.img&quot; --vpcd --stay
+</code></pre></div>
+</li>
+<li>
+<p>Give the shell the same key set, in a runtime root of its own so that lab
+   keys never mix with the keys of a real card. The file is
+   <code>Workspace/SCP03/keys.ini</code> under that root:</p>
+<div class="code-block"><pre><code>export YGGDRASIM_RUNTIME_ROOT=&quot;$LAB/runtime-scp03&quot;
+mkdir -p &quot;$YGGDRASIM_RUNTIME_ROOT/Workspace/SCP03&quot;
+</code></pre></div>
+<div class="code-block"><pre><code>[KEYS]
+scp03_kenc = &lt;ENC key&gt;
+scp03_kmac = &lt;MAC key&gt;
+scp03_dek = &lt;DEK key&gt;
+scp03_kvn = 30
+aid = A000000151000000
+</code></pre></div>
+</li>
+<li>
+<p>Open the channel, naming the reader, and list the registry inside it:</p>
+<div class="code-block"><pre><code>python -m SCP03 --reader &quot;Virtual PCD 00 00&quot; --cmd &quot;AUTH-SD; APPS; EXIT&quot;
+</code></pre></div>
+<p><code>AUTH-SD</code> runs INITIALIZE UPDATE and EXTERNAL AUTHENTICATE with the key
+set and checks the card cryptogram; the commands after it are wrapped in
+the session. Over T=0 an answer that comes by <code>61 xx</code> is fetched with a
+plain GET RESPONSE, outside the session, and its R-MAC checked over the
+whole response.</p>
+</li>
+</ol>
+<h2 id="the-cards-own-domain">The card's own domain</h2>
+<p>A card made by <code>urdos-build</code> also has the ISD-A, UrdOS's own security domain,
+with <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> key sets the image's configuration gives
+(<a href="../urdos/configuration/urdos-build.html">urdos-build</a>). The same shell reaches it with the ISD-A's <abbr title="Application Identifier">AID</abbr>
+and key set in <code>keys.ini</code>.</p>
+<h2 id="pitfalls">Pitfalls</h2>
+<ul>
+<li>A key set the card does not hold fails like a wrong key: check the version
+  and the three keys on both sides first.</li>
+<li>The shell's <code>INFO</code> resets the card first, which ends the session.</li>
+<li><code>MANAGE-PROFILE</code> after <code>AUTH-SD</code> reaches the <abbr title="Issuer Security Domain - Root">ISD-R</abbr> on its own logical
+  channel, plain, and leaves the open session alone.</li>
+<li>Under T=1 (<code>urdos-host ... --t1</code>) the ES10 commands carry Le so that the card
+  returns their data.</li>
+</ul>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../subsystems/scp03.html"><abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> Admin Shell</a></li>
+<li><a href="../concepts/globalplatform.html">GlobalPlatform</a></li>
+<li>UrdOS: <a href="../urdos/configuration/image-script.html">image script</a>, <a href="../urdos/operation/flows/gp-secure-channels.html">GlobalPlatform secure channels</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#the-cards-own-domain" class="toc-link">The card&#x27;s own domain</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

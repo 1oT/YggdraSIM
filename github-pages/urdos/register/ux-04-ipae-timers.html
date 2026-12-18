@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-04: The IPAe polls on its own timers, never on STATUS — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-04-ipae-timers.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-04: The IPAe polls on its own timers, never on STATUS</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-04: The IPAe polls on its own timers, never on STATUS</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: SGP.32 v1.3 clauses 3.3.1, 3.3.2, Annex A.2 Table 30; TS 102 223 v18.3 clause 6.4.21.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The IPAe reaches its eIM on TIMER MANAGEMENT timers of its own and on the Location status event, and never takes a turn
+from STATUS. While the network is lost it polls on a shorter timer and, after a set number of failed attempts, triggers
+the Profile Rollback where one is armed, and the Fallback Mechanism otherwise (<a href="ux-21-network-loss-trigger.html">UX-21</a>). A
+granted rollback also follows a set number of attempts in a row that did not reach the eIM. SGP.32 leaves when and how
+often an IPAe polls to the implementation.</p>
+<h2 id="why">Why</h2>
+<p>The IPAe's polling is done with timer management, not with STATUS and a poll interval, and with no STATUS at all. The
+ProfileRollback follows failed attempts in a row, the count in RAM. The timers and the counts are settings, the loss
+count has its default of 5, and the rollback count the same default.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The IPAe is in every default build (<a href="ux-17-ipae-default-and-toolkit-session.html">UX-17</a>). Its timers are those of TIMER
+MANAGEMENT: timer <code>01</code> is the poll, timer <code>02</code> the watchdog of a wait. </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The settings, each with a default : the first attempt, 30 s after the CAT session starts</p>
+
+<p>; the poll interval, 3600 s</p>
+
+<p>; the retry wait, 60 s, doubled at each failure up to the
+interval ; the watchdog of a wait, 30 s</p>
+
+<p>; the poll while the network is lost, 60 s; the attempts in a
+row that did not reach the eIM before the Profile Rollback, 5 ;
+the failed attempts while the network is lost before the Rollback or the Fallback, 5; and the flags that say what follows
+them. The image sets them (<a href="ux-18-ipae-settings-in-the-image.html">UX-18</a>); signed
+commands change them at run time (<a href="ux-20-euicc-package-alternatives.html">UX-20</a>). A timer value is 1 s to 24 h with a
+resolution of 1 s (TS 102 223 v18.3 clause 6.4.21).</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>After TERMINAL PROFILE the card asks SET UP EVENT LIST for the events of
+<a href="ux-27-bip-agent-and-event-list.html">UX-27</a> (with the IPAe active, Location status and Network Rejection as well) and starts timer <code>01</code>. An attempt starts on the first Location status with normal service or at the timer's expiry. A slice with nothing
+to send yields with a TIMER MANAGEMENT. Nobody operates it from outside but through "poll now"
+(<a href="ux-19-poll-now.html">UX-19</a>) and the signed commands of <a href="ux-20-euicc-package-alternatives.html">UX-20</a>.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The proactive commands it issues are those of SGP.32 Annex A.2 Table 30. Both counts of failed attempts are in RAM
+(<a href="ux-21-network-loss-trigger.html">UX-21</a>). It never uses STATUS, POLL INTERVAL or MORE TIME.</p>
+<h2 id="limits">Limits</h2>
+<p>A terminal that does not offer TIMER MANAGEMENT or the events in its TERMINAL PROFILE leaves the IPAe closed for the CAT
+session.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ipae.c</code> (<code>test_timers</code>, <code>test_triggers</code>, <code>test_activation</code>); <code>tests/test_esipa_e2e.c</code>
+(<code>test_rollback</code>, <code>test_no_rollback_without_grant</code>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Installation — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/getting-started/install.html" data-ygg-open-sections="urdos-getting-started">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Getting started</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Installation</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Installation</h1>
+        <p class="page-lead mb-8">There are two ways: download the programs of a release, or build from source.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#download" class="toc-link">Download</a>
+            <a href="#build-from-source" class="toc-link">Build from source</a>
+            <a href="#1-the-card" class="toc-link">1. The card</a>
+            <a href="#2-the-image-builders-window" class="toc-link">2. The image builder&#x27;s window</a>
+            <a href="#3-profile-packages-pysim" class="toc-link">3. Profile packages: pySim</a>
+            <a href="#4-the-card-in-a-pcsc-reader" class="toc-link">4. The card in a PC/SC reader</a>
+            <a href="#5-the-pico-2" class="toc-link">5. The Pico 2</a>
+            <a href="#6-certificates" class="toc-link">6. Certificates</a>
+            <a href="#7-the-java-card-development-kit" class="toc-link">7. The Java Card development kit</a>
+            <a href="#is-it-working" class="toc-link">Is it working?</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="download">Download</h2>
+<p>Every <a href="https://github.com/hampushellsberg-dev/UrdOS/releases">release</a> has one archive for each system:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>System</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux, x86-64, glibc 2.35 or newer (Ubuntu 22.04)</td>
+<td><code>urdos-&lt;version&gt;-linux-x86_64.tar.gz</code></td>
+</tr>
+<tr>
+<td>Windows 10 and 11, x86-64</td>
+<td><code>urdos-&lt;version&gt;-windows-x86_64.zip</code></td>
+</tr>
+<tr>
+<td>macOS 15, Apple silicon</td>
+<td><code>urdos-&lt;version&gt;-macos-arm64.tar.gz</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>In each: <code>urdos-build</code>, the image builder, which opens in your browser when it is started without arguments and needs nothing
+installed; <code>urdos-mkimage</code>; and <code>urdos-host</code>, the card on your computer. They are not signed by a certificate the system
+knows. Windows shows "Windows protected your PC" at the first start: choose More info, then Run anyway. macOS blocks them until</p>
+<div class="code-block"><pre><code>xattr -dr com.apple.quarantine urdos-&lt;version&gt;-macos-arm64
+</code></pre></div>
+<p>On Windows a board is named by its port (<code>urdos-host --link COM3</code>), <code>--serve-link</code> is not there, and the private keys the
+builder writes are protected by the folder they are in, not by a mode of their own: keep them in your user folder.</p>
+<h2 id="build-from-source">Build from source</h2>
+<p>From an empty machine to a card that answers. The commands are for Ubuntu and Debian; another Linux has the same packages
+under its own names. macOS takes the same steps with Apple's command line tools (<code>xcode-select --install</code>) and Python from
+<a href="https://www.python.org/downloads/">python.org</a>; Windows builds the programs and the unit suite with
+<a href="https://www.mingw-w64.org/downloads/">MinGW-w64's GCC</a> as <code>CC</code>. The first step is enough for the card on the workstation and for the image builder; each later one
+adds something, and can be left out.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Step</th>
+<th>What it gives</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#1-the-card">1. The card</a></td>
+<td><code>urdos-host</code>, <code>urdos-mkimage</code>, the unit tests, the builder on the command line</td>
+<td>a C compiler, meson, ninja, Python, <code>cryptography</code></td>
+</tr>
+<tr>
+<td><a href="#2-the-image-builders-window">2. The builder's window</a></td>
+<td><code>urdos_build.py gui</code> in a window</td>
+<td>pywebview</td>
+</tr>
+<tr>
+<td><a href="#3-profile-packages-pysim">3. Profile packages</a></td>
+<td>a card that starts with a profile of yours, more tests</td>
+<td>pySim</td>
+</tr>
+<tr>
+<td><a href="#4-the-card-in-a-pcsc-reader">4. A PC/SC reader</a></td>
+<td>the card in a virtual reader</td>
+<td><code>vsmartcard-vpcd</code></td>
+</tr>
+<tr>
+<td><a href="#5-the-pico-2">5. The Pico 2</a></td>
+<td>the board's firmware</td>
+<td>the Arm toolchain, picolibc, the Pico SDK</td>
+</tr>
+<tr>
+<td><a href="#6-certificates">6. Certificates</a></td>
+<td>a card a server trusts, more tests</td>
+<td>SGP.26, or a chain of yours</td>
+</tr>
+<tr>
+<td><a href="#7-the-java-card-development-kit">7. The Java Card kit</a></td>
+<td>nothing in UrdOS 1.0.0</td>
+<td>a kit from Oracle</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="1-the-card">1. The card</h2>
+<div class="code-block"><pre><code>sudo apt install build-essential git python3 python3-venv
+git clone https://github.com/hampushellsberg-dev/UrdOS.git
+cd UrdOS
+python3 -m venv ~/urdos-venv
+. ~/urdos-venv/bin/activate
+pip install meson ninja cryptography
+
+meson setup build/host
+meson compile -C build/host
+meson test -C build/host --print-errorlogs
+</code></pre></div>
+<p>Activate the environment before <code>meson setup</code>: the build keeps the <code>python3</code> it finds then. Tests whose material is not
+there are reported as skipped, which is no failure. Mbed TLS is in the source (<code>vendor/</code>), so nothing else is fetched.
+The tests that run the card's pre-shared-key TLS against Python need Python 3.13. On macOS the live TLS tests need OpenSSL
+itself (<code>brew install openssl@3</code>, with its <code>bin</code> folder first on the <code>PATH</code>): the <code>openssl</code> that comes with the system is
+LibreSSL, and they skip with it.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Dependency</th>
+<th>Version</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A C11 compiler</td>
+<td>GCC; built with 15.2</td>
+<td>your distribution</td>
+</tr>
+<tr>
+<td><a href="https://mesonbuild.com/Getting-meson.html">meson</a></td>
+<td>0.60 or newer; built with 1.7.0</td>
+<td><code>pip</code></td>
+</tr>
+<tr>
+<td><a href="https://ninja-build.org/">ninja</a></td>
+<td>built with 1.12.1</td>
+<td><code>pip</code></td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.11 or newer; built with 3.13</td>
+<td>your distribution</td>
+</tr>
+<tr>
+<td><a href="https://cryptography.io/">cryptography</a></td>
+<td>built with 46.0.4</td>
+<td><code>pip</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-the-image-builders-window">2. The image builder's window</h2>
+<div class="code-block"><pre><code>pip install &quot;pywebview[qt]&quot;
+tools/urdos_build.py gui
+</code></pre></div>
+<p>Without <a href="https://pywebview.flowrl.com/guide/installation.html">pywebview</a> the builder prints an address to open in a browser, and
+does the same there. <a href="../configuration/urdos-build.html">urdos-build</a> describes it.</p>
+<h2 id="3-profile-packages-pysim">3. Profile packages: pySim</h2>
+<p>A card that starts with a profile package, and the tests that read one, need <a href="https://github.com/osmocom/pysim">pySim</a>:</p>
+<div class="code-block"><pre><code>sudo apt install libpcsclite-dev swig
+pip install pyscard &quot;asn1tools @ git+https://github.com/hampushellsberg-dev/asn1tools-loop-fix.git@2a06a6dc92856d5bc0757acd5f0701cf050099dc&quot;
+pip install &quot;pySim @ git+https://github.com/osmocom/pysim&quot;
+</code></pre></div>
+<p>Install asn1tools from that address first: pySim reads ASN.1 with <a href="https://github.com/eerimoq/asn1tools">asn1tools</a>, whose published version
+takes minutes and gigabytes for some of the modules read here. <a href="https://github.com/hampushellsberg-dev/asn1tools-loop-fix">This copy</a> takes
+a fraction of a second.</p>
+<p>Run <code>meson setup --wipe build/host</code> when the build was set up without it.</p>
+<h2 id="4-the-card-in-a-pcsc-reader">4. The card in a PC/SC reader</h2>
+<div class="code-block"><pre><code>sudo apt install pcscd vsmartcard-vpcd
+</code></pre></div>
+<p><a href="https://frankmorgner.github.io/vsmartcard/virtualsmartcard/README.html">vsmartcard</a> puts a virtual reader into the PC/SC service.
+Installing it restarts that service, under any reader in use. <a href="workstation-card.html">The workstation card</a> has the rest.</p>
+<h2 id="5-the-pico-2">5. The Pico 2</h2>
+<div class="code-block"><pre><code>sudo apt install cmake gcc-arm-none-eabi picolibc-arm-none-eabi
+git clone --branch 2.3.1 --recurse-submodules https://github.com/raspberrypi/pico-sdk ~/pico-sdk
+export PICO_SDK_PATH=~/pico-sdk
+</code></pre></div>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Dependency</th>
+<th>Version</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GCC for <code>arm-none-eabi</code></td>
+<td>built with 14.2.1</td>
+<td>your distribution</td>
+</tr>
+<tr>
+<td><a href="https://github.com/picolibc/picolibc">picolibc</a></td>
+<td>built with 1.8.10</td>
+<td>your distribution</td>
+</tr>
+<tr>
+<td><a href="https://github.com/raspberrypi/pico-sdk">Pico SDK</a></td>
+<td>built with 2.3.1</td>
+<td>its repository</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>picotool</code> is not needed and not used. <a href="pico2.html">The Pico 2</a> has the build; writing the board is its owner's step.</p>
+<h2 id="6-certificates">6. Certificates</h2>
+<p>The GSMA publishes the <a href="https://www.gsma.com/solutions-and-impact/technologies/esim/gsma_resources/sgp-26-v3-0-1/">SGP.26 test certificates</a>
+with their files; the Osmocom project keeps <a href="https://euicc-manual.osmocom.org/docs/diy/testing/">a list of the versions and their archives</a>.
+UrdOS reads the layout of version 3, with a folder for each variant. After unpacking:</p>
+<div class="code-block"><pre><code>export URDOS_SGP26_CERTS=/path/to/SGP.26_test_Certs      # the folder that holds &quot;Valid Test Cases&quot;
+</code></pre></div>
+<p><a href="your-own-material.html">Your own certificates and development kit</a> has the files that are read, and how to make a card with
+a chain of your own.</p>
+<h2 id="7-the-java-card-development-kit">7. The Java Card development kit</h2>
+<p><strong>Skip this for UrdOS 1.0.0</strong>: it installs no applet and reads no kit. The kit is for the build of VefrRT, the applet
+runtime that a later UrdOS release takes, when applets made by the kit's converter are to run on the card.</p>
+<ol>
+<li>Install a JDK: <code>sudo apt install default-jdk-headless</code>, or one from <a href="https://openjdk.org/install/">openjdk.org</a>. The release
+   notes of the kit name the versions it was tested with.</li>
+<li>Open <a href="https://www.oracle.com/java/technologies/javacard-downloads.html">Java Card Downloads</a> at Oracle, read the licence, and
+   download <strong>Java Card Development Kit Tools</strong>. The Simulator and the Eclipse plug-in are not needed.</li>
+<li>Unpack it outside the checkout. Oracle's <a href="https://docs.oracle.com/en/java/javacard/3.2/jctug/index.html">user guide of the Tools</a>
+   has the steps for each system.</li>
+<li>Name its folder for the runtime's build:<div class="code-block"><pre><code>export URDOS_JC_TABLES=kit
+export URDOS_JC_KIT=/path/to/the/unpacked/kit
+</code></pre></div>
+</li>
+</ol>
+<p>Download it yourself, from Oracle: UrdOS neither carries nor fetches any part of it, and the licence is between Oracle and
+you. <a href="your-own-material.html#the-java-card-development-kit">The kit in the build</a> says what is read from it.</p>
+<h2 id="is-it-working">Is it working?</h2>
+<div class="code-block"><pre><code>build/host/urdos-tests
+tools/urdos_build.py check docs/urdos-build.example.toml
+</code></pre></div>
+<p>The first ends with no failure. The second lists the files the example names and you have not supplied yet, which shows
+that the builder runs. Next: <a href="workstation-card.html">the workstation card</a>, or a card of your own in
+<a href="../configuration/urdos-build.html">the image builder</a>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#download" class="toc-link">Download</a>
+            <a href="#build-from-source" class="toc-link">Build from source</a>
+            <a href="#1-the-card" class="toc-link">1. The card</a>
+            <a href="#2-the-image-builders-window" class="toc-link">2. The image builder&#x27;s window</a>
+            <a href="#3-profile-packages-pysim" class="toc-link">3. Profile packages: pySim</a>
+            <a href="#4-the-card-in-a-pcsc-reader" class="toc-link">4. The card in a PC/SC reader</a>
+            <a href="#5-the-pico-2" class="toc-link">5. The Pico 2</a>
+            <a href="#6-certificates" class="toc-link">6. Certificates</a>
+            <a href="#7-the-java-card-development-kit" class="toc-link">7. The Java Card development kit</a>
+            <a href="#is-it-working" class="toc-link">Is it working?</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

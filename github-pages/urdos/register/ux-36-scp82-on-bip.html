@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-36: SCP82 on the terminal&#x27;s UDP channel and timers, and the card&#x27;s readings where Amendment M is silent — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-36-scp82-on-bip.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-36: SCP82 on the terminal&#x27;s UDP channel and timers, and the card&#x27;s readings where Amendment M is silent</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-36: SCP82 on the terminal&#x27;s UDP channel and timers, and the card&#x27;s readings where Amendment M is silent</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Decision</strong>: SCP82 kept whole. <strong>Clauses</strong>: GP Amendment M v1.0 clauses
+3.2.1 (Table 3-2, page 9), 3.3 (page 10), 3.4 (Tables 3-3 to 3-5, pages 10 to 12), 3.7 (Table 3-6, page 13), Annex A
+(pages 16 to 19); GP Amendment B v1.2 clauses 3.3.4 and 3.4.2; TS 102 223 v18.3 clauses 6.4.30 and 6.4.21; RFC 6347
+clause 4.2.4; RFC 7252 clauses 4.2, 5.3.1; RFC 7959; RFC 9175.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A security domain whose parameters name UDP in their '84' (Amendment M clause 3.7: "UDP, UICC in client mode, remote
+connection") runs an SCP82 session: DTLS 1.2 with the PSK of its SCP81/SCP82 key set and CoAP over it, on Amendment B's
+session (its triggers, retry policies, the RAM and RFM commands and their dispatch to the domain or to the application
+'81' names). Amendment M fixes the messages; how a card carries them over the terminal's BIP and how it times them is the
+card's:</p>
+<ul>
+<li>A datagram longer than one SEND DATA goes in pieces: every piece but the last with "store data in Tx buffer", the
+  last with "send data immediately", so that the terminal sends the whole as one SDU (TS 102 223 v18.3 clause 6.4.30).
+  RECEIVE DATA hands one datagram at a time; the DTLS client reads it whole.</li>
+<li>DTLS's retransmission timer (RFC 6347 clause 4.2.4) while a flight is unanswered, and CoAP's (RFC 7252 clause 4.2)
+  while a Confirmable request is unanswered, run as timer 07 of TIMER MANAGEMENT, its seconds rounded up; its expiry
+  sends the flight or the message again. A terminal without timers leaves the retransmissions to the server.</li>
+<li>The card asks for a maximum fragment length of 512 (RFC 6066 code 1; clause 3.3: "The server shall support a maximum
+  fragment length negotiated down to 512 bytes") and offers DTLS 1.2 alone: the card has no DTLS 1.3, so b4 of Table 3-2
+  is never claimed and an "i" that names it is not taken. A CoAP message is at most 512 octets; block-wise transfers
+  (RFC 7959) carry what is longer, a response string in Block1 with the Request-Tag of RFC 9175, a command string in
+  Block2 of 256 octets (SZX 4).</li>
+<li>Every request carries a token of its own (RFC 7252 clause 5.3.1), where Annex A shows none.</li>
+<li>A response code other than 2.04 ends the session ("Response Code 2.04 shall be used to indicate success of a POST
+  request", clause 3.4; 2.31 continues a block-wise transfer) as an HTTP error ends Amendment B's; so do a Reset, a block out of order and an SCP82-Params that does not
+  read. A CoAP exchange that times out is a breakdown of the connection (Amendment B clause 3.3.4): the Session Retry
+  Policy applies and the next request carries '84' (resume).</li>
+<li>A body whose SCP82-Content-Type has no RAM or RFM meaning ('01', '03', the ETSI range '80' to '8F' of TS 102 267, the
+  proprietary range) ends the session (Amendment B clause 3.4.2: "the session shall be closed").</li>
+<li>No 'AC' in the domain's parameters or the trigger is the path "/" (Table 3-3, Uri-Path: "May be empty if the path is
+  "/""); an empty Location-Path segment, which has no '8C' form ("1-n"), ends the session.</li>
+<li>TLVs of Table 3-5 that belong to requests ('80', '83', '84') are passed over in a response.</li>
+<li>The PSK is the domain's key '85' of key version '40' to '4F' named by '85' of the parameters, the key set SCP81 uses
+  (clause 3.1, the key type '85'; clause 3.9, "Pre-shared keys are loaded in the same way as described in [GPCS-B]"); the "i" of SCP82 is the domain's
+  own '81 02 82 xx' of its install parameters, beside SCP81's.</li>
+</ul>
+
+<h2 id="why">Why</h2>
+<p>Both CoAP bindings are kept in their entirety. Amendment M leaves the card's side of the terminal (BIP, timers) to TS
+102 223 and says nothing of the readings above; the card takes them as its own choices, among them the token of every
+request, each the reading that keeps Amendment B's session as it is.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/scp82.c</code> (Table 3-2's "i", the SCP82-Params codec, 'AC'), <code>core/src/scp82_session.c</code> (the DTLS client in its
+PSK mode, the domain's "i"), <code>core/src/scp81.c</code> (the session: <code>coap_layer</code>, <code>coap_response</code>, <code>coap_over</code>, the
+<code>URDOS_SCP81_RTX_ARM</code> step), <code>core/src/coap.c</code> (<code>urdos_coap_begin_scp82</code>, the options 8, 15, 20 and 2055),
+<code>core/src/tls_client.c</code> (<code>urdos_tls_begin_psk</code>). In every build that has SCP81; no switch.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>By the profile: the domain's install parameters with '81 02 82 04', its key set '40' with key '85', and its '85'
+parameters (DGI '0070') with '84' naming UDP and '89' with 'AC' (PE-SecurityDomain-MNO-SD-12 of the TCA test
+specification v3.4 is such a domain). urdos-build has no key of its own for it.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>As Amendment B's session: a trigger (an SMS-PP secured packet to the domain, Amendment B clause 3.7) or the domain's own
+retry; the RAS answers the first POST with commands and the session runs until a 2.04 with no Location option.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The commands of the strings change what RAM and RFM change. The session keeps nothing in the store: its state is RAM, a
+power cut ends it (clause 3.6) and leaves each file as before or after its command.</p>
+<h2 id="limits">Limits</h2>
+<p>No DTLS 1.3. A response string is at most 1024 octets (URDOS_SCP81_RESPONSE_MAX, as over HTTP). The content types of TS
+102 267 ('80', '81') belong to an applet's SCP8XConnection, which the card does not have (row A113).</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_scp82.c</code> (<code>test_annex</code>: Annex A.1 to A.4 octet by octet; <code>test_nominal</code>, <code>test_targets</code>, <code>test_refusals</code>,
+<code>test_retransmission</code>, <code>test_breakdown</code>, <code>test_blocks</code>, <code>test_power_cuts</code>); <code>tests/scp82_ras.py</code> with
+<code>tests/scp82_probe.c</code> (meson <code>scp82 live</code>: a DTLS 1.2 PSK server and CoAP RAS of their own, and OpenSSL's s_server).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

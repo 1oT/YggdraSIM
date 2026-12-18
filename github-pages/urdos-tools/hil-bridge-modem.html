@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HIL Bridge from a Modem to UrdOS — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/hil-bridge-modem.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">HIL Bridge from a Modem to UrdOS</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">HIL Bridge from a Modem to UrdOS</h1>
+        <p class="page-lead mb-8">Let a modem use a UrdOS card as its <abbr title="Subscriber Identity Module">SIM</abbr>. The chain is the one of
+<a href="../how-to/run-hil-capture.html">Run a <abbr title="Hardware-In-The-Loop">HIL</abbr> Capture</a>, with the physical card
+replaced by <code>urdos-host</code> behind the virtual reader:</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#keep-the-radio-off" class="toc-link">Keep the radio off</a>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#what-the-card-shows-a-modem" class="toc-link">What the card shows a modem</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<pre class="mermaid"><code>flowchart LR
+    Modem(["modem"]) --- ST2["SIMtrace2&lt;br/&gt;stock card emulation"]
+    ST2 --- Bridge["HIL supervisor&lt;br/&gt;and bridge"]
+    Bridge --- Reader["virtual reader&lt;br/&gt;Virtual PCD 00 00"]
+    Reader --- Host["urdos-host --flash"]</code></pre>
+<p>The SIMtrace2 keeps its stock card-emulation firmware; nothing is written to
+it. The same chain reaches a Pico 2 when <code>urdos-host --link</code> takes the place
+of <code>urdos-host --flash</code> (<a href="pico2-usb-link.html">Pico 2 over the USB Link</a>).</p>
+<h2 id="keep-the-radio-off">Keep the radio off</h2>
+<p>A modem that holds a card with a test identity should not attach to a
+network:</p>
+<ul>
+<li>start the bridge without the modem's AT port. Leave out
+  <code>--modem-at-device</code>: with it, the supervisor sends <code>AT+CFUN=0;+CFUN=1</code> once
+  the card path is up, which turns the radio on;</li>
+<li>keep the modem's radio off (<code>AT+CFUN=4</code>, typed in your own terminal) for the
+  whole session;</li>
+<li>select the reader by name;</li>
+<li>stop each process by its own process number.</li>
+</ul>
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>the YggdraSIM <abbr title="Hardware-In-The-Loop">HIL</abbr> supervisor, <code>osmo-remsim-client-st2</code> and a SIMtrace2 in
+  card emulation, as in
+  <a href="../how-to/install-remsim-apdu-streaming.html">Install RemSIM / <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> Streaming</a></li>
+<li>the virtual reader (<a href="virtual-reader.html">Virtual Reader</a>)</li>
+<li>a flash file with a <abbr title="Universal Subscriber Identity Module">USIM</abbr> that has an IMSI. Make it from the TS.48 test
+  profile as UrdOS's <a href="../urdos/getting-started/images.html">Card images</a> page describes; its
+  identity is a test one.</li>
+<li>a working folder <code>$LAB</code></li>
+</ul>
+<h2 id="steps">Steps</h2>
+<ol>
+<li>
+<p>Set the modem's radio off from your own terminal: <code>AT+CFUN=4</code>.</p>
+</li>
+<li>
+<p>Start the card on a copy of the flash file, so that what the modem writes
+   leaves the original as it was:</p>
+<div class="code-block"><pre><code>cp &lt;ts48.flash&gt; &quot;$LAB/session.flash&quot;
+build/host/urdos-host --flash &quot;$LAB/session.flash&quot; --vpcd --stay
+</code></pre></div>
+</li>
+<li>
+<p>Start the supervisor with a runtime root of its own, the reader named in
+   full, and no AT port:</p>
+<div class="code-block"><pre><code>env -u YGGDRASIM_HIL_MODEM_DIAG YGGDRASIM_RUNTIME_ROOT=&quot;$LAB/runtime-hil&quot; \
+  yggdrasim-hil-supervisor \
+    --reader-name &quot;Virtual PCD 00 00&quot; \
+    --host 127.0.0.1 --port 9997 --advertise-host 127.0.0.1 \
+    --card-trace --gsmtap-capture-path &quot;$LAB/session.pcap&quot;
+</code></pre></div>
+<p><code>--reader-name</code> is a case-insensitive substring; the full name avoids a
+second match. <code>env -u</code> clears a DIAG mirror set in the environment, and the
+runtime root of its own keeps stored overrides of other work out of the
+session. The supervisor resets the SIMtrace2 on USB once and starts
+<code>osmo-remsim-client-st2</code> with the card's <abbr title="Answer To Reset">ATR</abbr>.</p>
+</li>
+<li>
+<p>Check the health files as in <a href="../how-to/run-hil-capture.html">Run a <abbr title="Hardware-In-The-Loop">HIL</abbr> Capture</a>:
+   <code>state/hil_bridge_supervisor.json</code> under the runtime root shows
+   <code>status: running</code> and <code>usbPresent: true</code>, and
+   <code>state/hil_bridge_card_relay.json</code> shows a non-empty <code>atr</code>.</p>
+</li>
+<li>
+<p>Let the modem activate the card with its radio still off (<code>AT+CFUN=0</code>, then
+   <code>AT+CFUN=4</code>), and read <code>AT+CPIN?</code>, <code>AT+CCID</code> and <code>AT+CIMI</code>: the <abbr title="Subscriber Identity Module">SIM</abbr> is
+   ready with the profile's <abbr title="Integrated Circuit Card Identifier">ICCID</abbr> and test IMSI.</p>
+</li>
+<li>
+<p>Watch the traffic. <code>$LAB/session.pcap</code> holds every <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> as GSMTAP;
+   Wireshark opens it, and a live Wireshark on UDP 4729 shows the bridge's
+   mirror.</p>
+</li>
+<li>
+<p>Close in this order, each by its process number: the supervisor, then the
+   card. Reset the SIMtrace2, or wait until it is idle, before the modem gets
+   its radio back: a modem whose board still presents a card with nothing
+   behind it can leave its AT port silent for a while.</p>
+</li>
+</ol>
+<h2 id="what-the-card-shows-a-modem">What the card shows a modem</h2>
+<p>The card answers the <abbr title="Answer To Reset">ATR</abbr> and a PPS, then the files a <abbr title="Universal Subscriber Identity Module">USIM</abbr> bring-up reads; a
+SELECT of a file the image does not have answers <code>6A 82</code>. UrdOS replays a
+modem's recorded bring-up against the card on every change, so these answers
+stay as they were (<a href="../urdos/getting-started/workstation-card.html">the workstation card</a>, "The
+replay"). The workstation and the board answer alike; where their timing
+differs is on UrdOS's <a href="../urdos/operation/index.html">Operation</a> pages.</p>
+<h2 id="pitfalls">Pitfalls</h2>
+<ul>
+<li>A second <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> client cannot open the reader while the bridge owns it.</li>
+<li>The <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> service ends when nobody uses it and takes its virtual reader
+  along; <code>--stay</code> is what brings the card back.</li>
+<li>A SIMtrace2 with other firmware enumerates on USB, but the relay never
+  comes up.</li>
+<li>Putting an SMS-PP ENVELOPE from the workstation onto the card behind the
+  bridge is an opt-in, off by default: <code>--allow-envelope-injection</code> on the
+  bridge, or on the supervisor, which passes it to the bridge it starts.</li>
+</ul>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../subsystems/hil-bridge.html"><abbr title="Hardware-In-The-Loop">HIL</abbr> Bridge</a></li>
+<li><a href="../concepts/hil-model.html"><abbr title="Hardware-In-The-Loop">HIL</abbr> Model</a></li>
+<li><a href="../how-to/run-hil-capture.html">Run a <abbr title="Hardware-In-The-Loop">HIL</abbr> Capture</a></li>
+<li><a href="pico2-usb-link.html">Pico 2 over the USB Link</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#keep-the-radio-off" class="toc-link">Keep the radio off</a>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#what-the-card-shows-a-modem" class="toc-link">What the card shows a modem</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

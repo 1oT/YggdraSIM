@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-94: DF links and shared PINs of a profile package: what a link names, and the PIN context — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-94-df-links-of-a-profile-package.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-94: DF links and shared PINs of a profile package: what a link names, and the PIN context</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-94: DF links and shared PINs of a profile package: what a link names, and the PIN context</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (readings where TCA v3.4.1 is silent). <strong>Clauses</strong>: TCA eUICC Profile
+Package: Interoperable Format v3.4.1 clause 8.2.1 (service <code>dfLink</code>), clause 8.2.2 (<code>dfLinkSupport (20)</code>), clause 8.3.5
+(the table of generic file management, column "Create DF Link", page 46), clause 8.5.1 (PE-PINCodes, <code>filePath</code> and the
+PIN context, pages 52 and 53), clause 8.11; TCA eUICC Profile Package test specification v3.4 test cases 8.2.3.9 and
+8.2.3.40; TS 102 221 v18.4 clause 9.5.2.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A PE-GenericFileManagement creates a DF link with a <code>createFCP</code> that has <code>linkPath</code>: clause 8.3.5 makes <code>linkPath</code>
+mandatory and <code>pinStatusTemplateDO</code> and <code>dfName</code> forbidden for it, and says that "the settings of the source file for
+fileDescriptor, efFileSize, pinStatusTemplateDO and proprietaryEFInfo shall be applied for creating the file ... and the
+fileDescriptor from the Fcp shall be ignored". The card makes a DF of the link's own file identifier, access rule and life
+cycle status in the directory selected, whose file descriptor, PIN status template, local PINs and files are those of the
+DF it names. A PE-PINCodes whose <code>pinCodes</code> is <code>filePath</code> gives its PIN context the local PINs of the DF or ADF the path
+names ("PIN can be either defined in the current context or shared with another DF/ADF").</p>
+<p>Where the clauses do not say, the card reads them so:</p>
+<ul>
+<li><strong>What a link names.</strong> A DF made before the link, by a path from the MF, or by an ADF's temporary file identifier
+  followed by the path in it. The MF and an ADF are not named (an ADF is reached by its name), and neither is an EF; the
+  card answers bad-values (3). A path that names a link names the DF that link names: no link names a link. Nor does a
+  link name the directory it stands in or one above it: such a link would make the paths through it endless, and the
+  card answers bad-values (the file system refuses it for every way a link is made). A link made beneath a link stands in
+  the DF that link names, and is held to that DF and the directories above it.</li>
+<li><strong>Shareable.</strong> The link is shareable exactly when the DF it names is (the source's file descriptor applies; TCA test
+  case 8.2.3.40 gives the link '3821' and the named DF '7821'). The link is another name of that DF, as a linked EF is of
+  its content: while one channel has the link or the DF current, a DF that is not shareable is not selected under either
+  name from another channel ('6985', TS 102 221 v18.4 clause 8.8).</li>
+<li><strong>Selected after it is made.</strong> The link is the directory selected, as any DF ("In case a DF/ADF is created it shall be
+  automatically selected"); a file created next is created in the DF the link names.</li>
+<li><strong>No PIN context.</strong> Clause 8.5.1 makes the first DF or ADF an element creates the PIN context of the PE-PINCodes after
+  it. A link is passed over there: its PINs are the named DF's, so the PIN context is the first DF or ADF of the element
+  that is not a link, and an element that creates only links leaves the PIN context as it was.</li>
+<li><strong>Shared PINs.</strong> <code>filePath</code> names a DF or ADF other than the PIN context, through links on the way but not a link
+  itself; a context that has PINs of its own, or that shares already, answers invalid-request-format (5) ("The use of
+  this PE shall be unique for one PIN Context"); a context that is the MF answers bad-values. A DF or ADF that shares the
+  PINs of one that shares in turn takes that one's source.</li>
+<li><strong>The capability.</strong> With the service built, EUICCInfo2's <code>uiccCapability</code> carries <code>dfLinkSupport (20)</code> like the other
+  built capabilities; a build that holds the bits of the recorded download (<code>euiccinfo2_uicc_capability_bits</code> false) holds
+  bit 20 as it holds bits 12, 13, 31 and 38.</li>
+</ul>
+
+
+<h2 id="why">Why</h2>
+<p>B: coverage row C5 whole, the package side of the file system's links (row A17, the card option O_DF_LINK). The
+readings keep one file system model for both routes a package takes to the card: the card's own interpreter and the
+workstation's image script made by <code>tools/upp2prov.py</code>, which reads the same package the same way.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>SERVICE_DF_LINK</code> is 1 in <code>core/src/pkg_build.c</code>, and with it the header's <code>dfLink</code> service is one the card builds.
+<code>generic_df_link</code> in <code>core/src/pkg_files.c</code> makes the link with <code>urdos_fs_create</code> and the named DF as its target;
+<code>shared_codes</code> in <code>core/src/pkg_secrets.c</code> calls <code>urdos_fs_share_pins</code>. The file system keeps one link per node
+(<code>URDOS_FILE_LINK</code>, <code>URDOS_FILE_SHARES_PINS</code>). On the workstation, the image script has the lines <code>dflink</code> and <code>pinshare</code>
+(<a href="../configuration/image-script.html">the image script</a>).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>. The profile package carries the links and the shared PINs.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By a profile download or an image built from a package. The terminal selects a link like any DF, by its file identifier
+or in a path, and reaches the named DF's files through it.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>One node for each link and two octets of a node for each sharing directory. A link never copies a file; DELETE FILE and
+the file system's deletion rules see the link as a DF without children of its own.</p>
+<h2 id="limits">Limits</h2>
+<p>A PIN searched for from a link climbs the link's own parents for global PINs, not the named DF's, which are the MF's
+either way.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pkg_files.c</code> <code>test_df_links</code> (the link's FCP items, the named DF's files and PIN template through it, a file
+created beneath it, '3821' and '7821' links, a link to a link, a link in a DF, a mandated element, seven refusals and an
+ADF named) and <code>test_shared_pins</code> (sharing with the USIM's ADF, pin-code-missing without it, refusals, the PIN context
+past a link); <code>tests/test_channels.c</code> <code>test_exclusive_access</code> (a DF that is not shareable and its link, current on one
+channel and refused under the other name on another; a link made beneath a link that names the DF it stands in);
+<code>tests/test_isdr.c</code> (bit 20 in EUICCInfo2 and held in the recorded build); <code>tests/test_tca_cases.py</code> (TCA test cases
+8.2.3.9 and 8.2.3.40 run offline, the steps of <code>tools/tca_files.py</code> for "DF LINK"); the mutation rows.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

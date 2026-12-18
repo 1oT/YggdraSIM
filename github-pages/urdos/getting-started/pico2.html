@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The Pico 2 — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/getting-started/pico2.html" data-ygg-open-sections="urdos-getting-started">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Getting started</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">The Pico 2</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">The Pico 2</h1>
+        <p class="page-lead mb-8">The board is a Raspberry Pi Pico 2 (RP2350). The firmware (<code>ports/pico2/</code>, Pico SDK and CMake) links the meson cross
+build of the core. The gate builds it as an ELF for its sizes and its stack; nothing in the project writes to a board.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-firmware-as-an-elf" class="toc-link">The firmware as an ELF</a>
+            <a href="#flash-layout" class="toc-link">Flash layout</a>
+            <a href="#two-ways-to-a-terminal" class="toc-link">Two ways to a terminal</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<div class="admonition note">
+<p class="admonition-title">Writing a board is the owner's step</p>
+<p>The project never flashes a board and never runs a programming tool against one. To put a file on the Pico 2 the
+owner holds BOOTSEL while plugging it in and copies the board file to the drive it shows. <code>urdos-build</code> writes that
+file (<code>board.uf2</code>) and stops (<a href="../configuration/urdos-build.html">urdos-build</a>).</p>
+</div>
+<h2 id="the-firmware-as-an-elf">The firmware as an ELF</h2>
+<div class="code-block"><pre><code>meson setup build/m33 --cross-file cross/cortex-m33.ini
+meson compile -C build/m33
+python3 tools/size_report.py build/m33 pico2
+</code></pre></div>
+<p>Then the firmware, with the recipe of <code>tools/check.sh</code> (the SDK and its tools at <code>PICO_SDK_PATH</code> and <code>URDOS_PICO_TOOLS</code>):</p>
+<div class="code-block"><pre><code>SDK=&lt;the Pico SDK&#39;s folder&gt;
+TOOLS=&lt;the folder of the SDK&#39;s cmake and ninja&gt;
+CFLAGS=--specs=picolibc.specs ASMFLAGS=--specs=picolibc.specs PICO_SDK_PATH=$SDK \
+    $TOOLS/cmake -S ports/pico2 -B build/pico2 -G Ninja -DCMAKE_MAKE_PROGRAM=$TOOLS/ninja \
+    -DPICO_BOARD=pico2 -DPICO_PLATFORM=rp2350-arm-s -DPICO_NO_PICOTOOL=1 -DPICO_NO_UF2=1 -DPICO_CLIB=picolibc
+CFLAGS=--specs=picolibc.specs ASMFLAGS=--specs=picolibc.specs PICO_SDK_PATH=$SDK $TOOLS/cmake --build build/pico2
+python3 tools/size_report.py --firmware build/pico2/urdos_pico2.elf build/pico2/urdos_pico2.map pico2
+</code></pre></div>
+<p>CMake options (<code>ports/pico2/CMakeLists.txt</code>):</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>URDOS_IPAE</code></td>
+<td>on</td>
+<td>the IPAe with its ESipa client among the card's toolkit applications, beside the BIP agent and SCP81's application (<a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>)</td>
+</tr>
+<tr>
+<td><code>URDOS_MASKING</code></td>
+<td>on</td>
+<td>says that the cross build has first-order masks for the long-term AES keys (its meson option <code>masking</code>); the configure stops when the cross build was set up otherwise (<a href="../register/ux-35-masked-aes-and-keccak.html">UX-35</a>)</td>
+</tr>
+<tr>
+<td><code>URDOS_OS_UPDATE</code></td>
+<td>off</td>
+<td>the 48 KB boot code, two OS slots, the trial start (<a href="../register/ux-06-os-update.html">UX-06</a>)</td>
+</tr>
+<tr>
+<td><code>URDOS_OSBOOT_HYBRID</code></td>
+<td>off</td>
+<td>with the OS update: ML-DSA beside P-256 in the boot code (<a href="../register/ux-13-ml-dsa-os-images.html">UX-13</a>)</td>
+</tr>
+<tr>
+<td><code>URDOS_EVERY_OPTION</code></td>
+<td>off</td>
+<td>every toolkit application of the core, the IPAe and the OS update in one build, for its size and stack only</td>
+</tr>
+<tr>
+<td><code>URDOS_SELFTEST_START</code></td>
+<td>off</td>
+<td>the card's self-test at the start, on USB power with no reader, its time and outcome on the display (<a href="../register/ux-92-self-test.html">UX-92</a>)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The gate builds the default, the default without the IPAe (<code>-DURDOS_IPAE=OFF</code>), <code>URDOS_OS_UPDATE</code> and
+<code>URDOS_EVERY_OPTION</code> variants and holds each to the board's physical limits: each fits an OS slot's payload, the deepest
+stack path is at most two thirds of the stack, at least 64 KB of the 532,480 octets of RAM stay free, and the store takes
+the TS.48 test profile at least eight times over. The figures each build reaches are on <a href="../reference/board-figures.html">The Pico 2 in
+figures</a>.</p>
+<h2 id="flash-layout">Flash layout</h2>
+<p><code>ports/pico2/board.h</code> and <code>osboot.h</code>: the boot area of 64 KB (boot code at <code>0x000000</code>, record copies at <code>0x00C000</code> and
+<code>0x00D000</code>, the carry at <code>0x00E000</code>), slot 0 at <code>0x010000</code> and slot 1 at <code>0x148000</code> (each <code>0x138000</code>: a 4 KB header
+sector and 1,273,856 octets of payload), the store's 383 sectors from <code>0x280000</code>, and the life-cycle unit in the flash's
+last sector, <code>0x3FF000</code>. A default build's firmware sits at the flash's start, as the bootrom starts it.</p>
+<h2 id="two-ways-to-a-terminal">Two ways to a terminal</h2>
+<ul>
+<li>Over USB: <code>urdos-host --vpcd --link &lt;device&gt;</code> on the workstation is the virtual reader's end and forwards to the board
+  (<a href="../register/ux-01-usb-link.html">UX-01</a>; the frame format is the repository file <code>docs/usb-link.md</code>).</li>
+<li>Through the ISO 7816 contacts on the PIO (<code>ports/pico2/contact.c</code>): I/O on GP4, CLK on GP1 and RST on GP2, each through
+  1 kOhm, class B. The board takes its power from USB, so the cable stays in while the paddle is in the reader. The
+  board's electrical description departs from TS 102 221 (<a href="../register/ud-01-board-electrical.html">UD-01</a>), and so does
+  its supply current (<a href="../register/ud-32-board-supply-current.html">UD-32</a>); it answers a cold reset before its store is
+  mounted (<a href="../register/ud-33-atr-before-the-store.html">UD-33</a>).</li>
+</ul>
+
+
+<p>The first run's steps are in the repository file <code>docs/pico2-first-run.md</code>, the parts in <code>docs/pico2-shopping-list.md</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-firmware-as-an-elf" class="toc-link">The firmware as an ELF</a>
+            <a href="#flash-layout" class="toc-link">Flash layout</a>
+            <a href="#two-ways-to-a-terminal" class="toc-link">Two ways to a terminal</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

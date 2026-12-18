@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-33: The Upgrade API&#x27;s Elements, and the objects an ELF Upgrade Session keeps — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-33-upgrade-api-elements.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-33: The Upgrade API&#x27;s Elements, and the objects an ELF Upgrade Session keeps</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-33: The Upgrade API&#x27;s Elements, and the objects an ELF Upgrade Session keeps</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: GP Amendment H v1.1 clauses 3.2.2 (pages 12 to 14), 3.2.4
+(pages 16 to 18), Annex A.1.1 to A.1.3 (pages 30 to 33), A.2.3 (pages 36 and 37), A.2.6 (page 39); the javadoc of
+org.globalplatform.upgrade 1.1.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Amendment H says what an application sees of org.globalplatform.upgrade and that the OPEN keeps what an instance saved
+through the Saving and Loading Phases, gives it to the new instance and never deletes it while the session lasts. It does
+not say how a card holds an Element, where a saved object lives while no instance owns it, or what the Non-Null Reference
+is. UrdOS does it as follows.</p>
+<ul>
+<li><strong>An Element</strong> is an object of the profile's Java Card heap, of a class the runtime keeps to itself (one for Element, one for MappedElement). Its primitive data is a byte array and its object references an array of references, made at
+  <code>createElement</code> with the sizes given, so primitive data and references never mix ("an object reference may not be forged from primitive data", page 32). A boolean is one octet, a short two, big-endian. The counts of what was written and
+  read are fields of the Element; <code>initRead</code> sets the read counts to zero.</li>
+<li><strong>The caller</strong> of an UpgradeManager method is the instance of the current context, and it is involved while the JCRE runs its <code>install()</code> of the Installation Sequence or one of its
+  OnUpgradeListener methods. Each method checks the phase its javadoc names (the Saving Phase for the writes, <code>createElement</code> and <code>matchMappedElement</code>; the Restore Phase for the reads
+  and <code>getMappedObject</code>) and answers <code>ISOException</code> <code>6985</code> outside it.</li>
+<li><strong>The Non-Null Reference</strong> is one permanent JCRE Entry Point Object of class <code>java.lang.Object</code>, the same object for
+  every caller and every session. </li>
+<li><strong>The saved objects.</strong> The root Element each <code>onSave()</code> returns is written into the session record (<code>705C</code>). While the record holds it, every collection and every deletion of the heap counts it as
+  held by the JCRE, with everything it reaches. At the end of the Cleanup
+  Sequence the card resets each MappedElement's mapped object to null (page 33) and walks what the roots reach: an instance or an array of references whose class is of an ELF being upgraded is a
+  custom object, and the session ends with <code>6410</code>.  Before the Deletion Sequence everything the roots reach that belongs to the old ELFs' contexts is
+  parked: taken out of the deletion of the old ELFs and their instances, held for the session and owned by no instance, so that deletion leaves it whole and no new instance reaches it by accident.</li>
+<li><strong>The ownership.</strong> Before the new instance's <code>onRestore()</code> runs, what its root reaches and the JCRE holds is given to the
+  new ELF's context and the new instance (page 17: "the ownership of all the saved objects ... is transferred"). The
+  Recovery Procedure gives it back to the JCRE before it deletes the new versions, so the old version loaded again restores
+  from the same objects. When the session ends (completed, aborted, or after the Restore Phase) the record lets go of the
+  roots and the collector runs: whatever no instance took is collected. </li>
+<li><strong>After a cut</strong> in the Data Saving Sequence the collector runs before <code>onSave()</code> is called again (page 14), so Elements
+  the cut call made and nobody holds are gone first.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>The card builds ELF Upgrade whole, and the amendment needs an implementation of each of these to be run. An Element of
+the heap keeps its data under the store's transactions and power-cut rules with no second store; the JCRE's context
+for parked objects keeps the firewall's rule that every object has an owner.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>With the ELF Upgrade Process only (<code>URDOS_HAS_ELF_UPGRADE</code>, meson option <code>elf_upgrade</code>): the applet runtime's upgrade
+functions (<code>urdos_applet_rt_upgrade_event</code>, <code>urdos_applet_rt_saved</code>) are built behind the same option,
+off by default, so the API, the saved roots and the parking are out of every default cross build.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Through MANAGE ELF UPGRADE (<a href="ux-09-elf-upgrade.html">UX-09</a>); an applet reaches the API by importing
+org.globalplatform.upgrade 1.1 (AID <code>A0 00 00 01 51 07</code>).</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The session record holds the roots. While a session is open the profile's heap holds the saved objects under the JCRE's
+context; nothing else of the heap changes owner.</p>
+<h2 id="limits">Limits</h2>
+<p>An Element is an object of the heap like any other: its arrays count against the heap's room, and <code>createElement</code> answers
+<code>SystemException</code> <code>NO_RESOURCE</code> when there is none.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_elf_upgrade.c</code>: <code>test_api_session</code> (every Annex A method in and out of a session through the test applet's two
+versions, the runtime's test load files <code>FX_UPG_*</code> of <code>tests/rt_fixture.h</code>), <code>test_api_saving_ends</code> (<code>6400</code>, <code>6410</code> for a custom object and an array of them,
+<code>onSave()</code> null, <code>onCleanup()</code> throwing), <code>test_api_recovery</code> (B.3 with <code>onRestore()</code> throwing, <code>6200</code>, the old version
+reloaded, <code>6201</code>), <code>test_api_abort</code>, <code>test_api_power</code> (a cut at every flash operation of [start] and [resume] with the
+applet's Elements).</p>
+<p>The applet runtime's own suites hold its upgrade functions and org.globalplatform.upgrade (<code>subprojects/urdos-rt</code>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

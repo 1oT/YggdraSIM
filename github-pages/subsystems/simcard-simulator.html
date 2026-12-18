@@ -10,15 +10,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="../tailwind.css?v=4">
-  <link rel="stylesheet" href="../ygg.css?v=4">
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="../" data-ygg-partial-path="../partials/sidebar.html" data-ygg-active-sub="subsystems/simcard-simulator.html" data-ygg-open-sections="subsystems">
 <a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="../ygg-layout.js?v=4"></script>
+  <script src="../ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -94,7 +94,7 @@ shells can target it in place of a <abbr title="Personal Computer/Smart Card (Wo
             <a href="#refresh-set-up-call-tr-latches-round-15" class="toc-link toc-link-sub">REFRESH / SET UP CALL TR latches (round 15)</a>
             <a href="#additional-usim-efs-round-14" class="toc-link toc-link-sub">Additional USIM EFs (round 14)</a>
             <a href="#launch-browser-tr-latch-round-14" class="toc-link toc-link-sub">LAUNCH BROWSER TR latch (round 14)</a>
-            <a href="#terminal-capability-tlv-decode-round-13" class="toc-link toc-link-sub">Terminal Capability TLV decode (round 13)</a>
+            <a href="#terminal-capability-tlv-decode" class="toc-link toc-link-sub">Terminal Capability TLV decode</a>
             <a href="#additional-isim-efs-round-13" class="toc-link toc-link-sub">Additional ISIM EFs (round 13)</a>
             <a href="#more-time-poll-interval-tr-latches-round-13" class="toc-link toc-link-sub">MORE TIME / POLL INTERVAL TR latches (round 13)</a>
             <a href="#ims-aka-via-authenticate-p20x81-under-the-isim-round-12" class="toc-link toc-link-sub">IMS AKA via AUTHENTICATE P2=0x81 under the ISIM (round 12)</a>
@@ -429,7 +429,7 @@ is implemented in line with <abbr title="SIM Group Permanent (GSMA permanent ref
 <tr>
 <td><code>BF65</code></td>
 <td><code>setDefaultDpAddress</code></td>
-<td><code>BF65</code> with <code>80 ok(0)</code> / <code>80 invalidParam(1)</code></td>
+<td><code>BF65</code> with <code>80 ok(0)</code> / <code>80 undefinedError(127)</code> (malformed, oversized, or immediate Profile enabling on)</td>
 </tr>
 </tbody>
 </table></div>
@@ -444,7 +444,10 @@ enabled profile is marked <code>rollback_armed</code> and the previously-enabled
 <p><code>configureImmediateEnable</code> persists <code>state.immediate_enable_flag</code>,
 <code>state.immediate_enable_smdp_oid</code> (decoded to dotted form) and
 <code>state.immediate_enable_smdp_address</code> so subsequent reads via
-<code>GetEimConfigurationData</code> see the latest values.</p>
+<code>GetEimConfigurationData</code> see the latest values, and <code>AuthenticateServer</code>
+compares a download's SM-DP+ with them (§5.9.6). The stored OID and address
+stay when the flag is switched off; <code>eUICCMemoryReset</code> with
+<code>resetImmediateEnableConfig</code> removes them (§5.9.5).</p>
 <h3 id="supported-eco-operations">Supported eCO operations</h3>
 <div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
 <thead>
@@ -515,7 +518,7 @@ AUTOMATIC TAGS. The constructed forms <code>A9</code> / <code>AA</code> are rese
 <tr>
 <td><code>BF5A</code></td>
 <td><code>ImmediateEnable</code> (§5.9.15)</td>
-<td>Requires <code>state.immediate_enable_flag</code> to be set, otherwise <code>immediateEnableNotAvailable(1)</code>. Selects the most recently-installed disabled Profile, swaps it into the enabled slot and emits the standard <code>enable</code> / <code>disable</code> notifications. Returns <code>noSessionContext(4)</code> when there is no candidate.</td>
+<td>Checks in the order of the clause: <code>noSessionContext(4)</code> unless the ES10 function before it, Notification retrieval aside, was the <code>LoadBoundProfilePackage</code> that ended an installation; <code>immediateEnableNotAvailable(1)</code> unless <code>AuthenticateServer</code> granted the immediate enabling for the Profile that installation added (§5.9.6: <code>state.immediate_enable_flag</code> set, no MatchingID in CtxParams1, the CERT.DPauth OID and the server address equal to <code>state.immediate_enable_smdp_oid</code> and <code>state.immediate_enable_smdp_address</code>, the address without case), and for an Emergency Profile with ecallIndication TRUE. Then it disables the Profile enabled until now, enables the downloaded one, clears any Profile Rollback authorisation and emits the <code>disable</code> / <code>enable</code> Notifications. The switch is made at once for either <code>refreshFlag</code>. <code>catBusy(5)</code>, a MAY, is not answered; a malformed request is <code>6A80</code>.</td>
 </tr>
 <tr>
 <td><code>BF5B</code></td>
@@ -549,8 +552,8 @@ AUTOMATIC TAGS. The constructed forms <code>A9</code> / <code>AA</code> are rese
 </tr>
 <tr>
 <td><code>BF65</code></td>
-<td><code>SetDefaultDpAddress</code> (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32 §5.9.25)</td>
-<td>IoT-side counterpart of <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22 v3 <code>BF3F</code>. Updates <code>state.default_dp_address</code> from <code>[0] UTF8String</code>; an empty body resets the address. Returns <code>BF65 80 01 NN</code> with <code>ok(0)</code> or <code>undefinedError(127)</code> (oversized / malformed).</td>
+<td><code>SetDefaultDpAddress</code> (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32 v1.2 §5.9.25)</td>
+<td>IoT-side counterpart of <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22 v3 <code>BF3F</code>. Updates <code>state.default_dp_address</code> from <code>[0] UTF8String</code>; an empty body resets the address. Returns <code>BF65 80 01 NN</code> with <code>ok(0)</code> or <code>undefinedError(127)</code> (oversized / malformed, or while immediate Profile enabling is on: the clause takes the function only while immediate enable is not configured; the stored default SM-DP+ data, which stays after a deactivation, does not refuse it).</td>
 </tr>
 </tbody>
 </table></div>
@@ -2374,17 +2377,18 @@ tests can distinguish "browser refused to start" (non-zero
 launch result) from "browser ran and the user closed it later"
 (launch result <code>0x00</code>, termination cause set when the BROWSER
 TERMINATION envelope arrives).</p>
-<h3 id="terminal-capability-tlv-decode-round-13">Terminal Capability <abbr title="Tag-Length-Value">TLV</abbr> decode (round 13)</h3>
-<p><abbr title="European Telecommunications Standards Institute">ETSI</abbr> TS 102 221 §11.1.19 <code>TERMINAL CAPABILITY</code> (CLA=0x80,
-INS=0xAA) carries a sequence of optional COMPREHENSION-<abbr title="Tag-Length-Value">TLV</abbr>
-items describing terminal-side support. Round-13 decodes the
-well-known sub-tags into dedicated <code>state.toolkit</code> fields so
-an applet / test can answer "does the terminal advertise
-extended logical channels?" without walking the raw blob list:</p>
+<h3 id="terminal-capability-tlv-decode">Terminal Capability <abbr title="Tag-Length-Value">TLV</abbr> decode</h3>
+<p><abbr title="European Telecommunications Standards Institute">ETSI</abbr> TS 102 221 v18.4 clause 11.1.19 <code>TERMINAL CAPABILITY</code>
+(CLA=0x80, INS=0xAA) carries the terminal's capabilities inside
+the constructed template 'A9' (clause 11.1.19.2.0). The card
+latches the objects of clause 11.1.19.2 into dedicated
+<code>state.toolkit</code> fields so an applet / test can answer "does the
+terminal advertise extended logical channels?" without walking the
+raw data:</p>
 <div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
 <thead>
 <tr>
-<th>Sub-tag</th>
+<th>Tag</th>
 <th>Latched into</th>
 <th>Meaning</th>
 </tr>
@@ -2393,33 +2397,35 @@ extended logical channels?" without walking the raw blob list:</p>
 <tr>
 <td><code>0x80</code></td>
 <td><code>terminal_power_supply</code></td>
-<td>TS 102 221 §11.1.19 byte 0 (logical-channel power class).</td>
+<td>Terminal power supply, clause 11.1.19.2.1: the first byte, the supply voltage class in use.</td>
 </tr>
 <tr>
 <td><code>0x81</code></td>
-<td><code>terminal_extended_logical_channels</code></td>
-<td>Maximum number of additional channels (<code>0xFF</code> = at least 19).</td>
+<td><code>terminal_extended_logical_channels_declared</code></td>
+<td>Extended logical channels terminal support, clause 11.1.19.2.2: read as if it had zero length; its presence lets MANAGE CHANNEL assign channels 4 to 19.</td>
+</tr>
+<tr>
+<td><code>0x82</code></td>
+<td><code>terminal_additional_interfaces</code></td>
+<td>Additional interfaces support, clause 11.1.19.2.3 (raw value).</td>
 </tr>
 <tr>
 <td><code>0x83</code></td>
-<td><code>terminal_additional_interfaces</code></td>
-<td>Additional Interfaces Support (raw blob; varies per terminal).</td>
-</tr>
-<tr>
-<td><code>0x87</code> / <code>0xA1</code></td>
 <td><code>terminal_euicc_capabilities</code></td>
-<td><abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22 §3.4.2 <abbr title="Embedded UICC">eUICC</abbr> related capabilities (<abbr title="Remote SIM Provisioning">RSP</abbr> version + SVN).</td>
+<td>Terminal capabilities for <abbr title="Embedded UICC">eUICC</abbr> as <abbr title="GSM Association">GSMA</abbr> <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22 defines them, clause 11.1.19.2.4 (raw value).</td>
 </tr>
 <tr>
-<td><code>0xA9</code></td>
-<td><code>terminal_eutran_secure_channel</code></td>
-<td>E-UTRAN secure-channel keyset hint (raw blob).</td>
+<td><code>0x84</code></td>
+<td><code>terminal_sgp32_euicc_capabilities</code></td>
+<td>Terminal capabilities for <abbr title="Embedded UICC">eUICC</abbr> as <abbr title="GSM Association">GSMA</abbr> <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32 defines them, clause 11.1.19.2.4 (raw value).</td>
 </tr>
 </tbody>
 </table></div>
-<p>The raw payload is still appended to <code>terminal_capabilities</code>
-so existing introspection paths keep working. Truncated TLVs
-abort the loop without crashing the dispatcher.</p>
+<p>Private objects (b8 and b7 of the tag set) and any other tag are
+skipped. An object sent outside an 'A9' is read with the same tag
+meanings. The last data field is kept as sent in
+<code>terminal_capability</code>; the decoded fields are cleared at card
+reset. A truncated <abbr title="Tag-Length-Value">TLV</abbr> ends the walk without failing the command.</p>
 <h3 id="additional-isim-efs-round-13">Additional <abbr title="IP Multimedia Services Identity Module">ISIM</abbr> EFs (round 13)</h3>
 <p>Round-13 augments the ADF.<abbr title="IP Multimedia Services Identity Module">ISIM</abbr> tree (<abbr title="File Identifier">FID</abbr> <code>7FF2</code>) with two more
 spec-mandated EFs:</p>
@@ -2928,7 +2934,7 @@ EOF
             <a href="#refresh-set-up-call-tr-latches-round-15" class="toc-link toc-link-sub">REFRESH / SET UP CALL TR latches (round 15)</a>
             <a href="#additional-usim-efs-round-14" class="toc-link toc-link-sub">Additional USIM EFs (round 14)</a>
             <a href="#launch-browser-tr-latch-round-14" class="toc-link toc-link-sub">LAUNCH BROWSER TR latch (round 14)</a>
-            <a href="#terminal-capability-tlv-decode-round-13" class="toc-link toc-link-sub">Terminal Capability TLV decode (round 13)</a>
+            <a href="#terminal-capability-tlv-decode" class="toc-link toc-link-sub">Terminal Capability TLV decode</a>
             <a href="#additional-isim-efs-round-13" class="toc-link toc-link-sub">Additional ISIM EFs (round 13)</a>
             <a href="#more-time-poll-interval-tr-latches-round-13" class="toc-link toc-link-sub">MORE TIME / POLL INTERVAL TR latches (round 13)</a>
             <a href="#ims-aka-via-authenticate-p20x81-under-the-isim-round-12" class="toc-link toc-link-sub">IMS AKA via AUTHENTICATE P2=0x81 under the ISIM (round 12)</a>
@@ -2965,13 +2971,13 @@ EOF
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="../ygg.js?v=4"></script>
+<script src="../ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

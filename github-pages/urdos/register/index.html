@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Extensions and deviations — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/index.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Extensions and deviations</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Extensions and deviations</h1>
+        <p class="page-lead mb-8">This register lists every behaviour of UrdOS that no standard defines (an extension, <code>UX-nn</code>) and every place where
+UrdOS departs from what a standard says (a deviation, <code>UD-nn</code>). It is the centre of this site. A change that builds or
+alters such a behaviour updates its page in the same change.</p>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>The register holds 67 extensions and 37 deviations. What the card does not do at all is on the <a href="../limitations/index.html">limitations</a> pages; the limits of what it does are in <a href="../limitations/known-limits.html">known limits</a>. How far each entry is built is on the <a href="../conformance/implementation-status.html">implementation status</a> page.</p>
+<p>A deviation is listed only where a clause says "shall", or a conformance table marks a feature mandatory, and the card
+does otherwise; the clause or the requirement is quoted on its page. Choices the standards leave open, such as a
+status word where a clause names none, are listed as extensions. Excluded features (what the card does not build at
+all) are not listed here: they are rows of the coverage sheet, <code>design/coverage.tsv</code>.</p>
+<p>Every page has the same sections, so that an integrator can act on one page alone: what it is; why (the decision and its
+reasons); how it is built (build switches and their defaults, per port); how it is configured (urdos-build's keys,
+ranges and defaults); how it is operated (commands, packages, events, who may use them); what it changes on the card and
+what it never touches; limits; tests (path and test name). The front matter of a page holds its state (<code>built</code>, <code>in
+part</code> or <code>not built</code>, as the code of the tree holds the page) and the coverage rows that hold it.</p>
+<p>Ids are permanent. A new entry takes the next free number of its kind.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Id</th>
+<th>Title</th>
+<th>Standards and clauses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="ux-01-usb-link.html">UX-01</a></td>
+<td>The USB link between urdos-host and the board</td>
+<td>none (a transport of UrdOS's own); the reader side is the vpcd protocol</td>
+</tr>
+<tr>
+<td><a href="ux-02-store-cipher-and-sealing.html">UX-02</a></td>
+<td>The store's pages ciphered and tagged, and the board's sealing</td>
+<td>none for the store; SGP.25 v2.1 for what sealing answers to</td>
+</tr>
+<tr>
+<td><a href="ux-03-isd-a.html">UX-03</a></td>
+<td>The ISD-A, the card's own security domain</td>
+<td>GPCS v2.3.1 and v2.4 as for any security domain; no document defines the ISD-A</td>
+</tr>
+<tr>
+<td><a href="ux-04-ipae-timers.html">UX-04</a></td>
+<td>The IPAe polls on its own timers, never on STATUS</td>
+<td>SGP.32 v1.3 clauses 3.3.1, 3.3.2, Annex A.2 Table 30; TS 102 223 v18.3 clause 6.4.21</td>
+</tr>
+<tr>
+<td><a href="ux-05-fault-count-and-termination.html">UX-05</a></td>
+<td>Fault count and termination of the card</td>
+<td>GPCS v2.4 clause 5.1.1.5 (TERMINATED, irreversible); TS 102 221 v18.4 clause 10.2.1.5.0 ('6E00')</td>
+</tr>
+<tr>
+<td><a href="ux-06-os-update.html">UX-06</a></td>
+<td>Signed OS images, the OS update application and the trial start</td>
+<td>SGP.22 v2.7 clause 2.4.13; SGP.21 v3.1 clause 4.15 Tables 39 and 40; SGP.25 v2.1 Annex A</td>
+</tr>
+<tr>
+<td><a href="ux-07-os-orders-and-factory-reset.html">UX-07</a></td>
+<td>OS orders: update, keep profiles, reflash, delete, terminate; the factory reset</td>
+<td>none (UrdOS's own orders); SGP.22 v2.7 clause 2.4.13</td>
+</tr>
+<tr>
+<td><a href="ux-08-ras-polling.html">UX-08</a></td>
+<td>The OS's HTTP administration service for the polling applet (SCP81)</td>
+<td>GP Amendment B v1.2 clauses 3.7 (the permission), 3.8.3, 3.12</td>
+</tr>
+<tr>
+<td><a href="ux-09-elf-upgrade.html">UX-09</a></td>
+<td>ELF Upgrade off by default, and taken only over SCP03</td>
+<td>GP Amendment H v1.1 clauses 3.5 and 4.1.1</td>
+</tr>
+<tr>
+<td><a href="ux-10-urdos-build.html">UX-10</a></td>
+<td>urdos-build, the image builder</td>
+<td>each value held to its own clause (SGP.22, SGP.32, GPCS, TCA Profile Package)</td>
+</tr>
+<tr>
+<td><a href="ux-11-two-tier-os-keys.html">UX-11</a></td>
+<td>Two-tier OS keys and their rotation</td>
+<td>none (UrdOS's own)</td>
+</tr>
+<tr>
+<td><a href="ux-12-isd-r-key-sets.html">UX-12</a></td>
+<td>Key sets of the ISD-R</td>
+<td>SGP.22 v2.7 clause 2.4.3; SGP.02 v4.3 clause 2.2.3, Annex C Table 233; SGP.02 v4.2 Annex H</td>
+</tr>
+<tr>
+<td><a href="ux-13-ml-dsa-os-images.html">UX-13</a></td>
+<td>ML-DSA beside ECDSA on OS images</td>
+<td>FIPS 204; outside the card's standards</td>
+</tr>
+<tr>
+<td><a href="ux-14-hybrid-suci.html">UX-14</a></td>
+<td>The hybrid SUCI protection scheme 0xC</td>
+<td>TS 33.501 v19.7 Annex C.1 (0xC to 0xF reserved for proprietary schemes), clause 6.12.2; FIPS 203; RFC 7748</td>
+</tr>
+<tr>
+<td><a href="ux-15-store-format-3.html">UX-15</a></td>
+<td>Store format 3: a 64-bit page checksum</td>
+<td>none (the store's own format)</td>
+</tr>
+<tr>
+<td><a href="ux-16-entropy-6f00.html">UX-16</a></td>
+<td>A failed entropy test answers '6F00'</td>
+<td>NIST SP 800-90B clauses 4.3 and 4.4; SP 800-90A r1 clause 11.3; TS 102 221 v18.4 Table 10.16</td>
+</tr>
+<tr>
+<td><a href="ux-17-ipae-default-and-toolkit-session.html">UX-17</a></td>
+<td>The IPAe on by default, and the card owning the toolkit session</td>
+<td>SGP.32 v1.3 clause 3.8.4; TS 102 223 v18.3; TS 102 221 v18.4 clause 14.6.1; TS 31.102 v19.5 clause 4.2.8</td>
+</tr>
+<tr>
+<td><a href="ux-18-ipae-settings-in-the-image.html">UX-18</a></td>
+<td>The IPAe's settings and the initial eIM in the image</td>
+<td>SGP.32 v1.3 (each setting held to it)</td>
+</tr>
+<tr>
+<td><a href="ux-19-poll-now.html">UX-19</a></td>
+<td>"Poll now": an unsigned command from the terminal</td>
+<td>SGP.22 v2.7 clause 5.7.2 (STORE DATA to the ISD-R, ES10 transport)</td>
+</tr>
+<tr>
+<td><a href="ux-20-euicc-package-alternatives.html">UX-20</a></td>
+<td>UrdOS alternatives in SGP.32's eUICC Package</td>
+<td>SGP.32 v1.3 clause 5.9 (eUICC Package, EXTENSIBILITY IMPLIED, pages 15, 33, 203, 204)</td>
+</tr>
+<tr>
+<td><a href="ux-21-network-loss-trigger.html">UX-21</a></td>
+<td>Network loss, attempts, and the Fallback or Rollback trigger</td>
+<td>SGP.32 v1.3 clauses 5.9.16, 5.9.20, 5.9.21; TS 102 223 v18.3 (SET UP EVENT LIST, PROVIDE LOCAL INFORMATION)</td>
+</tr>
+<tr>
+<td><a href="ux-22-mcc-change-poll.html">UX-22</a></td>
+<td>A new mobile country code starts an eIM poll</td>
+<td>TS 102 223 v18.3 (PROVIDE LOCAL INFORMATION, location information); TS 24.008 v19.5 clause 10.5.1.3; SGP.32 v1.3 clauses 3.8.5, 5.14.5</td>
+</tr>
+<tr>
+<td><a href="ux-23-scp81-agent-applet.html">UX-23</a></td>
+<td>The SCP81 agent as an applet in the profile</td>
+<td>GP Amendment B v1.2 clauses 3.2 and 3.7</td>
+</tr>
+<tr>
+<td><a href="ux-24-terminal-response-6f00.html">UX-24</a></td>
+<td>A TERMINAL RESPONSE the card does not understand answers '6F00'</td>
+<td>TS 102 223 v18.3 clauses 6.8.1, 6.10; TS 102 221 v18.4 Table 10.16</td>
+</tr>
+<tr>
+<td><a href="ux-25-proactive-patience.html">UX-25</a></td>
+<td>A fetched proactive command is dropped after 32 other commands</td>
+<td>TS 102 223 v18.3 clause 6.8.0</td>
+</tr>
+<tr>
+<td><a href="ux-26-t1-internal-get-response.html">UX-26</a></td>
+<td>T=1: the card resolves '61 XX' and '6C XX' itself</td>
+<td>TS 102 221 v18.4 clauses 7.3.1.1.4, 7.3.1.1.5, 7.3.2, Annex C C.1.7; TS 102 230-2 v17.5 clause 6.9.1.7.6</td>
+</tr>
+<tr>
+<td><a href="ux-27-bip-agent-and-event-list.html">UX-27</a></td>
+<td>The BIP agent in every default build, and the session events asked after TERMINAL PROFILE</td>
+<td>TS 102 226 v19 clause 9.2; TS 102 223 v18.3 clause 6.4.16</td>
+</tr>
+<tr>
+<td><a href="ux-28-applet-scaffolding.html">UX-28</a></td>
+<td>The services the polling applet calls on: the OS lends them, the applet is the profile owner's</td>
+<td>GP Amendment B v1.2 clauses 3.2, 3.7, 3.8.3; GPCS v2.4 Annex A.1; GP Java Card API 1.7</td>
+</tr>
+<tr>
+<td><a href="ux-29-hpsim-poll-interval.html">UX-29</a></td>
+<td>The HPSIM's poll interval, an item of the image</td>
+<td>TS 31.104 v19 clauses 8.3, 8.5</td>
+</tr>
+<tr>
+<td><a href="ux-30-pe-application-without-processdata.html">UX-30</a></td>
+<td>An application without processData, given a processData string, answers feature-not-supported</td>
+<td>TCA eUICC Profile Package v3.4.1 clauses 8.7.3 (page 62) and 8.11 (pages 65 to 67); GPCS v2.4 Annex A.1.11</td>
+</tr>
+<tr>
+<td><a href="ux-31-seac-card-side.html">UX-31</a></td>
+<td>Secure Element Access Control: what the card holds, answers and refuses</td>
+<td>GPD_SPE_013 v1.1.0.10 clauses 2.2, 2.3, 4.1, 4.4, 5.1, 7.1 to 7.4; GPCS v2.4 Table 11-84; CIC v2.1 clause 5.8.8; TCA v3.4.1 clauses 8.7.1, 8.7.3, 8.11</td>
+</tr>
+<tr>
+<td><a href="ux-32-file-updates-and-memory-monitoring.html">UX-32</a></td>
+<td>The CAT runtime's file update events and its memory reliability monitoring</td>
+<td>TS 102 241 v18.1 clauses 6.2, 6.7.2, 11.4.3.2; TS 31.130 v19.2.0 clause 6.2</td>
+</tr>
+<tr>
+<td><a href="ux-33-upgrade-api-elements.html">UX-33</a></td>
+<td>The Upgrade API's Elements, and the objects an ELF Upgrade Session keeps</td>
+<td>GP Amendment H v1.1 clauses 3.2.2, 3.2.4, Annex A.1.1 to A.1.3, A.2.3, A.2.6; the javadoc of org.globalplatform.upgrade 1.1</td>
+</tr>
+<tr>
+<td><a href="ux-34-sems-card-choices.html">UX-34</a></td>
+<td>The SEMS Application's provisioning, and its readings where GP Amendment I is silent</td>
+<td>GP Amendment I v1.2 clauses 4.5.1, 4.6.1, 4.6.2, 4.14, 5.1.4, 5.1.5, 6.1, 6.2, 7.11, Figure B-3</td>
+</tr>
+<tr>
+<td><a href="ux-35-masked-aes-and-keccak.html">UX-35</a></td>
+<td>Masked AES and Keccak for the long-term keys, on by default</td>
+<td>SGP.25 v2.1 clause 6.1.6 (FPT_EMS.1.1/Base); FIPS 197 clauses 5.1 to 5.3; SP 800-38A clause 6.2; SP 800-38B clauses 6.1, 6.2; TS 35.206 v19; TS 35.231 v19 Annex C</td>
+</tr>
+<tr>
+<td><a href="ux-36-scp82-on-bip.html">UX-36</a></td>
+<td>SCP82 on the terminal's UDP channel and timers, and the card's readings where Amendment M is silent</td>
+<td>GP Amendment M v1.0 clauses 3.2.1 to 3.4, 3.7, Annex A; GP Amendment B v1.2 clauses 3.3.4, 3.4.2; TS 102 223 v18.3 clause 6.4.30; RFC 6347, 7252, 7959, 9175</td>
+</tr>
+<tr>
+<td><a href="ux-37-sems-virtual-io.html">UX-37</a></td>
+<td>The SEMS Application's virtual I/O: what it answers where GP Amendment I is silent</td>
+<td>GP Amendment I v1.2 clauses 4.7.1.1, 4.7.1.2, 4.10, 6.2.6.1, 6.2.6.2, 7.3 to 7.10, Table 6-7</td>
+</tr>
+<tr>
+<td><a href="ux-38-triple-des-backward-compatibility.html">UX-38</a></td>
+<td>Triple DES for SCP80 and the DAPs, backward compatibility with TS 102 225 before v18.1.0</td>
+<td>TS 102 225 v18.0.0 clauses 5.1.2, 5.1.3.1, Annex A.2; TS 102 226 v12.0.0 clauses 8.2.1.3.2.2.3, 8.2.1.3.2.5.3, 8.2.1.5; GPCS v2.4 clauses B.1.2.2, B.8, C.3; NIST SP 800-67 Rev. 2; TS 103 481 v16.6 Annex C.1</td>
+</tr>
+<tr>
+<td><a href="ux-39-pkcs15-directory-and-package-aras.html">UX-39</a></td>
+<td>The PKCS#15 directory around the ARF, and a profile package's access rule applications</td>
+<td>PKCS #15 v1.1 clauses 5.4.1, 5.6, 5.8.2, 6.1.5, 6.1.15; GPD_SPE_013 v1.1.0.10 clauses 2.1, 5.1, 7.1.1, 7.1.2, 7.3, 7.4; LwM2M Core V1.2.2 G.3.3; TCA v3.4.1 clause 8.7</td>
+</tr>
+<tr>
+<td><a href="ux-41-scp11-s16-follows-scp03.html">UX-41</a></td>
+<td>A domain has one secure messaging mode: SCP11 takes S16 from the SCP03 "i"</td>
+<td>GP Amendment F v1.4 Table 4-1; GP Amendment D v1.2 Table 5-1; CIC v2.1 Table 3-4</td>
+</tr>
+<tr>
+<td><a href="ux-43-coap-injection.html">UX-43</a></td>
+<td>eIM Package Injection over CoAP: the IPAe opens the association and serves the eIM's requests</td>
+<td>SGP.32 v1.3 clauses 3.1.1.2, 3.1.2.2, 4.1, 5.14.4, 6.2; TS 102 223 v18.3 clause 8.59; RFC 7252, 7959, 9175</td>
+</tr>
+<tr>
+<td><a href="ux-44-sems-keys-binding-elf-update.html">UX-44</a></td>
+<td>SEMS keys, binding and ELF updates by a script: the readings where GP Amendment I is silent</td>
+<td>GP Amendment I v1.2 clauses 4.8.2.2, 4.8.2.3, 6.2.1, 7.4.2, 7.7, 7.12 to 7.14, 7.17 to 7.20, Annex A.1, Table 6-12; GP Amendment A v1.2 Table 3-20; GPCS v2.4 B.3.2.1, B.3.2.2, Table 11-16; GP Amendment H v1.1</td>
+</tr>
+<tr>
+<td><a href="ux-46-ed25519-in-the-eim-tls.html">UX-46</a></td>
+<td>Ed25519 in the eIM's TLS: the card reads it, the handshake refuses it</td>
+<td>SGP.32 v1.3 clause 2.6.3.2; RFC 8410 clauses 3 to 6; RFC 8032 clauses 5.1.3, 5.1.7; RFC 8446 clauses 4.2.3, 4.4.2.2, 4.4.3</td>
+</tr>
+<tr>
+<td><a href="ux-47-get-status-deprecated-format.html">UX-47</a></td>
+<td>GET STATUS in the deprecated response format of GPCS v2.2.1</td>
+<td>CIC v2.1 clause 5.6.2.2; GPCS v2.2.1 clauses 11.4.2.2, 11.4.2.3, 11.4.3.1, Tables 11-33, 11-35, 11-37</td>
+</tr>
+<tr>
+<td><a href="ux-48-dtls-session-resumption.html">UX-48</a></td>
+<td>The IPAe resumes its DTLS session with an eIM: one session, a day, a ticket that fits a datagram</td>
+<td>SGP.32 v1.3 clause 3.1.2.2; RFC 5246 clauses 7.2.2, 7.3, F.1.4; RFC 5077 clauses 3.2 to 3.4; RFC 6347 clause 4.2.1; RFC 7627 clause 5.3</td>
+</tr>
+<tr>
+<td><a href="ux-49-formatted-and-linked-messages.html">UX-49</a></td>
+<td>Formatted and linked messages for toolkit applets: the card's choices</td>
+<td>TS 31.130 v19.2.0 clauses 6.1.1, 6.2, Table 2; TS 102 241 v18.1 clause 6.1.1; TS 31.115 v19.0.0 clauses 4.3, 5, 6, Annex A; TS 31.111 v19.4 clause 7.1.1.1; TS 102 225 v19 clause 5.1</td>
+</tr>
+<tr>
+<td><a href="ux-50-sems-supplementary-domains.html">UX-50</a></td>
+<td>Supplementary Security Domains made by a SEMS script under the ISD-A</td>
+<td>GP Amendment I v1.2 clauses 7.9, 7.10, 7.12 to 7.14; GPCS v2.4 clauses 5.3.2, 6.6, 11.2, 11.4, 11.5, Tables 11-36, 11-55; CIC v2.1 clause 3.3.2; UICC Configuration v2.0 clause 3.1.1</td>
+</tr>
+<tr>
+<td><a href="ux-51-file-administration-open-points.html">UX-51</a></td>
+<td>CREATE FILE, RESIZE FILE and DELETE FILE where TS 102 222 leaves the card's answer open</td>
+<td>TS 102 222 v17.1 clauses 6.2, 6.3.1, 6.4.1 NOTE 2, Tables 3, 4 and 17; TS 101 220 v19 Table 7.1; ITU-T X.690 (02/2021) clause 8.1.2.4</td>
+</tr>
+<tr>
+<td><a href="ux-52-cattp-retries-setting.html">UX-52</a></td>
+<td>The BIP agent's maximum of CAT_TP retries, a build setting, and the identification data whole</td>
+<td>TS 102 127 V15.0.0 clauses 5.3.2.4, 5.4.3.1, 5.5; TS 102 226 v19 clauses 9.2.2, 9.2.4</td>
+</tr>
+<tr>
+<td><a href="ux-56-usat-interpreter-in-the-toolkit-runtime.html">UX-56</a></td>
+<td>The USAT Interpreter in the toolkit runtime: its reset, menu entries, events and commands</td>
+<td>TS 31.114 v8.0.0 clauses 5.3.1, 5.3.1.1.8, 5.4.1.3, 5.4.1.4, 6.1.1, 6.1.2.3 to 6.1.2.6; TS 31.113 v8.0.0 clauses 4.2.3, 4.4, 8.7; TS 101 220 v19 TAR allocation; TS 102 223 v18.3 clauses 5.2, 6.6.7, 6.6.16, 7.2; TS 102 241 v18.1 clause 6.7.1.1; TS 102 221 v18.4 Table 10.8</td>
+</tr>
+<tr>
+<td><a href="ux-57-power-bench-command.html">UX-57</a></td>
+<td>The power bench command, a build option for a bench on the reader's VCC</td>
+<td>TS 102 221 v18.4 clauses 7.2.2.3, 10.1.1, Tables 7.1, 7.2, 10.3, 10.4a; GPCS v2.4 clause 11.1.4, Tables 11-11, 11-12</td>
+</tr>
+<tr>
+<td><a href="ux-66-optional-applications-off-in-the-release.html">UX-66</a></td>
+<td>The SCWS local server, the USAT Interpreter and the eCAT client: build options, off in the release</td>
+<td>OMA SCWS v1.2.1 clause 12.1; TS 31.114 v8.0.0 clause 5.3.1; TS 102 223 v18.3 clauses 7.5.20, 7.9</td>
+</tr>
+<tr>
+<td><a href="ux-64-sc484-crc32-checksum-and-ecat-padding.html">UX-64</a></td>
+<td>The 8-octet checksum with CRC 32, and the padding of an Encrypted TLV list</td>
+<td>TS 102 484 v11.2 clauses 7.3, 10.1.1, 10.2.1; TS 102 225 v19 clauses 5.1, 5.1.2, 5.1.3.2; TS 102 223 v18.3 clause 8.99</td>
+</tr>
+<tr>
+<td><a href="ux-65-gba-ks-kept-until-the-next-bootstrapping.html">UX-65</a></td>
+<td>The GBA_U key Ks is kept until the next bootstrapping; the ME judges its lifetime</td>
+<td>TS 33.220 v19.1 clauses 4.4.11, 5.3.2; TS 31.102 v19.5 clause 4.2.79</td>
+</tr>
+<tr>
+<td><a href="ux-70-get-data-menu-and-card-resources.html">UX-70</a></td>
+<td>GET DATA 'FF 1F' and 'FF 20' of TS 123 048 at a security domain</td>
+<td>TS 123 048 v5.9.0 clauses A.1.1.2, A.1.1.2.1, A.1.1.2.2; TS 102 226 v19 clauses 8.2.1.0, 8.2.1.7.0</td>
+</tr>
+<tr>
+<td><a href="ux-90-no-extended-length.html">UX-90</a></td>
+<td>The card declares no extended length, so its applets get none</td>
+<td>JCRE 3.1 clauses 9.8, 9.4.4; TS 102 221 v18.4 Table 10.1, Annex D; GPCS v2.4 Table 11-82</td>
+</tr>
+<tr>
+<td><a href="ux-58-status-words-left-to-the-card.html">UX-58</a></td>
+<td>Status words where the tables leave the answer to the card</td>
+<td>TS 102 221 v18.4 clauses 3.4, 10.2.2 (Table 10.16), 11.1.5.2, 11.1.18.1; TS 31.102 v19.5 clauses 7.1.2, 7.5.1; TS 31.122 v18.6 clause 8.1.1.2</td>
+</tr>
+<tr>
+<td><a href="ux-59-select-open-answers.html">UX-59</a></td>
+<td>SELECT where TS 102 221 clauses 8.4 and 8.5 leave the answer open</td>
+<td>TS 102 221 v18.4 clauses 8.4.1, 8.4.2, 8.5.1.2, 11.1.1</td>
+</tr>
+<tr>
+<td><a href="ux-60-es10-checks-and-gate.html">UX-60</a></td>
+<td>ES10 STORE DATA: the order of the checks, its P1, and ListNotification beside an IPAd</td>
+<td>SGP.22 v2.7 clauses 5.7.2 (Table 48), 5.7.16 to 5.7.18; SGP.32 v1.3 clauses 2.11.1.2, 3.8.2</td>
+</tr>
+<tr>
+<td><a href="ux-61-get-data-ff20-and-d3.html">UX-61</a></td>
+<td>GET DATA at the edge of its lists: 'FF1F' and 'FF20' refused, 'D3' answered</td>
+<td>TS 102 226 v19 clause 8.2.1.7.0; GPCS v2.4 clause 11.3.2.1</td>
+</tr>
+<tr>
+<td><a href="ux-62-eim-channel-dns-servers.html">UX-62</a></td>
+<td>The eIM's channel: the DNS servers asked of the terminal, and kept for one card session</td>
+<td>TS 102 223 v18.3 clauses 6.6.27.2, 6.8.31, 8.104; RFC 2818 section 3.1</td>
+</tr>
+<tr>
+<td><a href="ux-63-pestatus-offset-on-abort.html">UX-63</a></td>
+<td>The offset in PEStatus when an installation stops</td>
+<td>TCA eUICC Profile Package v3.4.1 clause 8.11</td>
+</tr>
+<tr>
+<td><a href="ux-91-device-change-encrypted-data.html">UX-91</a></td>
+<td>The encrypted Device Change data: what its plaintext is, and the Delete Notification made last</td>
+<td>SGP.22 v3.1 clauses 2.6.4.2, 2.6.4.4, 3.11.1, 5.5.1, 5.7.26, 5.7.27</td>
+</tr>
+<tr>
+<td><a href="ux-92-self-test.html">UX-92</a></td>
+<td>The card's self-test, known answers on its own CPU</td>
+<td>FIPS 197 Appendix B; SP 800-38A F.2.5; RFC 4493 section 4; RFC 6234 section 8.5; FIPS 202; RFC 4231 section 4.3; TS 33.501 v19.7 C.4.3, C.4.4; RFC 8152 C.2.1, C.7; RFC 8032 section 7.1; FIPS 203; FIPS 204; TS 35.208 v19 clause 4.3; TS 35.233 v19 clause 6; SP 800-90A r1 clauses 11.3, 11.4; SP 800-90B clauses 4.3, 4.4.1</td>
+</tr>
+<tr>
+<td><a href="ux-93-identity-born-on-the-card.html">UX-93</a></td>
+<td>The identity born on the card: a key pair made in personalisation and a certificate request</td>
+<td>SGP.22 v3.1 clauses 2.4.2, 4.5.2.1.0.2 (Table 11); SGP.32 v1.3 clause 2.4.2; GPCS v2.4 clauses 5.3.2.2, 5.3.2.3, 11.11; RFC 2986 clauses 4.1, 4.2; no standard defines the command or the state it is taken in</td>
+</tr>
+<tr>
+<td><a href="ux-94-df-links-of-a-profile-package.html">UX-94</a></td>
+<td>DF links and shared PINs of a profile package: what a link names, and the PIN context</td>
+<td>TCA eUICC Profile Package v3.4.1 clauses 8.2.1, 8.2.2, 8.3.5 (page 46), 8.5.1 (pages 52, 53); TCA test specification v3.4 cases 8.2.3.9, 8.2.3.40</td>
+</tr>
+<tr>
+<td><a href="ux-95-multiple-enabled-profiles.html">UX-95</a></td>
+<td>Multiple Enabled Profiles on an IoT eUICC: two eSIM Ports, MEP-B of SGP.22 v3.1</td>
+<td>SGP.22 v3.1 clauses 2.12, 3.3.2, 3.4.1.1, 3.4.3, 3.7.3, 3.7.3.1, 3.7.3.2, 5.7.15 to 5.7.17; SGP.32 v1.3 clauses 3.4.1 to 3.4.3; TS 102 221 v18.4 clauses 8.10, 9.6</td>
+</tr>
+<tr>
+<td><a href="ux-97-packages-of-the-field.html">UX-97</a></td>
+<td>What the card takes of a profile package beyond the format's rules</td>
+<td>TCA eUICC Profile Package v3.4.1 clauses 8.2.1, 8.4.2, 8.6.3, 8.7.3, 8.11</td>
+</tr>
+<tr>
+<td><a href="ud-01-board-electrical.html">UD-01</a></td>
+<td>The board's electrical description: no clock stop, class B alone</td>
+<td>TS 102 221 v18.4 clauses 6.2.0 and 6.6 (page 38)</td>
+</tr>
+<tr>
+<td><a href="ud-02-transmission-factor.html">UD-02</a></td>
+<td>The transmission factor (512,32) is not offered by default</td>
+<td>TS 31.101 v19 clause 6A.3.2; TS 102 221 v18.4 clause 6.3.2</td>
+</tr>
+<tr>
+<td><a href="ud-03-ota-counters-per-tar.html">UD-03</a></td>
+<td>OTA counters per security domain, key version and TAR</td>
+<td>TS 102 225 v19 clause 5.1.4 and Annex A.1; TS 102 226 v19 clause 6.1</td>
+</tr>
+<tr>
+<td><a href="ud-04-scws-tls-12.html">UD-04</a></td>
+<td>The Smartcard Web Server's agent runs TLS 1.2 alone</td>
+<td>OMA SCWS v1.2.1 clause 12.1.1.1 and Appendix B.1 (SCWS-AC-019-M); RFC 8996</td>
+</tr>
+<tr>
+<td><a href="ud-05-rsp-one-session.html">UD-05</a></td>
+<td>One RSP session at a time: the terminal's and the IPAe's hold each other</td>
+<td>SGP.22 v2.7 clauses 5.7.7, 3.1.5, 5.7.2; SGP.22 v3.1 clause 3.1.5; SGP.32 v1.3 clause 3.8.4</td>
+</tr>
+<tr>
+<td><a href="ud-06-upgrade-api-answers.html">UD-06</a></td>
+<td>The Upgrade API's answers where its texts give none, or two</td>
+<td>GP Amendment H v1.1 Annex A.1.1, A.1.3; the javadoc of org.globalplatform.upgrade 1.1</td>
+</tr>
+<tr>
+<td><a href="ud-07-sems-pull-key-scp03.html">UD-07</a></td>
+<td>The SEMS Application makes SCP03 key sets alone, and bounds a script's certificate chain</td>
+<td>GP Amendment I v1.2 clauses 4.5.2, 4.5.2.1, 6.2.5.1, 7.11 Table 7-19; GP Amendment A v1.2 clause 3.5.2</td>
+</tr>
+<tr>
+<td><a href="ud-09-scp82-handshake-timeout-and-params.html">UD-09</a></td>
+<td>SCP82: a DTLS handshake no server answers is a connection failure, and a response without SCP82-Params is read</td>
+<td>GP Amendment B v1.2 clauses 3.3.1.1, 3.3.1.2; GP Amendment M v1.0 clauses 3.4, 3.5, Annex A.1, A.2</td>
+</tr>
+<tr>
+<td><a href="ud-10-sems-targets.html">UD-10</a></td>
+<td>No applet is a Target on the SEMS virtual I/O</td>
+<td>GP Amendment I v1.2 clauses 4.7.1.2, 7.3.2</td>
+</tr>
+<tr>
+<td><a href="ud-11-triple-des-counter-and-cc.html">UD-11</a></td>
+<td>Triple DES packets ask for a counter and a CC of 8; PUT KEY reads '82' as DES</td>
+<td>TS 102 225 v18.0.0 clauses 5.1.2, 5.1.3.1, Table 1; GPCS v2.4 Table 11-16; TS 103 481 v16.6 Annex C.1</td>
+</tr>
+<tr>
+<td><a href="ud-13-mbms-security-context.html">UD-13</a></td>
+<td>The MBMS security context: replay held by the card, the answers its clauses leave open</td>
+<td>TS 31.102 v19.5 clauses 7.1.1.6 to 7.1.1.10, 7.1.2.5; TS 33.246 v19.0.0 clauses 6.4, 6.5, Annex E; RFC 3830; RFC 4563</td>
+</tr>
+<tr>
+<td><a href="ud-15-coap-injection-direct-trigger.html">UD-15</a></td>
+<td>Over CoAP injection a direct profile download trigger is answered undefinedError</td>
+<td>SGP.32 v1.3 clauses 5.14.4, 5.14.6, 3.2.3.1, 4.2</td>
+</tr>
+<tr>
+<td><a href="ud-16-sems-key-types-and-listener.html">UD-16</a></td>
+<td>SEMS key commands without SCP02, scenario #3 in AES, and no OnUpgradeListener check</td>
+<td>GP Amendment I v1.2 clauses 7.7.2, 7.12 Tables 7-24 and 7-30, 7.14 Tables 7-32 and 7-33; GP Amendment A v1.2 Table 3-17; GP Amendment H v1.1</td>
+</tr>
+<tr>
+<td><a href="ud-17-elf-module-aid-uniqueness.html">UD-17</a></td>
+<td>A new ELF version under another AID may carry the old version's module AIDs</td>
+<td>GPCS v2.3 clause 6.5.1.1; GP Amendment H v1.1 clause 3.2.4.1 NOTE, Annex B.5</td>
+</tr>
+<tr>
+<td><a href="ud-20-concealed-supi-msin-order.html">UD-20</a></td>
+<td>The TCA test specification's Concealed SUPI MSIN order</td>
+<td>TCA test specification v3.4 8.2.12.10, .11, .13, .14 step 8 (pages 641, 642, 645, 646); TS 31.102 v19.5 clause 7.5.1.2 NOTE 2; TS 33.501 v19.7 Annex C.3.1; TS 24.501 v19.7 Figure 9.11.3.4.3a</td>
+</tr>
+<tr>
+<td><a href="ud-21-notifications-past-the-body.html">UD-21</a></td>
+<td>A list of Notifications longer than the ISD-R's response goes in part, the oldest first</td>
+<td>SGP.32 v1.3 clauses 3.3.1 steps 9, 10, 17; 5.14.4; SGP.22 v2.7 clause 5.7.10</td>
+</tr>
+<tr>
+<td><a href="ud-22-ota-messages-not-linked-or-answered.html">UD-22</a></td>
+<td>No Response Packet in a SEND USSD, and stored short messages of other protocols not linked</td>
+<td>TS 31.115 v19.0.0 clause 6.4; TS 31.130 v19.2.0 clause 6.2</td>
+</tr>
+<tr>
+<td><a href="ud-23-sems-domain-privileges.html">UD-23</a></td>
+<td>A Security Domain a SEMS script makes: no Authorized or Delegated Management, Card Reset or interface parameters; the card's key versions</td>
+<td>GP Amendment I v1.2 clauses 7.9.2, 7.14.2 Table 7-32; GPCS v2.4 Table 6-1; UICC Configuration v2.0 clause 3.1.1</td>
+</tr>
+<tr>
+<td><a href="ud-24-build-without-applet-runtime.html">UD-24</a></td>
+<td>A build without the applet runtime: no Java Card entry in the Card Recognition Data, no load file, no applet</td>
+<td>UICC Configuration v2.0 clause 3.2.1 Table 3-3; CIC v2.1 clauses 3.2.2, 5.6.2.3, 5.8.4.1, 5.8.4.2; GPCS v2.4 Tables H-1, 11-10; TCA eUICC Profile Package v2.3.1 clause 8.11; SGP.22 v2.7 Table 4b</td>
+</tr>
+<tr>
+<td><a href="ud-25-own-numbering-of-the-resident-api.html">UD-25</a></td>
+<td>The resident Java Card packages carry UrdOS's own AIDs and tokens; load files of other toolchains link only on a compat build</td>
+<td>Java Card VM Specification 3.1 clauses 4.2, 4.3, 4.4, 4.5; ISO/IEC 7816-5; TCA eUICC Profile Package v2.3.1 clause 8.11</td>
+</tr>
+<tr>
+<td><a href="ud-27-cattp-figures-and-text.html">UD-27</a></td>
+<td>CAT_TP where the figures of TS 102 127 and its text disagree</td>
+<td>TS 102 127 V15.0.0 clauses 5.3.1.0, 5.3.1.3.5, 5.3.1.5, 5.4.0, 5.6.6, Figures 12, 26, 29, 34, 36</td>
+</tr>
+<tr>
+<td><a href="ud-30-lsi-nad-offered-under-t1.html">UD-30</a></td>
+<td>Under T=1 the configuration of LSIs offers the NAD, also to a terminal that asked without the LSI options</td>
+<td>TS 102 230-2 v17.5 clauses 6.9.1.19.3, 6.9.1.19.10 to 6.9.1.19.14; TS 102 221 v18.4 clauses 11.1.25.2, 7.2.3.2.1.1, 7.2.3.4.2</td>
+</tr>
+<tr>
+<td><a href="ud-31-push-answered-only-by-its-page.html">UD-31</a></td>
+<td>A pushed page is answered only by what it submits, under the linked Pull TAR</td>
+<td>TS 31.114 v8.0.0 clauses 5.3.1.1.13, 5.3.1.3, 5.3.2.4; TS 31.112 v8.0.0 clause 6.2</td>
+</tr>
+<tr>
+<td><a href="ud-32-board-supply-current.html">UD-32</a></td>
+<td>The board is powered from USB and declares more than 10 mA</td>
+<td>TS 102 221 v18.4 clauses 5.2.1, 6.2.2, 6.2.3, 11.1.1.4.6.2, 13.6, Tables 6.3, 13.8</td>
+</tr>
+<tr>
+<td><a href="ud-33-atr-before-the-store.html">UD-33</a></td>
+<td>The board answers a cold reset with its description's ATR, before its store is mounted</td>
+<td>TS 102 230-1 v17.3 clauses 5.1.5.6.1.6, 6.5.4.2; TS 102 221 v18.4 clauses 6.3, 6.4, 7.2.2.1, 7.2.2.3.1; TS 102 222 v17.1 clause 6.9.1; TS 102 484 v11.2 clause 9.1</td>
+</tr>
+<tr>
+<td><a href="ud-35-lwm2m-smartcard-end-point.html">UD-35</a></td>
+<td>The LwM2M end-point at TAR 'B2 02 03': silent on a security error, and its command interface</td>
+<td>TS 102 225 v19 clause 4.1; LwM2M Transport V1.2.2 clauses 5.3.2, 5.3.2.1.2, 5.3.2.1.3; LwM2M Core V1.2.2 Appendices E.1, H; GPCS v2.4 Tables 11-27, 11-89; TS 102 221 v18.4 Table 10.16</td>
+</tr>
+<tr>
+<td><a href="ud-36-terminated-answers-6e00.html">UD-36</a></td>
+<td>A TERMINATED card answers '6E 00', not GlobalPlatform's '6D00'</td>
+<td>GP CIC v2.1 clauses 5.3.2 to 5.14.2; GPCS v2.4 clause 5.1.1.5; TS 102 221 v18.4 clause 10.2.1.5.0, Table 10.16</td>
+</tr>
+<tr>
+<td><a href="ud-40-abort-and-update-in-one-command.html">UD-40</a></td>
+<td>A command that aborts a SET DATA transfer and updates another EF raises two file update events</td>
+<td>TS 102 241 v18.1 clause 6.2; TS 102 221 v18.4 clause 11.3.0</td>
+</tr>
+<tr>
+<td><a href="ud-34-sas-accreditation-number.html">UD-34</a></td>
+<td>sasAcreditationNumber is empty on a card made without an accreditation number</td>
+<td>SGP.22 v2.7 clause 5.7.8</td>
+</tr>
+<tr>
+<td><a href="ud-41-cumulative-delete-without-logical-deletion.html">UD-41</a></td>
+<td>Cumulative Delete refuses a hierarchy whose load file another hierarchy imports</td>
+<td>GPCS v2.4 clauses 9.5.4, 9.5.4.1, 11.4.2.1; CIC v2.1 clause 5.6.2.1</td>
+</tr>
+<tr>
+<td><a href="ud-42-load-file-provider-not-kept.html">UD-42</a></td>
+<td>A load file's Application Provider Identifier is read and not kept</td>
+<td>GPCS v2.4 clause 9.3.5, Table 11-48; CIC v2.1 clause 5.8.3.4</td>
+</tr>
+<tr>
+<td><a href="ud-43-no-scp80-securechannel-for-applets.html">UD-43</a></td>
+<td>An applet personalized through an SCP '80' secured packet gets no SCP '80' SecureChannel</td>
+<td>UICC Configuration v2.0 clause 3.1.2.1.4; GP Java Card API 1.7; GPCS v2.4 clause 11.11.1, Annex A.1.11</td>
+</tr>
+<tr>
+<td><a href="ud-44-imsi-update-not-held.html">UD-44</a></td>
+<td>A remote update of EF IMSI or EF SUPI_NAI is written at once, not held for the 3G session's end</td>
+<td>TS 31.111 v19.4 clauses 6.4.7.1, 6.4.7.7; TS 31.102 v19.5 clause 5.1.2.1</td>
+</tr>
+<tr>
+<td><a href="ud-45-service-table-warnings-off.html">UD-45</a></td>
+<td>A service the build lacks is cleared from EF UST and EF IST without a feature-not-supported warning</td>
+<td>TCA eUICC Profile Package v3.4.1 clauses 8.3.5, 8.3.4.4.1, 8.3.4.5.1, 8.11</td>
+</tr>
+<tr>
+<td><a href="ud-46-isd-initial-privileges.html">UD-46</a></td>
+<td>The profile's Issuer Security Domain does not hold UICC Configuration's initial privileges</td>
+<td>UICC Configuration v2.0 clause 3.2, Table 3-2; GPCS v2.4 Table 6-2; SGP.02 v4.3 Annex C Table 233</td>
+</tr>
+<tr>
+<td><a href="ud-47-ci-keys-without-ci-info.html">UD-47</a></td>
+<td>The image tool takes CI keys without their certificate's information, for the recorded download's card</td>
+<td>SGP.22 v2.7 and v3.1 clause 2.4.2</td>
+</tr>
+<tr>
+<td><a href="ud-48-refused-memory-reset.html">UD-48</a></td>
+<td>A memory reset the storage refuses stays pending until a later change or the next start</td>
+<td>SGP.22 v2.7 and v3.1 clause 5.7.19; SGP.32 v1.3 clause 5.9.5</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

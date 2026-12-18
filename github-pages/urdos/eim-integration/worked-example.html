@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Worked example — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/eim-integration/worked-example.html" data-ygg-open-sections="urdos-eim-integration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">eIM integration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Worked example</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Worked example</h1>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-profile-rollback-by-hand-over-esipa" class="toc-link">The Profile Rollback by hand, over ESipa</a>
+            <a href="#ipaereadsettings-octet-by-octet" class="toc-link">ipaeReadSettings, octet by octet</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-profile-rollback-by-hand-over-esipa">The Profile Rollback by hand, over ESipa</h2>
+<p>The eIM starts the Profile Rollback by hand, over ESipa.</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant eIM
+    participant IPAe as IPAe (card)
+    participant ISDR as ISD-R (card)
+    IPAe-&gt;&gt;eIM: ESipa GetEimPackage
+    eIM--&gt;&gt;IPAe: signed eUICC Package (PSMO: ipaeProfileRollback, F3)
+    IPAe-&gt;&gt;IPAe: verify eimSignature 5F37 and counterValue
+    IPAe-&gt;&gt;ISDR: Profile Rollback (SGP.32 clause 5.9.16)
+    ISDR--&gt;&gt;IPAe: outcome (D3)
+    IPAe-&gt;&gt;eIM: ProvideEimPackageResult (result alternative, signed by the eUICC)</code></pre>
+<p>The package, its signature and the card's result, in hex, are the vectors under <code>tests/data/</code>
+(<a href="test-vectors.html">Test vectors</a>); the tags are in <code>asn1/urdos-sgp32-extensions.asn</code> (<a href="asn1-module.html">ASN.1 module</a>). The
+same package through an IPAd is ES10b LoadEuiccPackage (<code>BF51</code>) with the same content (<a href="delivery-paths.html">Delivery paths</a>).</p>
+<h2 id="ipaereadsettings-octet-by-octet">ipaeReadSettings, octet by octet</h2>
+<p>The request (<code>requests.read_settings</code> of the vectors file), as the eIM signs and sends it:</p>
+<div class="code-block"><pre><code>BF5168302380087465737465696D315A1089049032858200000100000000000147810110A102F0005F374068B5D113A2E728
+666D88047AA407E2883BBF30815A88665E45C9A41CF8314657E9BD6C2C06683DD01993FBBF8CA974A1C89E3688012A8A5DAC
+A5486A4102B600
+</code></pre></div>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Octets</th>
+<th>What they are</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BF51 68</code></td>
+<td>EuiccPackageRequest [81] (SGP.32 v1.3 clause 5.9.1)</td>
+</tr>
+<tr>
+<td><code>30 23</code></td>
+<td>euiccPackageSigned</td>
+</tr>
+<tr>
+<td><code>80 08 7465737465696D31</code></td>
+<td>eimId "testeim1"</td>
+</tr>
+<tr>
+<td><code>5A 10 8904...0147</code></td>
+<td>the eUICC's EID (an SGP.26 test EID)</td>
+</tr>
+<tr>
+<td><code>81 01 10</code></td>
+<td>counterValue 16</td>
+</tr>
+<tr>
+<td><code>A1 02 F0 00</code></td>
+<td>ecoList [1] with one Eco: ipaeReadSettings [PRIVATE 16], empty</td>
+</tr>
+<tr>
+<td><code>5F37 40 ...</code></td>
+<td>eimSignature, 64 octets, over euiccPackageSigned</td>
+</tr>
+</tbody>
+</table></div>
+<p>The card answers with a signed EuiccPackageResult (<code>BF51</code>, euiccPackageResultSigned [0]). Its euiccPackageResultDataSigned
+holds the eimId, counterValue 16, no eimTransactionId and seqNumber [3] 1, and its euiccResult holds one
+ipaeReadSettingsResult. On a card that no eIM has set, that result is the defaults of
+<code>core/include/urdos/ipae_settings.h</code> :</p>
+<div class="code-block"><pre><code>30 1C
+   F0 1A
+      80 01 1E          firstSeconds 30
+      81 02 0E10        pollSeconds 3600
+      82 01 3C          retrySeconds 60
+      83 01 1E          waitSeconds 30
+      84 01 3C          lostPollSeconds 60
+      85 01 05          rollbackAfter 5
+      86 01 05          lossAttempts 5
+      87 02 05 E0       flags: lossRollback, lossFallback, mccPoll
+</code></pre></div>
+<p>The result ends with <code>5F37 40 ...</code>, euiccSignEPR, 64 octets, made by the card's key over euiccPackageResultDataSigned and
+the associationToken object (clause 5.9.1). The signed answer in full is <code>answers.read_settings</code> of the vectors file.</p>
+<p>Back to <a href="index.html">eIM integration</a>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-profile-rollback-by-hand-over-esipa" class="toc-link">The Profile Rollback by hand, over ESipa</a>
+            <a href="#ipaereadsettings-octet-by-octet" class="toc-link">ipaeReadSettings, octet by octet</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

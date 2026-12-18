@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-25: The resident Java Card packages carry UrdOS&#x27;s own AIDs and tokens; load files of other toolchains link only on a compat build — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-25-own-numbering-of-the-resident-api.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-25: The resident Java Card packages carry UrdOS&#x27;s own AIDs and tokens; load files of other toolchains link only on a compat build</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-25: The resident Java Card packages carry UrdOS&#x27;s own AIDs and tokens; load files of other toolchains link only on a compat build</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation.
+<strong>Clauses</strong>: Java Card VM Specification 3.1 clauses 4.2 and 4.2.1 (page 53), 4.3 (page 54), 4.3.7 (page 56), 4.4
+(page 59), 4.5 (page 60); ISO/IEC 7816-5 (the AID categories; not in the library); TCA eUICC Profile Package v2.3.1
+clause 8.11 (pages 53 and 54).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A load file reaches the card's resident packages by token: the converter that made it read the export file of each
+package it imports and wrote the tokens it found there, and the card resolves them against its own tables of those
+packages (Java Card VM Specification 3.1 clause 4.3). A load file links on a card only when both sides number the same
+package the same way, under the same AID and a version that fits (clauses 4.4 and 4.5).</p>
+<p>By default UrdOS numbers nine resident packages by its own rule: <code>java.lang</code>, <code>java.io</code>, <code>javacard.framework</code>,
+<code>javacard.security</code>, and <code>javacardx.crypto</code>, <code>javacardx.external</code>, <code>javacardx.framework.tlv</code>, <code>javacardx.framework.util</code>
+and <code>javacardx.framework.util.intx</code>. It gives each its own AID, in the proprietary category of ISO/IEC 7816-5 (first
+digit F, assigned by no registration authority) under <code>F0 55 52 44 4F 01</code>, at version 1.0, and its own tokens, given by
+a rule over the package's API. UrdOS's own toolchain (stubs, export files and a converter) makes load files against that
+numbering. The ETSI and GlobalPlatform resident packages keep their publishers' AIDs, versions and tokens, except the
+virtual method tokens of a class whose superclasses pass through one of the nine packages, which follow UrdOS's
+numbering of the superclass.</p>
+<p>The build setting <code>URDOS_JC_TABLES</code> chooses the source of the nine packages' tables:</p>
+<ul>
+<li><code>urdos</code> (the default): UrdOS's own numbering, as above;</li>
+<li><code>kit</code>: the tables are read at build time from the export files of a development kit the user brings
+  (<code>URDOS_JC_KIT</code>), with the kit's AIDs, versions and tokens;</li>
+<li><code>compat</code>: ready tables of the same format from a folder the user names (<code>URDOS_COMPAT_TABLES</code>).</li>
+</ul>
+<p><code>kit</code> and <code>compat</code> are the compat build: a load file made by another toolchain links on it unchanged. The compat build
+is the intended configuration of an eUICC, so that the applets profile packages carry run. UrdOS ships no kit and no
+table made from one: whoever builds it brings their own kit, under that kit's licence.</p>
+<p>What a load file of another toolchain meets on a default build:</p>
+<ul>
+<li>an import of any of the nine packages under another AID or a version that does not fit: LOAD answers '6985' and
+  nothing of the load file stays;</li>
+<li>a load file that names an ETSI or GlobalPlatform class whose superclasses pass through one of the nine packages, and
+  does not import those packages at UrdOS's AIDs and versions: LOAD answers '6985', so that no method is reached through
+  another numbering's tokens;</li>
+<li>a profile package whose PE-Application carries such a load file: the load block is refused as LOAD refuses it, and
+  the profile is not installed (TCA eUICC Profile Package v2.3.1 clause 8.11).</li>
+</ul>
+<p>A load file that imports only ETSI or GlobalPlatform packages and names no such class links on both builds.</p>
+<h2 id="why">Why</h2>
+<p>The Java Card VM Specification gives the converter and the card a common numbering, and the numbers of the nine
+packages come from the export files of the platform's development kit. UrdOS's applet runtime (subprojects/urdos-rt)
+carries no token, AID or other export data of those packages: the kit's licence does not plainly cover reading its
+export files into an independent runtime. An own numbering lets the runtime, its tests and UrdOS's own applets exist
+without any of that data. The compat build serves what an eUICC is for, running the applets that profile packages
+carry, with the numbering read from a kit its builder brings.</p>
+<p>AIDs under ISO/IEC 7816-5 category F carry no registered provider, where the Java Card VM Specification clause 4.2.1
+describes the registered category 'D' format; UrdOS's AIDs therefore name its own packages only on its own cards. UrdOS's
+converter refuses a package or applet AID under <code>F0 55 52 44 4F 01</code>, and the card refuses a load file whose package AID
+is a resident package's.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The build writes the nine packages' tables before the runtime is compiled: from UrdOS's API list by the token rule
+(<code>urdos</code>), from the kit's export files (<code>kit</code>) or from the ready tables (<code>compat</code>), then the ETSI and GlobalPlatform
+tables from their publishers' export files (<code>URDOS_ETSI_EXPORTS</code>, <code>URDOS_GP_EXPORTS</code>). A build that lacks a source it
+needs writes no table, names the missing setting and builds a card with no resident package. The runtime reads one
+table format and knows nothing of where a table came from; each table's <code>package</code> record names its source. UrdOS's
+converter runs on the workstation with OpenJDK's <code>javac</code> and refuses a package or applet AID under <code>F0 55 52 44 4F 01</code>.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The build settings above, nothing in the image. A card's numbering is fixed when it is built.</p>
+<p>The compat check of the internal builds reads two settings more: URDOS_COMPAT_SAMPLES, the folder of the sample load
+files, and URDOS_COMPAT_KIT, the user's own kit that converts the samples again; neither is set in a release.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Applets for a default build are converted with UrdOS's toolchain. A profile package whose applets were converted
+elsewhere is installed on a compat build only.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It changes which load files link. It never changes the load file format, the instructions, the loader's other checks,
+or the ETSI and GlobalPlatform packages' AIDs, versions and their other tokens.</p>
+<h2 id="limits">Limits</h2>
+<p>A default build is no Java Card platform for load files made with the platform's development kit; it is one for load
+files made with UrdOS's toolchain. The description, the sources and this site carry no token, AID or version that
+another party gives the nine packages.</p>
+<h2 id="tests">Tests</h2>
+<p>The applet runtime (subprojects/urdos-rt) specifies the tests in its own description: the tables of each source,
+the refusal of a foreign AID and version, the refusal of a published class's chain without its imports, a test
+applet converted by UrdOS's converter loading on a default build, and the loader's refusals.</p>
+<p>The compat build: with <code>URDOS_JC_TABLES</code> set to <code>kit</code> or <code>compat</code> the build checks the ten compat tables with the
+runtime's table reader and keeps every published number of the published packages' tables,
+so that load files made by other toolchains, which name the ten packages by the compat AIDs, link; the tests of
+those packages hold it with an invented compat table.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

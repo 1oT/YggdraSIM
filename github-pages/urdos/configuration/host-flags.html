@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>urdos-host flags — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/configuration/host-flags.html" data-ygg-open-sections="urdos-configuration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Configuration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">urdos-host flags</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">urdos-host flags</h1>
+        <p class="page-lead mb-8"><code>urdos-host</code> is the card as a process on the workstation. It is the card behind a virtual PC/SC reader, a stand-in for
+the board on a pseudo terminal, or a line-driven test card. The arguments are positional: each option is looked for
+at the place the previous ones leave, so they have to come in the order below. A wrong order gives the usage text and
+exit code 2.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-card" class="toc-link">The card</a>
+            <a href="#options-of-the-card" class="toc-link">Options of the card</a>
+            <a href="#the-mode" class="toc-link">The mode</a>
+            <a href="#the-stdin-language" class="toc-link toc-link-sub">The --stdin language</a>
+            <a href="#exit-codes" class="toc-link">Exit codes</a>
+            <a href="#the-toolkit-applications-of-the-build" class="toc-link">The toolkit applications of the build</a>
+            <a href="#what-is-not-a-flag" class="toc-link">What is not a flag</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<div class="code-block"><pre><code>urdos-host (--image &lt;file&gt; | --flash &lt;file&gt; [--firmware &lt;region&gt;]) [--log &lt;file&gt;] [--noise &lt;file&gt;] [--t1] [--lsi]
+           (--vpcd [host[:port]] [--stay] | --stdin | --serve-link [&lt;name&gt;] | --self-test [last])
+urdos-host --link &lt;device&gt; (--vpcd [host[:port]] [--stay] | --stdin | --self-test [last])
+</code></pre></div>
+
+
+<h2 id="the-card">The card</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--image &lt;file&gt;</code></td>
+<td>a card image from <code>urdos-mkimage &lt;script&gt; &lt;image&gt;</code>. It is loaded into memory. What the card writes stays in the process over resets and power cycles and is gone when the process ends.</td>
+</tr>
+<tr>
+<td><code>--flash &lt;file&gt;</code></td>
+<td>a store in a flash file from <code>urdos-mkimage --flash</code>: a platform with the script's card as the enabled profile of slot 0. What the card writes is in the file after every operation.</td>
+</tr>
+<tr>
+<td><code>--firmware &lt;region&gt;</code></td>
+<td>right after <code>--flash &lt;file&gt;</code> only. The eUICC OS update region of the store (<code>firmware.region</code> from <code>urdos-build</code> for the workstation target). At start the boot code's decision is taken and the factory reset an update owes is done before the store is mounted; the update application and <code>osUpdateSupport</code> are attached. A start that cannot finish is refused. With <code>--image</code> or <code>--link</code> the option is a usage error.</td>
+</tr>
+<tr>
+<td><code>--link &lt;device&gt;</code></td>
+<td>the card is on a board at the end of the USB link (<code>docs/usb-link.md</code>), a serial device, and not in this process. The mode has to follow at once; <code>--log</code>, <code>--noise</code>, <code>--t1</code>, <code>--lsi</code> and <code>--jc-every-native</code> are not read in this form.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>A flash file whose life-cycle unit says TERMINATED starts no store. The card answers the ATR and <code>6E00</code> to every
+command.</p>
+
+
+<h2 id="options-of-the-card">Options of the card</h2>
+<p>These come after the card and before the mode, in this order. Each is optional.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--log &lt;file&gt;</code></td>
+<td>writes every power event and every command with its answer to the file, one per line, in the form <code>--stdin</code> reads: <code>on</code>, <code>off</code>, <code>reset</code>, and <code>&lt;command&gt; &lt;answer&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>--noise &lt;file&gt;</code></td>
+<td>the card's noise source is the first 32 bytes of the file, read for each draw, in place of the operating system's source. A file that cannot give the bytes asked for gives no noise.</td>
+</tr>
+<tr>
+<td><code>--t1</code></td>
+<td>the ATR offers T=1 and the reader runs it. Every answer is the R-APDU of TS 102 221 v18.4 clause 7.3.2, its data with its status, with no <code>61 XX</code> or <code>6C XX</code>.</td>
+</tr>
+<tr>
+<td><code>--lsi</code></td>
+<td>the card is the one LSE of the LSE base (TS 102 221 v18.4 clauses 7.5 and 11.1.25): MANAGE LSI works and the ATR says so.</td>
+</tr>
+<tr>
+<td><code>--jc-every-native</code></td>
+<td>for tests, in a build with the applet runtime: a LOAD links every row of the resident API as built. It is accepted and is not in the usage text.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>Without <code>--noise</code> the card draws from the operating system's noise through the entropy source of <code>urdos/entropy.h</code>.
+The source runs a start-up test at every power-on and reset and refuses to give output when a test fails. In that case
+the card answers <code>6F00</code> to a command that needs a random number.</p>
+
+
+<h2 id="the-mode">The mode</h2>
+<p>Exactly one of these ends the line.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Mode</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--vpcd [host[:port]]</code></td>
+<td>connects to a virtual PC/SC reader and is its card. The default is <code>127.0.0.1</code> port <code>35963</code>. The driver's protocol is a 16-bit big-endian length and that many bytes; a one-byte message is a control (0 power off, 1 power on, 2 reset, 4 send the ATR) and anything longer is a command APDU.</td>
+</tr>
+<tr>
+<td><code>--vpcd ... --stay</code></td>
+<td><code>--stay</code> has to be the last argument. When the reader goes away, for example because the PC/SC service ended and took its virtual reader along, the process waits and connects again, like a card left in its reader. SIGINT and SIGTERM end it.</td>
+</tr>
+<tr>
+<td><code>--stdin</code></td>
+<td>reads one line at a time from standard input.</td>
+</tr>
+<tr>
+<td><code>--self-test [last]</code></td>
+<td>runs the card's self-test (<a href="../register/ux-92-self-test.html">UX-92</a>), on the card in this process or, after <code>--link</code>, on the board's, and prints each test on a line (its number, result, time in microseconds and name) and a summary; <code>last</code> prints the last report without a run. Ends with 0 when no test failed, 1 at a failed test or an answer that is no report, 3 when the link is lost.</td>
+</tr>
+<tr>
+<td><code>--serve-link [&lt;name&gt;]</code></td>
+<td>plays the board: the card answers the USB link on a pseudo terminal. The terminal's name is printed as <code>urdos-host: link on &lt;pty&gt;</code>, and with <code>&lt;name&gt;</code> a symbolic link of that name is made to it. Needs <code>--image</code> or <code>--flash</code>.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h3 id="the-stdin-language">The <code>--stdin</code> language</h3>
+<p>A line is one of these. Blank lines and lines that start with <code>#</code> are skipped.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Line</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>on</code>, <code>off</code>, <code>reset</code></td>
+<td>power on, power off, reset.</td>
+</tr>
+<tr>
+<td><code>atr</code></td>
+<td>prints the ATR as hexadecimal.</td>
+</tr>
+<tr>
+<td>hexadecimal digits</td>
+<td>a command APDU; spaces are skipped. The answer is printed as hexadecimal on one line.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A line that is not hexadecimal is answered <code>?</code>. A command longer than a short APDU that is not an extended-length form
+is answered <code>6700</code>. When the link to a board is lost, the line is answered <code>!link</code> and the program ends with exit
+code 3.</p>
+
+
+<h2 id="exit-codes">Exit codes</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>the session ended: <code>--stdin</code> read to its end, <code>--serve-link</code> was stopped, <code>--vpcd</code> ended normally, or <code>--stay</code> was stopped.</td>
+</tr>
+<tr>
+<td>1</td>
+<td>a start failed: the file does not open or is no card image of this version, the log cannot be written, no reader answers without <code>--stay</code>, or the link was not found without <code>--stay</code>.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>usage: an argument was out of order or missing.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>the link to the card on a board was lost: in <code>--stdin</code> mode, or in <code>--vpcd</code> mode without <code>--stay</code>.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>--serve-link</code> on a TERMINATED card: the board it plays gives no ATR and answers nothing.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h2 id="the-toolkit-applications-of-the-build">The toolkit applications of the build</h2>
+<p>The applications the card runs are fixed by the build and not by a flag. The default list is the IPAe, the USAT
+Interpreter, SCP81's application and the BIP agent, in that order, with the interpreter's receiver of the TAR range
+'B2 00 00' to 'B2 00 FF' (<a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>,
+<a href="../register/ux-27-bip-agent-and-event-list.html">UX-27</a>, <a href="../register/ux-56-usat-interpreter-in-the-toolkit-runtime.html">UX-56</a>); <code>-Dipae=false</code>
+leaves out the IPAe alone. A build with the option <code>bip_echo</code> lists the echo test application and then SCP81 instead, and
+no range receiver. The options <code>ipae</code> and <code>bip_echo</code> cannot be given together. See <a href="build-options.html">Build options</a>.</p>
+
+
+<h2 id="what-is-not-a-flag">What is not a flag</h2>
+<p>The settings of the card itself are in the image, set by <code>urdos-mkimage</code> and <code>urdos-build</code>: see the <a href="index.html">configuration
+overview</a>. The card's behaviour at run time is on <a href="runtime-settings.html">Run-time settings</a>. <code>urdos-host</code> has
+no configuration file and reads one environment variable, <code>URDOS_LINK_WAIT_FACTOR</code> (1 to 16, default 1), which
+lengthens every wait on the USB link; only the tests that load packages through the link set it.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-card" class="toc-link">The card</a>
+            <a href="#options-of-the-card" class="toc-link">Options of the card</a>
+            <a href="#the-mode" class="toc-link">The mode</a>
+            <a href="#the-stdin-language" class="toc-link toc-link-sub">The --stdin language</a>
+            <a href="#exit-codes" class="toc-link">Exit codes</a>
+            <a href="#the-toolkit-applications-of-the-build" class="toc-link">The toolkit applications of the build</a>
+            <a href="#what-is-not-a-flag" class="toc-link">What is not a flag</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

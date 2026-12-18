@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-20: The TCA test specification&#x27;s Concealed SUPI MSIN order — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-20-concealed-supi-msin-order.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-20: The TCA test specification&#x27;s Concealed SUPI MSIN order</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-20: The TCA test specification&#x27;s Concealed SUPI MSIN order</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation (from a test specification's expected value; the card follows the clauses it implements). <strong>Clauses</strong>: eUICC Profile Package:
+ Interoperable Format Test Specification v3.4 (the TCA test specification) test cases 8.2.12.10 step 8 (page 641), 8.2.12.11 step 8 (page 642),
+ 8.2.12.13 step 8 (page 645), 8.2.12.14 step 8 (page 646), against its 8.2.12.1 and 8.2.12.2 step 8 (pages 628, 630); TS 31.102 v19.5 clause 7.5.1.2
+ NOTE 2 (page 361); TS 33.501 v19.7 Annex C.3.1 (page 255); TS 24.501 v19.7 Figure 9.11.3.4.3a (page 902).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>In the SUCI 5G NSWO context of GET IDENTITY (P2 '02', TS 31.102 v19.5 clause 7.5.1.2), with an IMSI-based SUPI and
+protection scheme Profile A or Profile B, the card conceals the MSIN as packed BCD in the order of TS 24.501 Figure
+9.11.3.4.3a: MSIN digit 1 in bits 1 to 4 of the first octet, digit 2 in bits 5 to 8, '1111' after an odd last digit.
+For the MSIN 1943787656 of the test profiles the scheme input is '9134876765'H.</p>
+<p>Step 8 of test cases 8.2.12.10, 8.2.12.11, 8.2.12.13 and 8.2.12.14 has the test tool decrypt the received
+[Concealed SUPI] and check "if it equals to '1943787656'H": the MSIN digits in plain order, one digit to a nibble from
+the high nibble. No clause gives that coding. The card's answer differs from those four steps, and equals the value
+'9134876765'H that step 8 of 8.2.12.1 and 8.2.12.2 expects for the same MSIN in the SUCI context.</p>
+<h2 id="why">Why</h2>
+<p>TS 31.102 v19.5 clause 7.5.1.2 NOTE 2 (page 361): "As per TS 33.501 [105] Annex C.3.1, when the SUPI is of type IMSI,
+the subscription identifier part of the IMSI (i.e., MSIN) that is used to construct the scheme-input shall be coded as
+hexadecimal digits using packed BCD coding." TS 33.501 v19.7 Annex C.3.1 (page 255) completes it: "where the order of
+digits within an octet is same as the order of MSIN digits specified in Figure 9.11.3.4.3a of TS 24.501 [35]. If the
+MSIN is composed of an odd number of digits, then the bits 5 to 8 of final octet shall be coded as "1111"." A home
+network that deconceals the SUCI reads the MSIN in that order; a card that followed the four steps would give it a
+different MSIN. The card keeps the clauses' coding, and the test tool's four steps are an erratum.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/cmd_identity.c</code> (<code>calculate_nswo</code>: the scheme input is the SUPI's MSIN as <code>urdos_supi_from_imsi</code> packs it,
+<code>core/src/suci.c</code>), the same coding as the SUCI context. No switch.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Not configurable.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The terminal sends GET IDENTITY with P2 '02' (or '82') to the USIM; the answer is the SUCI in NAI format with the
+concealed MSIN in BCD order. The TCA test runner, <code>tools/tca_suci.py</code>, keeps the four steps in its table <code>ERRATA</code>
+(case, step, the test specification's page, the value as the step writes it, the value per the clauses above): on those
+steps it holds the card's answer to '9134876765'H, refuses to read a step whose written value is not the one the table
+records, and prints a line beginning <code>ERRATUM</code> for each step it held so.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Nothing on the card: the deviation is from the test specification's expected value, and the card's coding is the
+one of the SUCI context.</p>
+<h2 id="limits">Limits</h2>
+<p>A test tool that checks the four steps as written fails them on this card; the erratum is the runner's, not the
+document's.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tools/tca_suci.py --self-test</code> (each erratum's corrected value is its written digits in Figure 9.11.3.4.3a's order and
+the value of 8.2.12.1 and 8.2.12.2); <code>tests/test_tca_cases.py</code> (8.2.12.10, .11, .13 and .14 offline, each whole);
+<code>tools/tca_run.py --card</code> on the flash an RSP load wrote (each case whole); <code>tests/test_conf_nswo.c</code> (TS 31.122 7.3.4,
+the scheme outputs equal to <code>tests/suci_reference.py</code>'s).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

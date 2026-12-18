@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Card images — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/getting-started/images.html" data-ygg-open-sections="urdos-getting-started">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Getting started</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Card images</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Card images</h1>
+        <p class="page-lead mb-8">The card carries no profile of its own. A card image is made by the card's own code: <code>urdos-mkimage</code> runs the core's
+creation functions on a provisioning script, and the script is made from a profile package. For whole cards with
+identity, keys and the board file, use <a href="../configuration/urdos-build.html">urdos-build</a>, which runs the same pieces from
+one configuration file, on the command line or in a window of its own (<code>tools/urdos_build.py gui card.toml</code>):</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#by-hand-from-the-ts48-test-profile" class="toc-link">By hand, from the TS.48 test profile</a>
+            <a href="#a-flash-file-with-a-platform" class="toc-link">A flash file with a platform</a>
+            <a href="#asking-the-euicc-for-its-eid" class="toc-link">Asking the eUICC for its EID</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p><img alt="The image builder's window after a build" src="../assets/images/urdos-build-build.png" /></p>
+<h2 id="by-hand-from-the-ts48-test-profile">By hand, from the TS.48 test profile</h2>
+<div class="code-block"><pre><code>LIB=/path/to/specification-library              # the specification library
+PKG=&quot;$LIB/_assets/TS.48-v7.1/eSIM_GTP_SAIP2.3/TS48 V7.0 eSIM_GTP_SAIP2.3_NoBERTLV_NoRAMRFM.rename2der&quot;
+mkdir -p build/image
+python3 tests/saip_edit.py &quot;$PKG&quot; build/image/ts48-edited.der --without-os-files
+/path/to/pysim-venv/bin/python tools/upp2prov.py build/image/ts48-edited.der build/image/ts48.prov
+build/host/urdos-mkimage build/image/ts48.prov build/image/ts48.img
+</code></pre></div>
+<p><code>saip_edit.py</code> takes out of a copy the files of functions this build does not have (the copy is made at test time and
+never kept in the tree). <code>upp2prov.py</code> reads the package with pySim, writes the text script, refuses what it cannot carry
+over exactly and names the profile elements it leaves out. Keep these files under <code>build/</code>: nothing derived from a
+profile package is kept in the source tree.</p>
+<h2 id="a-flash-file-with-a-platform">A flash file with a platform</h2>
+<div class="code-block"><pre><code>build/host/urdos-mkimage [--slots &lt;n&gt;] --flash &lt;page&gt;:&lt;erase unit&gt;:&lt;units&gt;[:clear] &lt;script&gt; &lt;flash file&gt; [&lt;identity folder&gt;]
+</code></pre></div>
+<p>The geometry is in octets. The Pico 2's store is <code>256:4096:383</code> (383 sectors from <code>0x280000</code>). The workstation ciphers
+the pages (<a href="../register/ux-02-store-cipher-and-sealing.html">UX-02</a>); <code>:clear</code> makes a store without the cipher, as the
+board reads it. <code>--slots</code> sets the platform's profile slots, 2 to 64, default 16. The image's profile is slot 0,
+enabled.</p>
+<p>The identity folder holds the eUICC's key pair and certificate and the certificates it trusts
+(<a href="your-own-material.html">your own certificates</a>).
+<code>tools/euicc_identity.py</code> makes a key pair and certificate under the SGP.26 test EUM; <code>tools/identity_pack.py</code> packs the
+folder with the EUM and CI certificates you name (<code>--eum-nist</code>, <code>--eum-brp</code>, <code>--ci</code>), and takes <code>--isd-a-keys &lt;hex&gt;</code>
+(<a href="../register/ux-03-isd-a.html">UX-03</a>), <code>--fault-limit</code> (<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>) and
+<code>--sas</code>. The tests' identity is made at build time by <code>tools/test_identity.py</code>: UrdOS's own test key pair, marked as test
+keys in the source, under certificates signed with the SGP.26 test EUM key from <code>URDOS_SGP26_CERTS</code>. The SGP.26 test
+certificates and keys, and what is made from them (these certificates and the vector files of
+<code>tools/vectors/sgp26_vectors.py</code>), are not part of the source; a build without them skips the tests that need them and
+names them.</p>
+<h2 id="asking-the-euicc-for-its-eid">Asking the eUICC for its EID</h2>
+<p>A terminal declares its capabilities first (TERMINAL CAPABILITY, <code>80 AA</code>), selects the ISD-R by AID with P2 <code>00</code> and
+sends ES10 functions in STORE DATA (<code>80 E2</code>); the answer comes by GET RESPONSE:</p>
+<div class="code-block"><pre><code>build/host/urdos-host --flash build/image/ts48-383.flash --stdin
+on
+80AA000008A906830107840101
+00A4040010A0000005591010FFFFFFFF8900000100
+00C00000xx
+80E2910006BF3E035C015A
+00C00000xx
+</code></pre></div>
+<p>Each <code>xx</code> is the length the card's <code>61 xx</code> gave. <code>BF3E035C015A</code> is GetEuiccDataRequest for tag <code>5A</code>, the EID. Which ES10 functions answer depends on what TERMINAL
+CAPABILITY declared (tags <code>83</code> and <code>84</code>; <a href="../operation/euicc-defaults.html">the eUICC's defaults</a>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#by-hand-from-the-ts48-test-profile" class="toc-link">By hand, from the TS.48 test profile</a>
+            <a href="#a-flash-file-with-a-platform" class="toc-link">A flash file with a platform</a>
+            <a href="#asking-the-euicc-for-its-eid" class="toc-link">Asking the eUICC for its EID</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

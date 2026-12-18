@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-91: The encrypted Device Change data: what its plaintext is, and the Delete Notification made last — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-91-device-change-encrypted-data.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-91: The encrypted Device Change data: what its plaintext is, and the Delete Notification made last</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-91: The encrypted Device Change data: what its plaintext is, and the Delete Notification made last</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (readings where the clauses leave the card's behaviour open). <strong>Decision</strong>: none.
+<strong>Clauses</strong>: SGP.22 v3.1 clauses 2.6.4.2, 2.6.4.4, 3.11.1 (step 3a), 5.5.1 (ControlRefTemplate), 5.7.26, 5.7.27.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The card takes the encrypted Device Change data of SGP.22 v3.1 (encryptedDeviceChangeDataSupport). PrepareDeviceChange
+makes a one-time key pair on the curve of CERT.DPauth.SIG, keeps otSK.EUICC.KAeac with the RSP Session and returns
+otPK.EUICC.KAeac as eacEuiccOtpk ('5F49') in euiccSigned3, under euiccSignature3. VerifyDeviceChange, when
+deviceChangeResponse is encryptedDeviceChangeData, verifies the Control Reference Template (keyType '88', keyLen '10',
+else unsupportedCrtValues), derives S-ENC, S-MAC and the initial MAC chaining value from otPK.DP.KAeac and its own
+otSK.EUICC.KAeac as clause 2.6.4.2 has it (SharedInfo the key type, the key length, the hostId with its length and the EID
+with its length), and unprotects each '87' of sequenceOf87 in its order as a Command TLV of clause 2.6.4.4 (the counter
+from 1, the MAC chained). Any failure there is invalidData. The plaintexts, put one behind the other, are the
+DeviceChangeData, which the card then handles as it handles DeviceChangeData sent in clear, and returns in
+verifyDeviceChangeOk.</p>
+<p>Two points the clauses leave open are decided here:</p>
+<ol>
+<li><strong>What the plaintext is.</strong> Clause 3.11.1 step 3a has the SM-DP+ protect "the deviceChangeData TLVs"; clause 5.7.27 says
+   sequenceOf87 "contains protected TLV of DeviceChangeData". Neither names the tag. The card takes three forms, which
+   cannot be mistaken for one another since each begins with its own tag: the TLV of the alternative deviceChangeData [0]
+   (<code>A0</code>), the TLV of the type DeviceChangeData (<code>30</code>), or the members alone, which begin with the iccid (<code>5A</code>). A
+   plaintext of any other form, or whose members are not DeviceChangeData's, is invalidData.</li>
+<li><strong>The Delete Notification for Device Change.</strong> With deleteOldProfile, deleteNotificationForDcSupport and
+   notificationAddress, the card "SHALL create the Delete Notification matching with notificationAddress as the last
+   Notification" (clause 5.7.27). It makes the Delete Notifications of the profile's notificationConfigurationInfo first,
+   and then one Delete Notification to notificationAddress, the last. An entry of the configuration with that same address
+   is not made in its own place, so the address gets one Delete Notification. "Matching with notificationAddress" is read
+   as the Delete Notification addressed to it, and it is made whether or not the profile's notificationConfigurationInfo
+   names the address: the SM-DP+ that sends deleteNotificationForDcSupport asks for it by that flag. Without the flag the
+   Delete Notifications are those of the configuration, in its order, as for any deletion.</li>
+</ol>
+<h2 id="why">Why</h2>
+<p>The SM-DP+'s side and the card's have to agree on the plaintext, and the pages give no tag for it. Each of the three
+forms is a fair reading of the words, and taking all three costs nothing, since a wrong plaintext is still refused: its
+members are decoded as DeviceChangeData. For the Notification, the NOTE of clause 5.7.27 gives the reason for "last" ("it
+is not defined how many Notifications an eUICC is capable to store"); one Notification to the address is what the SM-DP+
+that asked for it needs, and two to one address would be sent twice.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/rsp_session.c</code>: <code>urdos_rsp_prepare_device_change</code> (the key pair by <code>urdos_rsp_one_time_key</code>, the session's
+<code>ot_private</code> and <code>ot_public</code>), <code>urdos_rsp_verify_device_change</code>, <code>dc_decrypted</code> (the plaintext in the ISD-R's work buffer,
+its members moved into the request buffer, decoded there), <code>urdos_rsp_dc_unprotect</code> (the template, the key agreement by
+<code>urdos_rsp_ecka</code>, the BSP of <code>core/src/bsp.c</code>), <code>dc_members</code> (the three forms). <code>core/src/es10_v3.c</code>:
+<code>urdos_es10_v3_signed_decode</code> (EncryptedDeviceChangeData: a member that is not the type is <code>6A 80</code>, a segment of another
+tag than <code>87</code> among them), <code>urdos_es10_v3_device_change_data_decode</code>. <code>core/src/es10_rsp.c</code>:
+<code>urdos_es10_v3_prepare_dc_ok_begin</code> (eacEuiccOtpk). <code>core/src/notify.c</code>: <code>urdos_notify_generate_last</code>. In every build that
+has the ISD-R; no switch. otSK.EUICC.KAeac is RAM only and goes with the session (<code>urdos_rsp_end</code>); a
+profileNotInDisabledState keeps the session, and the key with it, for the retry clause 5.7.27 allows.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Not configurable.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By an LPAd of SGP.22 v3.1 in a Device Change: ES10b.PrepareDeviceChange, ES9+.ConfirmDeviceChange, then
+ES10b.VerifyDeviceChange with the SM-DP+'s smdpSigned5 and smdpSignature5. The SM-DP+ chooses whether to encrypt.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>What VerifyDeviceChange changes with clear data: with deleteOldProfile the disabled profile is deleted and its Delete
+Notifications are made. The key pair is never stored in the flash. A failure of the encrypted data changes nothing.</p>
+<h2 id="limits">Limits</h2>
+<p>The plaintext of sequenceOf87 is at most 1012 octets, the room the ISD-R's work buffer leaves behind one segment of 1020;
+the request is at most 1536 octets. SM4 (keyType '89') is unsupportedCrtValues: the card has no SM2 curve. The card does
+not set deviceChangeSupport or encryptedDeviceChangeDataSupport, bits of SGP.22 v3.1's EuiccRspCapability, while it
+declares SGP.22 v2.7.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_rsp_v3.c</code> <code>test_dc_encrypted</code>: 28 requests of <code>tools/vectors/dc_encrypted.py</code> (each segment made by pySim's
+server side, <code>pySim/esim/bsp.py</code>, and by the text model of <code>tools/vectors/bsp.py</code>, each request read and written again by
+asn1tools with pySim's module of v3.1), each through the codec and <code>urdos_rsp_dc_unprotect</code>: the three forms, two segments,
+brainpoolP256r1, a hostId of 16 octets, a plaintext of 1007 octets, keyType SM4 and keyLen 32 (unsupportedCrtValues), a
+MAC changed, segments swapped or missing, segments of tag <code>86</code> and <code>88</code> (<code>6A 80</code>, and invalidData by the function's own
+check), no segment, otPK.DP.KAeac not a point or on the other curve, keys of another EID, a padding without its <code>80</code>, a
+segment over 1020 octets, a plaintext over the room, a hostId of 17 octets or of none (<code>6A 80</code>). Ten of them through PrepareDeviceChange and VerifyDeviceChange in a
+session (eacEuiccOtpk the session's own point, the answer, the profile deleted or kept, the Delete Notifications in their
+order with the one to notificationAddress last and once, also on a profile without notificationConfigurationInfo; without
+deleteNotificationForDcSupport, the configuration's order; no plaintext left in the ISD-R's work buffer); euiccSigned3's octets with eacEuiccOtpk; noSession. The meson
+test <code>dc vectors</code> makes the vectors again and compares them with the file.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

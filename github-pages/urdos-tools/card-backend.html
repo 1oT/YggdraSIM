@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UrdOS as a Card Backend — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/card-backend.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UrdOS as a Card Backend</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UrdOS as a Card Backend</h1>
+        <p class="page-lead mb-8">UrdOS comes with a YggdraSIM plugin that adds a third card backend, <code>urdos</code>,
+beside <code>reader</code> and <code>sim</code>. It is chosen and switched as the other two are, so
+the same shell, GUI page or MCP tool runs against a physical card, the Python
+simulator or UrdOS without a change. The plugin also adds a module to the GUI
+Command Center and an entry to the launcher's main menu, from which the
+virtual card's image and life are managed.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-the-plugin-does" class="toc-link">What the plugin does</a>
+            <a href="#install" class="toc-link">Install</a>
+            <a href="#make-the-cards-image" class="toc-link">Make the card&#x27;s image</a>
+            <a href="#choose-the-backend" class="toc-link">Choose the backend</a>
+            <a href="#the-command-language" class="toc-link">The command language</a>
+            <a href="#working-with-shells" class="toc-link">Working with shells</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>The plugin is UrdOS's code. It lives in the UrdOS repository under
+<code>integrations/yggdrasim/urdos/</code> and uses the card backend capability of
+YggdraSIM's <a href="../internals/plugin-contract.html#card-backends">plugin contract</a>.</p>
+<h2 id="what-the-plugin-does">What the plugin does</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Part</th>
+<th>What it gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Card backend <code>urdos</code></td>
+<td>every card connection of YggdraSIM reaches the UrdOS card, whatever reader it names; the reader list shows one reader, <code>UrdOS Card</code></td>
+</tr>
+<tr>
+<td>Launcher entry <code>U</code></td>
+<td>"UrdOS card - image, life and backend": a prompt on the plugin's command language</td>
+</tr>
+<tr>
+<td>GUI module "UrdOS card"</td>
+<td>the same command language as actions, a command line, a status pill and the card's log</td>
+</tr>
+<tr>
+<td>The card's life</td>
+<td>an image built by <code>urdos-build</code>, start, stop, reset, factory reset, snapshot and restore of the card's store file</td>
+</tr>
+</tbody>
+</table></div>
+<p>The card is always <code>urdos-host</code>, the workstation card of UrdOS, in one of three
+modes:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Mode</th>
+<th><code>urdos-host</code> is started as</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>process</code> (the default)</td>
+<td><code>urdos-host --flash &lt;store&gt; --stdin</code></td>
+<td>APDUs go over a pipe to the child process; no <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr>, no system file, no root</td>
+</tr>
+<tr>
+<td><code>vpcd</code></td>
+<td><code>urdos-host --flash &lt;store&gt; --vpcd [host[:port]] --stay</code></td>
+<td>the card behind the virtual reader for tools outside this process; the plugin reaches it through <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> by the reader's name (default <code>Virtual PCD 00 00</code>)</td>
+</tr>
+<tr>
+<td><code>usb</code></td>
+<td><code>urdos-host --link &lt;device&gt; --stdin</code></td>
+<td>the card on a Pico 2 at the end of the USB link; the store is on the board, so snapshot, restore and factory reset are refused</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>SET t1 on</code> adds <code>--t1</code> in the first two modes: the card offers T=1 in its
+<abbr title="Answer To Reset">ATR</abbr>. The flags themselves are on UrdOS's
+<a href="../urdos/configuration/host-flags.html">urdos-host flags</a> page.</p>
+<h2 id="install">Install</h2>
+<ol>
+<li>
+<p>Build UrdOS, so that <code>build/host/urdos-host</code> and <code>build/host/urdos-mkimage</code>
+   exist in its tree. See UrdOS's <a href="../urdos/getting-started/index.html">Getting started</a>.</p>
+</li>
+<li>
+<p>Link the plugin folder into the runtime root's <code>plugins/</code> folder. A link,
+   not a copy: the plugin finds the UrdOS tree it came from through it.</p>
+<div class="code-block"><pre><code>ln -s &lt;urdos tree&gt;/integrations/yggdrasim/urdos &lt;runtime root&gt;/plugins/urdos
+</code></pre></div>
+<p>In a source checkout the runtime root is the checkout itself; see
+<a href="../reference/runtime-root.html">Runtime Root</a>. <code>URDOS_TREE</code> names another
+UrdOS tree if the link cannot be followed back.</p>
+</li>
+<li>
+<p>Allow plugins for the session:</p>
+<div class="code-block"><pre><code>export YGGDRASIM_ALLOW_PLUGINS=1
+</code></pre></div>
+<p>The loader's one-line note on standard error names <code>urdos/</code> among the
+plugins it loaded.</p>
+</li>
+</ol>
+<h2 id="make-the-cards-image">Make the card's image</h2>
+<p>The plugin's card runs on a store file that <code>urdos-build</code> makes from one
+configuration file. The configuration (its <code>[board] target</code> is <code>workstation</code>
+for this card) is described on UrdOS's <a href="../urdos/configuration/urdos-build.html">urdos-build</a> page; every
+certificate and key it names is a file you supply, from test material only.</p>
+<p>In the launcher, press <code>U</code>, then:</p>
+<div class="code-block"><pre><code>urdos&gt; SET config &lt;path&gt;/card.toml
+urdos&gt; CHECK
+urdos&gt; BUILD
+urdos&gt; START
+urdos&gt; STATUS
+</code></pre></div>
+<p><code>CHECK</code> lists every refusal with its place and clause. <code>BUILD</code> writes the
+store and keeps a pristine copy beside it for <code>FACTORY-RESET</code>; no board file
+is written. <code>BUILDER</code> opens <code>urdos-build</code>'s own window on <code>127.0.0.1</code> instead.</p>
+<p>The plugin keeps its settings, the store and the snapshots under
+<code>Workspace/urdos/</code> of the runtime root, or under <code>URDOS_YGGDRASIM_STATE</code> when
+that is set. The store's default name is <code>card/store.flash</code> there; <code>SET store</code>
+names another file.</p>
+<h2 id="choose-the-backend">Choose the backend</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Surface</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Command line</td>
+<td><code>yggdrasim --card-backend urdos</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>YGGDRASIM_CARD_BACKEND=urdos</code></td>
+</tr>
+<tr>
+<td>Launcher</td>
+<td><code>[C] Card Backend / Simulator Settings</code>, then the <code>P</code> key of "Use UrdOS (plugin backend urdos)"</td>
+</tr>
+<tr>
+<td>UrdOS module</td>
+<td><code>BACKEND urdos</code> (or <code>sim</code>, <code>reader</code>); the choice is saved as the launcher saves it</td>
+</tr>
+<tr>
+<td>GUI</td>
+<td>the top-bar card backend switch</td>
+</tr>
+</tbody>
+</table></div>
+<p>The plugin starts the card when the first connection asks for it. Choosing
+another backend stops the card's process and leaves its store as it is.</p>
+<h2 id="the-command-language">The command language</h2>
+<p>The launcher entry and the GUI module run the same lines. <code>HELP</code> lists them.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>STATUS</code></td>
+<td>mode, process, power, open handles, store, snapshots, the active backend</td>
+</tr>
+<tr>
+<td><code>SET [&lt;name&gt; &lt;value&gt;]</code></td>
+<td>show or change a setting: <code>mode</code>, <code>config</code>, <code>store</code>, <code>host</code>, <code>mkimage</code>, <code>vpcd</code>, <code>vpcd_reader</code>, <code>device</code>, <code>t1</code></td>
+</tr>
+<tr>
+<td><code>START</code>, <code>STOP</code></td>
+<td>start <code>urdos-host</code> in the mode set; stop it by its own process</td>
+</tr>
+<tr>
+<td><code>RESET</code></td>
+<td>a warm reset; the new <abbr title="Answer To Reset">ATR</abbr></td>
+</tr>
+<tr>
+<td><code>FACTORY-RESET</code></td>
+<td>the pristine image written back over the store</td>
+</tr>
+<tr>
+<td><code>SNAPSHOT &lt;name&gt;</code>, <code>RESTORE &lt;name&gt;</code>, <code>SNAPSHOTS</code></td>
+<td>copies of the store file, taken between two commands</td>
+</tr>
+<tr>
+<td><code>CHECK [&lt;config&gt;]</code>, <code>BUILD [&lt;config&gt;]</code>, <code>INSPECT [&lt;file&gt;]</code>, <code>BUILDER [STOP]</code></td>
+<td><code>urdos-build</code>'s check, build, view of a file, and its window</td>
+</tr>
+<tr>
+<td><code>BACKEND [&lt;name&gt;]</code></td>
+<td>show YggdraSIM's card backend, or switch it to <code>urdos</code>, <code>sim</code> or <code>reader</code></td>
+</tr>
+<tr>
+<td><code>APDU &lt;hex&gt;</code></td>
+<td>one command <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> on a handle of its own</td>
+</tr>
+</tbody>
+</table></div>
+<p>A setting changed while the card runs takes effect after <code>STOP</code> and <code>START</code>.</p>
+<h2 id="working-with-shells">Working with shells</h2>
+<p>With the backend selected, a shell that opens its card through YggdraSIM's
+card connection reaches the UrdOS card without a reader name. For example,
+the <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> admin shell, with the ISD-A's key set of the image's configuration
+in its <code>keys.ini</code> (<a href="scp03-administration.html"><abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> Administration</a>):</p>
+<div class="code-block"><pre><code>python -m SCP03 --cmd &quot;AUTH-SD; APPS; LOGOUT; MANAGE-PROFILE; EXIT&quot;
+</code></pre></div>
+<p>The shell reports <code>CONNECTED (UrdOS)</code>; <code>AUTH-SD</code> opens an <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> session to
+the ISD-A, and <code>MANAGE-PROFILE</code> reads the <abbr title="Embedded UICC">eUICC</abbr>'s <abbr title="eUICC Identifier">EID</abbr>.</p>
+<p>The handles of one process share the card: the first one powers it on, the
+last one to close powers it off, and a second handle never resets the card
+under the first.</p>
+<div class="admonition warning">
+<p class="admonition-title">One process per store in process mode</p>
+<p>In <code>process</code> mode the card is a child of the YggdraSIM process that opened
+it. Two YggdraSIM processes started at once (a shell in one terminal, the
+GUI in another) each start their own <code>urdos-host</code> on the same store file.
+Run one at a time, or switch to <code>vpcd</code> mode, where one <code>urdos-host</code> behind
+the virtual reader serves every process.</p>
+</div>
+<p><code>URDOS_YGGDRASIM_TRACE=&lt;file&gt;</code> appends every command and answer the plugin
+passes, in hex, one exchange a line.</p>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../internals/plugin-contract.html#card-backends">Plugin Contract: card backends</a></li>
+<li><a href="../reference/runtime-root.html">Runtime Root</a></li>
+<li><a href="virtual-reader.html">Virtual Reader</a></li>
+<li>UrdOS: <a href="../urdos/getting-started/workstation-card.html">the workstation card</a>, <a href="../urdos/configuration/urdos-build.html">urdos-build</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-the-plugin-does" class="toc-link">What the plugin does</a>
+            <a href="#install" class="toc-link">Install</a>
+            <a href="#make-the-cards-image" class="toc-link">Make the card&#x27;s image</a>
+            <a href="#choose-the-backend" class="toc-link">Choose the backend</a>
+            <a href="#the-command-language" class="toc-link">The command language</a>
+            <a href="#working-with-shells" class="toc-link">Working with shells</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

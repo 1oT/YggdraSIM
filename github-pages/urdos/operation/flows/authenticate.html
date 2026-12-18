@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: AUTHENTICATE and GET IDENTITY — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/authenticate.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: AUTHENTICATE and GET IDENTITY</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: AUTHENTICATE and GET IDENTITY</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: the terminal, with the USIM (or ISIM, or HPSIM) selected and activated and its PIN verified where the
+PIN is enabled. <strong>Clauses</strong>: TS 102 221 v18.4 clause 11.1.16; TS 31.102 v19.5 clauses 7.1 (AUTHENTICATE, Tables 7.1.2-1
+and 7.1.2-2), 7.3 (its status words), 7.5 (GET IDENTITY); TS 31.103 v19 clause 7.1 (ISIM); TS 33.102 (Milenage and the
+sequence numbers), TS 35.231 (Tuak), TS 33.220 (GBA), TS 33.501 Annex C (SUCI); TCA eUICC Profile Package v3.4.1
+clauses 8.4.2 (the AKA parameters and the mapping) and 12.2 (SUCI). The status words come from Table 10.16 and, beside
+it, the list of TS 31.102 clause 7.3.2 (<code>9862</code>, <code>9864</code>, <code>9865</code>, <code>9866</code>, <code>9867</code>), which the tests hold separately</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#authenticate" class="toc-link">AUTHENTICATE</a>
+            <a href="#get-identity" class="toc-link">GET IDENTITY</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>.</p>
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant U as USIM
+    T-&gt;&gt;C: 00 A4 04 04 Lc USIM AID
+    C--&gt;&gt;T: 61 XX
+    T-&gt;&gt;C: 00 88 00 81 22 10 RAND 10 AUTN (3G context)
+    C-&gt;&gt;U: count, resolve the AKA parameters, run Milenage or Tuak
+    alt AUTN accepted
+        U--&gt;&gt;C: RES, CK, IK (Kc with service 27)
+        C--&gt;&gt;T: 61 XX, then DB RES CK IK [Kc], 90 00
+    else sequence number out of range
+        C--&gt;&gt;T: 61 XX, then DC AUTS, 90 00
+    else MAC wrong
+        C--&gt;&gt;T: 98 62
+    end
+    T-&gt;&gt;C: 80 78 00 01 00 (GET IDENTITY, SUCI)
+    C--&gt;&gt;T: 61 XX, then A1 SUCI, 90 00</code></pre>
+<h2 id="authenticate">AUTHENTICATE</h2>
+<p><code>00 88 00 P2</code>: P1 <code>00</code>; P2 <code>8X</code> with the context in b3 to b1 .
+The contexts are one table :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>P2</th>
+<th>Application</th>
+<th>Context</th>
+<th>Data</th>
+<th>Answer</th>
+<th>Supported when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>80</code></td>
+<td>USIM</td>
+<td>GSM</td>
+<td><code>10</code> RAND</td>
+<td>SRES, Kc</td>
+<td>EF.UST service 38</td>
+</tr>
+<tr>
+<td><code>81</code></td>
+<td>USIM</td>
+<td>3G (also what a terminal sends for EPS AKA and 5G AKA; the card has no context of its own for them)</td>
+<td><code>10</code> RAND <code>10</code> AUTN</td>
+<td><code>DB</code> RES CK IK [Kc], or <code>DC</code> AUTS</td>
+<td>always</td>
+</tr>
+<tr>
+<td><code>82</code></td>
+<td>USIM</td>
+<td>VGCS/VBS</td>
+<td></td>
+<td></td>
+<td>never in this build (<code>9864</code>)</td>
+</tr>
+<tr>
+<td><code>84</code></td>
+<td>USIM</td>
+<td>GBA (bootstrapping or NAF derivation)</td>
+<td><code>DD</code> RAND AUTN, or <code>DE</code> NAF_ID IMPI</td>
+<td><code>DB</code> RES, or <code>DB</code> Ks_ext_NAF</td>
+<td>EF.UST service 68</td>
+</tr>
+<tr>
+<td><code>81</code></td>
+<td>ISIM</td>
+<td>IMS AKA</td>
+<td>as the USIM's 3G</td>
+<td>as the USIM's 3G, no Kc</td>
+<td>always</td>
+</tr>
+<tr>
+<td><code>82</code></td>
+<td>ISIM</td>
+<td>HTTP Digest</td>
+<td></td>
+<td></td>
+<td>never (<code>9864</code>)</td>
+</tr>
+<tr>
+<td><code>84</code></td>
+<td>ISIM</td>
+<td>GBA</td>
+<td>as the USIM's</td>
+<td></td>
+<td>EF.IST service 2</td>
+</tr>
+</tbody>
+</table></div>
+<p>The odd instruction <code>00 89</code> carries MBMS (<code>85</code>, EF.UST service 69: MSK Update, MTK Generation, MSK Deletion and MUK Deletion
+Mode, <a href="../../register/ud-13-mbms-security-context.html">UD-13</a>) and Local Key Establishment (<code>86</code>, USIM and ISIM) in chained blocks</p>
+
+<p>; the HPSIM has no odd instruction (<code>6D00</code>).</p>
+<p>What the card does, in order: checks P1 and P2; requires an application that runs AUTHENTICATE as the current ADF</p>
+
+<p>; checks the context against the services and the build's
+functions ; checks the data's shape; requires the user
+verification; counts the command against the profile's authCounterMax (TCA clause 8.4.2), refusing at the limit</p>
+
+<p>; resolves the parameters, the application's own or through a
+mapping to another application's; runs the algorithm. Milenage and Tuak both run with the profile's sequence number
+options; an accepted SQN is written before the answer . A sync failure
+answers <code>DC</code> and AUTS with <code>90 00</code> ; success answers <code>DB</code> with RES,
+CK, IK and, on a USIM with service 27, Kc . On T=0 the answer
+comes as <code>61 XX</code> and GET RESPONSE.</p>
+<p>A GBA bootstrapping keeps Ks and writes RAND into EF.GBABP ; a NAF derivation answers Ks_ext_NAF from the
+Ks kept. On a current DF EAP the command is TS 102 310's EAP Authenticate instead.</p>
+<h2 id="get-identity">GET IDENTITY</h2>
+<p><code>80 78 00 P2</code>: P2 <code>01</code> (or <code>81</code>) SUCI, <code>02</code> (or <code>82</code>) SUCI for 5G NSWO </p>
+
+<p>. It needs the USIM in use and verified, EF.UST services 124
+and 125 (the USIM calculates), and service 142 for NSWO. The card reads EF.IMSI, EF.AD, the Routing Indicator and
+EF.SUCI_Calc_Info, picks the scheme (null, profile A, profile B, or the hybrid scheme <code>0xC</code> of
+<a href="../../register/ux-14-hybrid-suci.html">UX-14</a>, off by default, in a build that switches it on), and answers the SUCI in tag <code>A1</code></p>
+
+<p>. A USIM whose SUPI is a NAI (service 130) answers the SUCI in NAI format.
+The ephemeral key comes from <code>urdos_card_random</code>, so the seed is replaced in the command's transaction.</p>
+<h2 id="status-words">Status words</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6A86</code></td>
+<td>P1 not <code>00</code>, P2 not <code>8X</code>, a context RFU for the application</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6985</code></td>
+<td>no ADF that runs AUTHENTICATE, or the USAT pairing (service 102) not done; GBA NAF with no key</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>9864</code></td>
+<td>context not supported by the services or the build</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6700</code></td>
+<td>data not shaped as the context asks</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6982</code></td>
+<td>user verification not done</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6A88</code></td>
+<td>no AKA parameters for the ADF; GBA files absent</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6F00</code></td>
+<td>authCounterMax reached, the mapping does not resolve, or the algorithm cannot run</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>9862</code></td>
+<td>MAC failure</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>9866</code> (USIM), <code>6F00</code> (ISIM)</td>
+<td>GBA: no room in EF.GBANL</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE</td>
+<td><code>6581</code></td>
+<td>the counter or the GBA data could not be written</td>
+<td></td>
+</tr>
+<tr>
+<td>AUTHENTICATE odd</td>
+<td><code>63F1</code>, <code>62F3</code>, <code>62F1</code></td>
+<td>more blocks expected, response available, more data</td>
+<td></td>
+</tr>
+<tr>
+<td>GET IDENTITY</td>
+<td><code>6A86</code></td>
+<td>P1 not <code>00</code>, context not in Table 7.5.2-1</td>
+<td></td>
+</tr>
+<tr>
+<td>GET IDENTITY</td>
+<td><code>6985</code></td>
+<td>USIM not in use, services 124 and 125 (and 142 for NSWO) not available</td>
+<td></td>
+</tr>
+<tr>
+<td>GET IDENTITY</td>
+<td><code>6982</code></td>
+<td>user verification not done</td>
+<td></td>
+</tr>
+<tr>
+<td>GET IDENTITY</td>
+<td><code>6A81</code></td>
+<td>a context the build does not have</td>
+<td></td>
+</tr>
+<tr>
+<td>GET IDENTITY</td>
+<td><code>6A88</code></td>
+<td>IMSI, MNC length, Routing Indicator or scheme data not configured</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>the accepted SQN in the profile's SQN array; the authentication counter; GBA's Ks and RAND (EF.GBABP), EF.GBANL; the random generator's next seed after GET IDENTITY</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>an odd AUTHENTICATE's chain, cleared at a reset </td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_aka.c</code> <code>test_authenticate</code>, <code>test_objects</code></td>
+<td>the 3G and GSM contexts, the parameters</td>
+</tr>
+<tr>
+<td><code>tests/test_aka_milenage.c</code> <code>test_options</code>, <code>test_counter</code>; <code>tests/test_milenage.c</code></td>
+<td>Milenage with the test sets of its specification</td>
+</tr>
+<tr>
+<td><code>tests/test_aka_tuak.c</code> <code>test_known_answers</code>, <code>test_profile_rules</code></td>
+<td>Tuak with its test sets</td>
+</tr>
+<tr>
+<td><code>tests/test_aka_resync.c</code> <code>test_resync_cases</code></td>
+<td>sync failure and AUTS</td>
+</tr>
+<tr>
+<td><code>tests/test_auth_contexts.c</code> <code>test_context_table</code>, <code>test_gba_vectors</code>, <code>test_gba_refusals</code>, <code>test_odd_instruction</code></td>
+<td>the context table, GBA, the odd instruction</td>
+</tr>
+<tr>
+<td><code>tests/test_lke.c</code> <code>test_lke_cases</code>, <code>test_lke_refusals</code></td>
+<td>Local Key Establishment</td>
+</tr>
+<tr>
+<td><code>tests/test_identity.c</code> <code>test_null_scheme</code>, <code>test_conditions</code>, <code>test_not_configured</code>, <code>test_ephemeral</code>, <code>test_nai</code></td>
+<td>GET IDENTITY</td>
+</tr>
+<tr>
+<td><code>tests/test_suci.c</code> <code>test_schemes</code>, <code>test_imsi</code>; <code>tests/test_suci_hybrid.c</code> <code>test_on_card</code></td>
+<td>SUCI schemes and scheme <code>0xC</code></td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#authenticate" class="toc-link">AUTHENTICATE</a>
+            <a href="#get-identity" class="toc-link">GET IDENTITY</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

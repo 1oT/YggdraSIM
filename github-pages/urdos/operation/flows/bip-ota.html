@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: SMS-PP download, SCP80, PUSH and CAT_TP — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/bip-ota.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: SMS-PP download, SCP80, PUSH and CAT_TP</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: SMS-PP download, SCP80, PUSH and CAT_TP</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: a server's short message of class 2 with PID <code>7F</code>, delivered by the terminal as ENVELOPE SMS-PP
+download. <strong>Clauses</strong>: TS 31.111 v19.4 clause 7.1.1 (SMS-PP data download); TS 31.115 v19 (the secured packet over
+SMS, the Proof of Receipt); TS 102 225 v19 (the Command and Response Packet, the counters, Table 5 status codes); TS 102
+226 v19 (remote management, clause 9 PUSH and the BIP agent, Table 9.1); TS 102 127 v15.0.0 (CAT_TP); TS 102 223 v18.3
+clause 6.4.27 onward (OPEN CHANNEL and the channel commands). The HTTP administration session that SMS-PP can trigger is
+on <a href="http-admin.html">its own page</a>; what a script does with files and applications is on <a href="rfm-ram.html">RFM and RAM</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#the-envelope-and-the-command-packet" class="toc-link">The ENVELOPE and the Command Packet</a>
+            <a href="#the-proof-of-receipt" class="toc-link">The Proof of Receipt</a>
+            <a href="#push-and-cat_tp" class="toc-link">PUSH and CAT_TP</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant R as Receiver (RFM instance, MNO-SD, ISD-R)
+    T-&gt;&gt;C: 80 C2 00 00 Lc D1 .. 06 address 0B SMS-DELIVER (PID 7F, DCS class 2, UDH 70 00)
+    Note over C: header, TAR, keys, MSL, counter, CC, decipher
+    C-&gt;&gt;R: the script (compact or expanded)
+    R--&gt;&gt;C: number of commands run, last status, its data
+    alt PoR in the RP-ACK (at most 128 octets)
+        C--&gt;&gt;T: 61 XX, then 02 71 00 .. PoR, 90 00
+    else PoR by SMS-SUBMIT, or response over 128 octets
+        C--&gt;&gt;T: 91 LL (RP-ACK says 0B where a PoR was due)
+        T-&gt;&gt;C: 80 12 00 00 LL (FETCH)
+        C--&gt;&gt;T: D0 .. SEND SHORT MESSAGE .. 90 00
+        T-&gt;&gt;C: 80 14 .. TERMINAL RESPONSE
+        C--&gt;&gt;T: 90 00
+    else no PoR asked, or an error that is never answered
+        C--&gt;&gt;T: 90 00
+    end</code></pre>
+<h2 id="the-envelope-and-the-command-packet">The ENVELOPE and the Command Packet</h2>
+<p><code>80 C2 00 00</code> Lc with tag <code>D1</code>: the card reads the Address (<code>06</code>) and the SMS TPDU (<code>0B</code>)</p>
+
+<p>. It takes only PID <code>7F</code> with a class 2 DCS</p>
+
+<p>, a user data header with IEI <code>70</code> (Command Packet) or <code>71</code> (a Response
+Packet to a packet the card sent) , and concatenation with IEI <code>00</code> or <code>08</code> up to
+5 segments . Each segment but the last is answered <code>90 00</code>.</p>
+<p>The Command Packet header (TS 31.115 v19 Table 1): CPL, CHL, SPI1, SPI2, KIc, KID, TAR, CNTR, PCNTR, RC/CC/DS. The card's
+checks, in order :</p>
+<ol>
+<li>A header that does not read, a DS checksum, or a reserved PoR coding: discarded.</li>
+<li>Response security inconsistent with the command's (clause 5.1.1); a PoR asked without a CC: discarded.</li>
+<li>The receiver by TAR, in this order: the build's list, range receivers, the ISD-R at <code>000001</code> (only with ISD-R key
+   sets in the image, <a href="../../register/ux-12-isd-r-key-sets.html">UX-12</a>), an RFM instance of the profile, the LwM2M
+   application <code>B20203</code>, the SCWS <code>B20101</code>, a toolkit applet's TAR, then the MNO-SD at its TARs. No receiver: discarded,
+   never answered.</li>
+<li>AES only, key versions 1 to 15, both versions alike; a counter mode <code>10</code> or <code>11</code> with a CC or ciphering.</li>
+<li>The receiver's minimum security level, from its MSL's Minimum SPI1 .</li>
+<li>The keys, the CC, deciphering, then the counter : at or below the stored
+   value <code>02</code>, not exactly one higher when SPI1 asks it <code>03</code>, the stored value at its maximum <code>04</code>. Counters are kept per
+   security domain, key version and TAR (<a href="../../register/ud-03-ota-counters-per-tar.html">UD-03</a>).</li>
+</ol>
+<h2 id="the-proof-of-receipt">The Proof of Receipt</h2>
+<p>The PoR follows SPI2: none, on error only, or always . It goes in the RP-ACK when it
+fits 128 octets ; when SPI2 asks for SMS-SUBMIT, or it does not fit, the card
+owes a SEND SHORT MESSAGE, in one SM or concatenated, and an RP-ACK PoR then carries status <code>0B</code>. It is ciphered only
+when SPI2 asks and the command was ciphered with a CC. While a PoR or an action of the last packet is owed, every new
+SMS-PP, Cell Broadcast or USSD download answers <code>9300</code> .</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>PoR status (TS 102 225 v19 Table 5)</th>
+<th>Sent</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>00</code> PoR OK, <code>02</code> CNTR low, <code>03</code> CNTR high, <code>04</code> CNTR blocked, <code>07</code> insufficient memory, <code>0A</code> insufficient security level, <code>0B</code> response by SMS-SUBMIT</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>01</code> RC/CC/DS failed, <code>05</code> ciphering error, <code>06</code> unidentified security error, <code>09</code> TAR unknown</td>
+<td>never over SMS-PP: the sender is not authenticated</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="push-and-cat_tp">PUSH and CAT_TP</h2>
+<p>PUSH (<code>80 EC 01</code> P2, TS 102 226 v19 Table 9.1) is a command inside a script to the MNO-SD or a domain (not an RFM instance, not the ISD-R) . The BIP agent that carries it out is in every default build, so a PUSH is carried out and its Proof of Receipt sent
+(<a href="../../register/ux-27-bip-agent-and-event-list.html">UX-27</a>). A build that leaves the agent out answers <code>6D00</code>, an instruction the session does not know</p>
+
+<p>. P2 <code>01</code> asks a BIP channel, <code>02</code> a CAT_TP link on it, <code>03</code> a TCP connection, <code>04</code> the identification .</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant S as Server (over SMS)
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant B as BIP agent
+    S-&gt;&gt;T: SMS-PP with a script: 80 EC 01 01 (PUSH, open BIP channel)
+    T-&gt;&gt;C: ENVELOPE D1 ..
+    C-&gt;&gt;B: urdos_bip_push
+    C--&gt;&gt;T: 91 LL (the PoR waits for the agent)
+    T-&gt;&gt;C: FETCH
+    C--&gt;&gt;T: OPEN CHANNEL (bearer, buffer, transport) 90 00
+    T-&gt;&gt;C: TERMINAL RESPONSE (channel status, bearer, buffer)
+    C--&gt;&gt;T: 91 LL
+    Note over C,B: P2 02, CAT_TP SYN over SEND DATA, SYN-ACK by Data available and RECEIVE DATA
+    Note over T,C: Data available 09 and Channel status 0A were asked in the first SET UP EVENT LIST
+    T-&gt;&gt;C: FETCH
+    C--&gt;&gt;T: SEND SHORT MESSAGE (the PoR with the PUSH answer) 90 00</code></pre>
+<p><code>urdos_bip_push</code> checks P1 <code>01</code> and P2 <code>01</code> to <code>04</code> (<code>6A86</code>), the objects (<code>6A80</code>), that the agent is free (<code>6F00</code>)
+and that the terminal offers OPEN CHANNEL (byte 12 b1); without it the answer is <code>6F00</code> with Result <code>30</code>, beyond the
+terminal's capabilities . The PoR waits for the agent only when the
+PUSH is the script's last command and a PoR is asked . A CAT_TP link takes its
+initial sequence number and port from the card's random numbers and its PDU size from the channel's buffer</p>
+
+<p>; a failure answers <code>01</code> SYN sent failed, <code>02</code> SYN-ACK not received,
+<code>03</code> ACK sent failed .</p>
+<p>The agent asks Data available <code>09</code>, Channel status <code>0A</code> and Local connection <code>0D</code></p>
+
+<p>; the first two are among the card's own session events of every
+TERMINAL PROFILE, and each channel event goes to the owner of its channel 
+(<a href="toolkit-session.html">toolkit session</a>).</p>
+<h2 id="status-words">Status words</h2>
+<p>The ENVELOPE's own answers; what each command of the script answered goes inside the PoR, not in SW1 SW2.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>90 00</code> with no data</td>
+<td>not a data download, bad TPDU or header, no receiver, security checks failed, no PoR asked, a segment before the last</td>
+<td></td>
+</tr>
+<tr>
+<td><code>61 XX</code> then the PoR, <code>90 00</code></td>
+<td>a PoR in the RP-ACK</td>
+<td></td>
+</tr>
+<tr>
+<td><code>9300</code></td>
+<td>a PoR or an action of the previous packet still owed</td>
+<td></td>
+</tr>
+<tr>
+<td><code>91 LL</code></td>
+<td>a SEND SHORT MESSAGE or an action is now pending</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6700</code>, <code>6A86</code></td>
+<td>ENVELOPE length or P1 P2</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6500</code></td>
+<td>the store failed after a PIN command of the script had counted</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>the counter per domain, key version and TAR, written before the script runs; what the script changes</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>segments of a concatenated message, the owed PoR and actions, the BIP agent's channel and CAT_TP state; all cleared at a reset</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_ota.c</code> <code>test_ota_tables</code>, <code>test_storage_does_not_hold</code>, <code>test_concatenated_por</code>, <code>test_waits_for_the_slot</code>, <code>test_owed_receipt_ends</code></td>
+<td>the packet checks, the PoR, <code>9300</code></td>
+</tr>
+<tr>
+<td><code>tests/test_ota_counter.c</code> <code>test_per_tar</code>, <code>test_values</code>, <code>test_full</code></td>
+<td>the counters</td>
+</tr>
+<tr>
+<td><code>tests/test_rfm.c</code> <code>test_secured</code>, <code>test_concatenated</code></td>
+<td>secured scripts end to end</td>
+</tr>
+<tr>
+<td><code>tests/test_ota_gaps.c</code> <code>test_a233_push</code>, <code>test_a233_unlisted</code>, <code>test_a233_table</code></td>
+<td>PUSH with the agent, and <code>6D00</code> in a build without it</td>
+</tr>
+<tr>
+<td><code>tests/test_bip_channels.c</code> <code>test_push_cattp</code>, <code>test_push_rules</code>, <code>test_push_no_answer</code>, <code>test_push_tcp_ota</code></td>
+<td>PUSH, CAT_TP, TCP</td>
+</tr>
+<tr>
+<td><code>tests/cattp_peer.py</code> with <code>urdos-cattp-drive</code></td>
+<td>CAT_TP against a second implementation</td>
+</tr>
+<tr>
+<td><code>tests/test_ts103481_622.c</code> <code>case_6_2_2_1</code> and the cases after it</td>
+<td>TS 103 481 v16.6 clause 6.2.2 cases</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#the-envelope-and-the-command-packet" class="toc-link">The ENVELOPE and the Command Packet</a>
+            <a href="#the-proof-of-receipt" class="toc-link">The Proof of Receipt</a>
+            <a href="#push-and-cat_tp" class="toc-link">PUSH and CAT_TP</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

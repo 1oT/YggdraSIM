@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-15: Store format 3: a 64-bit page checksum — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-15-store-format-3.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-15: Store format 3: a 64-bit page checksum</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-15: Store format 3: a 64-bit page checksum</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: none (the store's own format).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Every page of the store carries a checksum of eight octets, a CRC-64, in place of the four octets of CRC-32 that formats 1
+and 2 carry. A page that a power cut stopped in its program holds its checksum by chance once in 2^64 such cuts, not once
+in 2^32, and with a tag such a page is what the card counts as a forgery toward its termination (UX-05). A store is made
+in format 3; a flash that holds no page of format 3 is mounted in the format before it and stays in it.</p>
+<h2 id="why">Why</h2>
+<p>Coverage row A403: with CRC-32 a power cut in a program could be counted as a forgery once in 2^32 cuts, and the count ends
+the card (UX-05). The consequence for an older firmware is accepted.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/store.c</code> and <code>core/include/urdos/store.h</code>.  A page's header is 12 octets, the tag when the store has one (8
+octets), and the checksum (8 octets): <code>URDOS_STORE_HEADER_V3</code> and <code>URDOS_STORE_HEADER_V3_TAGGED</code>, four octets more a page
+than formats 1 and 2. The checksum is <code>urdos_crc64</code>: the CRC-64 of the .xz format, ECMA-182's polynomial reflected
+(<code>C96C5795D7870F42</code>), start value and final XOR all ones, written big-endian. Formats 1 (no tag) and 2 (a tag) keep their
+CRC-32. A store is made in format 3 by <code>urdos_store_format</code>; no port makes another, and no build switch turns format 3 off.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>: the store the builder writes is format 3. <code>urdos-mkimage --flash &lt;page&gt;:&lt;erase unit&gt;:&lt;units&gt;[:clear][:legacy]</code>
+takes the suffix <code>:legacy</code>, which makes the store in format 1 (<code>urdos_store_format_version</code>), for the card of a recording made before format 3 (see Limits). The geometry's page size is the physical page; the logical
+page the file systems are cut in is four octets shorter than in format 1 or 2.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nothing is operated. At mount, a store of format 3 is taken when a page of format 3 holds its checksum; where none does, the
+store of the version before it (1 in clear, 2 with a tag) is taken, read and written in its own format, until it is
+formatted again (a factory reset or a new image). A page of format 3 that does not belong (another store's) makes the
+flash no store of the version before.</p>
+<p>Format 3 is the store's first public format and is kept across firmware updates: every later build mounts a store
+that format 3 made, reads it and writes on in it, so an update that retains the profiles keeps them. A build whose
+store makes another version declares its migration from format 3 (<code>URDOS_STORE_MIGRATES_FROM_3</code> beside
+<code>URDOS_STORE_VERSION</code> in <code>core/include/urdos/store.h</code>) and keeps reading the frozen images of <code>tests/data/store-v3</code>.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The header of every page, and the room: the logical page is four octets shorter, so the room the card reports in
+EUICCInfo2 is smaller (the Pico 2's figure is on <a href="../reference/board-figures.html">the board in figures</a>). It never touches the content a file system keeps in a page,
+the tag's algorithm (UX-02) or the boot area.</p>
+<h2 id="limits">Limits</h2>
+<p>An older firmware on a store that format 3 made: a firmware without format 3 that meets a store formatted in format 3, after a factory reset or a new image, answers a format error (<code>URDOS_STORE_ERR_FORMAT</code>); the Pico 2 then starts a card
+without files and erases nothing. Flashing a firmware with format 3 mounts the store again. A store of format 1 or 2 is read by both firmwares, because neither formats it. This is in the OS update's rollback notes (UX-06).</p>
+<p>The recorded download in <code>tests/replay</code> was made on a store of format 1; a store of format 3 in clear has units of 236 octets where the recording holds 240, so the replay's card is made with <code>:legacy</code>.</p>
+<p>The counter in the chip's OTP against a rollback of the whole store belongs to sealing (UX-02).</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_store.c</code> (the CRC-64 check value and its split forms; <code>test_legacy</code>, a store started in each format and written
+on; the power-cut suite <code>test_power_cuts</code> on all three geometries, a cut at every flash operation and a second cut);
+<code>tests/store_tag_reference.py</code> (a second implementation of the CRC-64 held to Python's lzma); <code>tests/test_download_replay.py</code>;
+<code>tests/test_store_v3.c</code> (meson test <code>store v3 frozen</code>: the frozen images of <code>tests/data/store-v3</code>, one on each geometry
+of the power-cut suite ciphered and tagged and one on the Pico 2's in clear, each checked by its SHA-256, mounted without
+a write, read back whole and by value, and written on with a cut at every flash operation; the logical pages the Pico 2
+counts on its store at every start, 3039, held as well; a build of another format without a migration from format 3
+fails it); <code>tools/store_v3_images.py</code> remakes the images and refuses when format 3's
+layout changed in the source.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

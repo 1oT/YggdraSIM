@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Internals — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/architecture/internals.html" data-ygg-open-sections="urdos-architecture">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Architecture</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Internals</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Internals</h1>
+        <p class="page-lead mb-8">What lies under the commands: how the card keeps its data on flash, what it keeps in RAM, how it draws random numbers,
+and the switches that leave a subsystem out of a build.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#persistence-layer-by-layer" class="toc-link">Persistence, layer by layer</a>
+            <a href="#the-store" class="toc-link">The store</a>
+            <a href="#the-page-and-the-format-versions" class="toc-link toc-link-sub">The page and the format versions</a>
+            <a href="#format-3-across-firmware-updates" class="toc-link toc-link-sub">Format 3 across firmware updates</a>
+            <a href="#cipher-and-tag" class="toc-link toc-link-sub">Cipher and tag</a>
+            <a href="#power-cut-safety-and-how-it-is-tested" class="toc-link toc-link-sub">Power-cut safety and how it is tested</a>
+            <a href="#the-platform-items" class="toc-link">The platform items</a>
+            <a href="#the-ram-model" class="toc-link">The RAM model</a>
+            <a href="#a-card-session" class="toc-link toc-link-sub">A card session</a>
+            <a href="#the-boards-ram" class="toc-link toc-link-sub">The board&#x27;s RAM</a>
+            <a href="#the-crypto-arena" class="toc-link toc-link-sub">The crypto arena</a>
+            <a href="#random-numbers" class="toc-link">Random numbers</a>
+            <a href="#java-card-memory" class="toc-link">Java Card memory</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#build-switches" class="toc-link">Build switches</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="persistence-layer-by-layer">Persistence, layer by layer</h2>
+<pre class="mermaid"><code>flowchart TB
+    CMD["a command's handler"]
+    FSY["fs.c: a file system"]
+    AREA["area.c: a Java Card area&lt;br/&gt;(package area, heap)"]
+    PLAT["platform.c: the platform&lt;br/&gt;items, registry, profiles' tables"]
+    SLICE["slice.c: a slice, a file system's units"]
+    TX["tx.c: the storage's one transaction"]
+    STORE["store.c: the store&lt;br/&gt;pages, journal, checksums, cipher"]
+    FLASH[("NOR flash: the port's read,&lt;br/&gt;program and erase")]
+    CMD --&gt; FSY --&gt; SLICE
+    CMD --&gt; AREA --&gt; SLICE
+    CMD --&gt; PLAT --&gt; SLICE
+    SLICE --&gt; TX --&gt; STORE --&gt; FLASH</code></pre>
+<p>The card writes the flash only through the store, and every command is one transaction: what the command wrote either
+all exists after a power cut or none of it does. The platform owns the storage's one transaction. It keeps a slice for
+its own file system (the platform items and the registry of profiles) and one slice per profile; a profile may also
+have two areas, a package area for its load files and a heap for its applets' objects, and the ISD-A has the same two
+outside every profile. An area is made when it is first needed.</p>
+
+
+<h2 id="the-store">The store</h2>
+<p>The store gives the layers above it a plain range of octets with transactions, on NOR flash that programs a page at a
+time and erases a larger unit. It never programs a page twice between erases: a changed logical page is written as a
+new copy at the head of a ring, and the old copy is reclaimed when its erase unit comes round. Up to four pages of the
+open transaction are held in RAM until the commit or until their place is needed, and at least eight pages are held
+back for what power cuts cost.</p>
+
+
+<h3 id="the-page-and-the-format-versions">The page and the format versions</h3>
+<p>A page is a header and its content. The header is the page's kind (1 octet), the store's identity (1), the logical
+page (2), the transaction (4) and the running number (4). On a store whose cipher has a tag, the tag follows (8 octets).
+Then comes the checksum over everything before it and the content.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Version</th>
+<th>Tag</th>
+<th>Checksum</th>
+<th>Header</th>
+<th>Content of a 256-octet page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>no</td>
+<td>CRC-32, 4 octets</td>
+<td>16</td>
+<td>240</td>
+</tr>
+<tr>
+<td>2</td>
+<td>yes</td>
+<td>CRC-32, 4 octets</td>
+<td>24</td>
+<td>232</td>
+</tr>
+<tr>
+<td>3</td>
+<td>no</td>
+<td>CRC-64, 8 octets</td>
+<td>20</td>
+<td>236</td>
+</tr>
+<tr>
+<td>3</td>
+<td>yes</td>
+<td>CRC-64, 8 octets</td>
+<td>28</td>
+<td>228</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>A store is made in version 3. Its CRC-64 is CRC-64/XZ, whose check value <code>995DC9BBDF1939FA</code> the tests hold. A page
+that a power cut stopped in its program holds its checksum by chance once in 2^64 such cuts, not once in 2^32. On a
+tagged store such a page would count as a forgery, so the wider checksum keeps a power cut from counting toward the
+card's termination (<a href="../register/ux-15-store-format-3.html">UX-15</a>).</p>
+
+
+<p>A flash that holds no page of version 3 is mounted in the version before it (1 in clear, 2 tagged) and stays in it
+until it is formatted again; nothing is migrated in place, because a version 3 page has four octets less content and
+every slice would move. A firmware from before version 3 that meets a version 3 store answers a format error, and the
+Pico 2 then runs a card without files and erases nothing.</p>
+
+
+<h3 id="format-3-across-firmware-updates">Format 3 across firmware updates</h3>
+<p>Version 3 is the store's first public format, and it is kept across firmware updates: a firmware update that retains
+the profiles (UX-07) finds on the flash what an earlier firmware wrote, and every later build mounts it, reads it and
+writes on in it. The promise is held by byte images. <code>tests/data/store-v3</code> keeps a card's whole flash in format 3, once
+on each geometry of the power-cut suite (pages of 32 octets erased one at a time, pages of 32 octets in erase units of
+256, pages of 256 octets in sectors of 4,096), ciphered and tagged as the workstation keeps its store, and once more on
+the Pico 2's geometry in clear, as the board keeps its store until it is sealed. Each card holds a profile in the shape of
+a TS.48 test profile with test identities only (an MF with its EFs, DF.TELECOM with a link, a USIM with a cyclic counter
+file and a BER-TLV EF, an ISIM), PINs with tries used, Milenage's sequence numbers and the limit on AUTHENTICATE, a
+security domain with SCP80 and SCP03 key sets and its replay counter, the ISD-R's key set and the eUICC's identity; the
+ring went round twice before the image was taken, so it holds pages that cleaning moved and garbage between them. The
+images are made by the core's own creation functions from the script <code>tests/data/store-v3/card.prov</code>, never by hand, and
+their SHA-256 sums are kept beside them.</p>
+
+
+<p>With every build <code>tests/test_store_v3.c</code> checks each image's sum, mounts it without a write in version 3, reads every
+item back (against the image's listing, and the identity, the profile's record, its files, PINs, counters and key sets
+again by value), then runs card transactions on it with the power cut at each flash operation they make, in the flash
+model's three styles and with a second cut while the card writes on: the store holds the state before or after the cut
+transaction and nothing else, and the card reads as it was. The Pico 2 counts its store's logical pages from the flash at
+every start, and that count enters every page's identity octet, so the test holds it too: 3039 logical pages on the 383
+sectors of the board's store. A build whose store makes another version than 3
+(<code>URDOS_STORE_VERSION</code> in <code>core/include/urdos/store.h</code>) does not pass that test unless it declares its migration from
+version 3 (<code>URDOS_STORE_MIGRATES_FROM_3</code>); the images stay. <code>tools/store_v3_images.py</code> remakes the images and compares
+them with the kept ones; it refuses when format 3's layout has changed in the source (the page header's defines, the
+CRC-64, the identity byte, the cipher's counter block, the tag's input and the derivation of the keys).</p>
+
+
+<h3 id="cipher-and-tag">Cipher and tag</h3>
+<p>A port can give the store a cipher. Its <code>apply</code> ciphers a page's content in place with AES in CTR mode, the counter
+block made from the format value, the running number and the physical and logical page; its <code>tag</code> proves the page with
+an AES-CMAC truncated to 64 bits over the format value, the physical page, the header and the ciphered content. The two
+keys come from the one key the chip would hold, by the KDF in counter mode of NIST SP 800-108r1 with CMAC.</p>
+
+
+<p>With a tag, a page whose checksum holds and whose tag does not is a page the store did not write. It is never read as
+data, and the store counts it (<code>urdos_store_alarm</code>) toward the card's fault count and termination
+(<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>). The workstation's flash files are ciphered and tagged
+under a test key; the Pico 2's store is in clear until the board is sealed
+(<a href="../register/ux-02-store-cipher-and-sealing.html">UX-02</a>).</p>
+
+
+<h3 id="power-cut-safety-and-how-it-is-tested">Power-cut safety and how it is tested</h3>
+<p>The store is changed only with its power-cut suite green on all three geometries of <code>tests/test_store.c</code>: pages of 32
+octets erased one at a time (48 units), pages of 32 octets in erase units of 256 (12 units), and pages of 256 octets in
+sectors of 4,096 (6 units, the Pico 2's flash). On each the suite cuts the power at every flash operation, cuts it a
+second time during the recovery, and writes on; it runs once in clear and once ciphered and tagged, and again on stores
+of versions 1 and 2. The flash model (<code>tests/flash_model.c</code>) is hostile on purpose: an operation the power cuts has
+left nothing, all of it, or any part of it, and the model is not relaxed to make a test pass.</p>
+
+
+<p>The board's own store, 383 sectors of 4,096 octets, has its suite in <code>tests/test_store_board.c</code>: the flash is first
+taken round without cuts until it is full of live pages, and then a window of transactions that runs past the flash's
+end into the next lap is cut at every one of its operations, in the three styles, with a second cut during recovery.
+A power cut empties the RAM, so a change to what the store keeps in RAM is also run on a flash that refuses while the
+card stays powered (<code>tests/test_card_store.c</code>). Above the store, <code>tools/check.sh</code> replays the recorded bring-up on flash
+files of three geometries, the last the Pico 2's whole store (<code>256:4096:383</code>). How the suite fits the other tests is on
+<a href="testing.html#the-power-cut-suite">Testing</a>.</p>
+
+
+<h2 id="the-platform-items">The platform items</h2>
+<p>The platform keeps what belongs to the eUICC and to no profile as items: files of the platform's file system, each with
+a file identifier in the range <code>70xx</code> and a most length. They are one X-macro, <code>URDOS_PLATFORM_ITEMS</code> in
+<code>core/include/urdos/platform.h</code>.</p>
+
+
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Group</th>
+<th>Items</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The eUICC's identity</td>
+<td>EID <code>7001</code>; CERT.EUICC and CERT.EUM for NIST P-256 and brainpoolP256r1 <code>7002</code> to <code>7005</code>; the CI keys <code>7006</code> and what the card keeps of each CI <code>7018</code>; the ECASD's EUM key set <code>7060</code> and a renewal's stage <code>7061</code></td>
+</tr>
+<tr>
+<td>RSP</td>
+<td>the default SM-DP+ address <code>7007</code> and its initial value <code>7009</code>; the Root SM-DS address <code>700A</code>; the RAT <code>700B</code>; a memory reset begun <code>7008</code>; the SAS number <code>700F</code>; a kept one-time key <code>7016</code>; the lower time reference <code>7017</code>; the CRL state <code>7040</code></td>
+</tr>
+<tr>
+<td>SGP.32</td>
+<td>the eIM configuration <code>700C</code>; the association token counter <code>700D</code>; the PSMO state <code>700E</code>; the IPAe's state <code>7014</code>; the eIM's TLS CRLs <code>7015</code>; the injection port <code>7019</code></td>
+</tr>
+<tr>
+<td>The card's fault count</td>
+<td>the faults a countermeasure detected <code>7010</code> and the count at which the card terminates <code>7011</code> (<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>)</td>
+</tr>
+<tr>
+<td>Java Card</td>
+<td><code>uicc.access</code>'s FileView objects <code>7012</code></td>
+</tr>
+<tr>
+<td>GlobalPlatform and OS life</td>
+<td>the Key-DEK policy <code>7050</code>; the ISD-A and the ISD-R key sets as the factory made them <code>7054</code>, <code>7055</code>; an ELF Upgrade session <code>705C</code></td>
+</tr>
+<tr>
+<td>Others</td>
+<td>the stored SUSPEND UICC status <code>7020</code>; the USAT Interpreter's store <code>7034</code> to <code>7037</code>; the HPSIM's poll interval <code>706C</code></td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>Each item is changed in the command's transaction, so it follows the store's power-cut rules. A factory reset after an
+OS update without RETAIN makes the store again from nothing, keeping only what the factory made
+(<a href="../register/ux-07-os-orders-and-factory-reset.html">UX-07</a>). The IPAe's settings and the last mobile country code it saw
+are kept on the platform too. Every item with its length and its meaning is on the generated page <a href="../reference/platform-items.html">Platform
+items</a>.</p>
+<h2 id="the-ram-model">The RAM model</h2>
+<h3 id="a-card-session">A card session</h3>
+<p>A card session runs from a power-on or a reset to the next. Power-on and a warm reset run the same sequence: the start
+on the platform (a profile whose installation did not end is dropped, a memory reset begun is carried on, a marked
+profile change is made, the current profile is mounted), the store's alarm looked at, the session's state cleared, and
+the random source's start-up tests. Power-off only clears the session's state.</p>
+
+
+<p>What every new session starts without (<code>clear_volatile</code>): the current files and applications of every channel, the
+channels themselves, every secure channel session and the domains' listings, the PINs verified, what the terminal
+declared, the proactive session, the toolkit's and BIP's state, the OTA state and a pending answer, an RSP session, a
+half-sent ES10 request, a LOAD or STORE DATA sequence, the random generator, the TS 102 484 associations and the
+encapsulated sessions. A card reset also clears the Java Card transient arrays and deselects every applet.</p>
+
+
+<p>What the card keeps across a warm reset is what lies outside that list: the mounted store and platform (the current profile is closed and mounted again
+by the start), the crypto arena (empty between commands but for the generator, which is cleared), and the Java Card runtime's persistent state, which
+is on flash anyway. A power cycle of the board loses all RAM; the workstation process keeps its RAM across the virtual reader's power events. One value
+is kept in RAM only and survives a warm reset but not a power cycle: the IPAe's count of failed attempts to reach the eIM
+(<a href="../register/ux-21-network-loss-trigger.html">UX-21</a>).</p>
+<h3 id="the-boards-ram">The board's RAM</h3>
+<p>The Pico 2's firmware has no heap. Its buffers are static: the store's map of two entries per logical page for up to
+6,144 logical pages, the platform's table of up to 2,048 units, the tables and file systems of the enabled profile and
+of a profile being installed, the USB link's frame buffer of an extended APDU, the display's text. The firmware's RAM
+figures are on <a href="hardware.html#ram-stack-and-the-boards-limits">Hardware</a>.</p>
+
+
+<h3 id="the-crypto-arena">The crypto arena</h3>
+<p>The crypto library (the vendored Mbed TLS 3.6.8) allocates only in a fixed arena of 24,576 octets in
+<code>core/src/crypto_random.c</code>, counted with the card's RAM; the card has no other heap. One generator is alive at a time
+and holds 232 bytes; nothing else stays in the arena between commands, except the IPAe's TLS session from its begin to
+its end. The largest user is that TLS client, and the arena is sized for it. A build for the sanitizers lets the library allocate from the C library instead, so that they can see an overrun. A
+card that terminates overwrites the arena whole.</p>
+
+
+<h2 id="random-numbers">Random numbers</h2>
+<p>A random number is drawn only through <code>urdos_card_random</code>, inside a command. The generator is the HMAC_DRBG of NIST
+SP 800-90A r1 clause 10.1.2 with SHA-256. At the first draw of a card session it is instantiated from the 32-octet seed
+kept on the storage (on the platform, whichever profile is enabled) followed by up to 32 octets of the port's noise.
+Its first output is the next session's seed and goes to the storage in the same command's transaction, so it is there
+before the command's answer. The generator is never reseeded within a session and is cleared at its end. Tests run
+without noise and with the seed of <code>tests/support.h</code>.</p>
+
+
+<p>The noise comes from the card's entropy source (<code>core/src/entropy.c</code>, NIST SP 800-90B). The port hands raw samples; they pass the health tests of clause 4 before any conditioning: the
+Repetition Count Test, the Adaptive Proportion Test, the project's own repetition test at the lags 2 to 8, and, where a sample has more than one bit, a proportion test on each bit. A
+start-up test over 1,024 samples, and the conditioner's known answer, run at every power-on and reset. Then SHA-256 conditions a fixed number of samples into the 32 octets of noise. A
+failed test is persistent: the source gives nothing until a later start-up test passes, the card answers <code>6F00</code> to whatever needs a random number, and the failure is not counted toward
+the card's termination (<a href="../register/ux-16-entropy-6f00.html">UX-16</a>).</p>
+
+
+<p>On the Pico 2 the samples are the RP2350's TRNG read raw, one bit a sample. The claim is 0.1 bit of min-entropy a
+sample, with a false positive rate of 2^-40, chosen below what such a source is expected to give; the assessment of the
+board's raw data is part of the attended sessions on the board (<a href="testing.html#attended-sessions-on-the-board">Testing</a>). On the workstation the samples come from the
+operating system's random source; <code>--noise &lt;file&gt;</code> puts that file's 32 octets in the place of the source's output, for
+a run that has to be repeatable. The requirements of SP 800-90B are answered one by one in the repository file
+<code>docs/entropy-source.md</code>.</p>
+
+
+<h2 id="java-card-memory">Java Card memory</h2>
+<p>The Java Card runtime needs a place: the runtime's state, and for each owner (the ISD-A and the enabled profile) a
+package area and a heap, each a slice of the platform with its table in RAM. The port gives the place with
+<code>urdos_card_set_jc</code>. The workstation card does so on a flash file, with tables of 256 units per area; on an image it
+gives none. The Pico 2 firmware gives the place as well, so that applets run on the board, among them the profile's
+SCP81 polling applet. The RAM it takes is inside the spare that <code>budget.json</code> holds the board to
+(<a href="hardware.html#ram-stack-and-the-boards-limits">Hardware</a>).</p>
+
+
+<p>A profile that is being downloaded may carry an applet while another profile is enabled. Its instance is made inside its
+ISD-P during the download, in the download's transaction, in a short-lived third Java Card space that holds the installing
+profile's heap and code beside the enabled profile's. The instance's registrations (the Toolkit Registry, its menu
+entries, events and timers, its selectability) take effect only while its profile is enabled. The third space has its own
+part of the transient arena, placed after the ISD-A's and given only when all three fit, and its own AID objects; on the
+M33 it adds 1076 octets to the place the port gives.</p>
+<h2 id="limits">Limits</h2>
+<p>A store of version 1 or 2 keeps its CRC-32 until it is formatted. Nothing detects a store rolled back by writing an old
+copy of the flash: the monotonic counter in the RP2350's OTP against that is written at sealing. The board's store is
+in clear before sealing. The limits per area are in the Limitations section.</p>
+<h2 id="build-switches">Build switches</h2>
+<p>A subsystem left out of a build costs no flash and no RAM there. The switches are in three places. The board's CMake
+options are on <a href="../getting-started/pico2.html">The Pico 2</a>; every switch with its default is in the Configuration
+section.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>Switches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The feature table, <code>core/include/urdos/features.h</code></td>
+<td><code>URDOS_HAS_*</code>, one per function: on are SMS-PP download, BER-TLV files, the GBA, LKE and MBMS contexts, eAKA, the NAI identities, SUCI for 5G NSWO and the network identifier; off are USAT pairing, the VGCS and HTTP Digest contexts, BCAST and ProSe. A function that is off has its services cleared in EF.UST and EF.IST when a profile is installed.</td>
+</tr>
+<tr>
+<td>meson options, <code>meson_options.txt</code></td>
+<td><code>ipae</code> (on), <code>bip_echo</code> (the workstation's test application), <code>elf_upgrade</code> (off; with it off a cross build carries none of its code), <code>euiccinfo2_uicc_capability_bits</code>, <code>euiccinfo2_more_claims</code>, <code>scws_tls_legacy</code>, <code>suci_hybrid</code> (auto: on for the workstation, off for cross builds), <code>masking</code> (on), <code>cattp_retries</code> (3)</td>
+</tr>
+<tr>
+<td>The board's CMake options, <code>ports/pico2/CMakeLists.txt</code></td>
+<td><code>URDOS_IPAE</code> (on), <code>URDOS_MASKING</code> (on), <code>URDOS_OS_UPDATE</code>, <code>URDOS_OSBOOT_HYBRID</code>, <code>URDOS_EVERY_OPTION</code> (off)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The toolkit service flag <code>URDOS_HAS_TOOLKIT</code> is split by function, so that a service of a profile's service tables is
+kept where the card does what it names: among them EF.UST service 29, SMS-CB download, whose ENVELOPE is handled, and
+service 80, the connectivity parameters that the card's own BIP channels use. A service of a function the build does not
+have is cleared when a profile is installed.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#persistence-layer-by-layer" class="toc-link">Persistence, layer by layer</a>
+            <a href="#the-store" class="toc-link">The store</a>
+            <a href="#the-page-and-the-format-versions" class="toc-link toc-link-sub">The page and the format versions</a>
+            <a href="#format-3-across-firmware-updates" class="toc-link toc-link-sub">Format 3 across firmware updates</a>
+            <a href="#cipher-and-tag" class="toc-link toc-link-sub">Cipher and tag</a>
+            <a href="#power-cut-safety-and-how-it-is-tested" class="toc-link toc-link-sub">Power-cut safety and how it is tested</a>
+            <a href="#the-platform-items" class="toc-link">The platform items</a>
+            <a href="#the-ram-model" class="toc-link">The RAM model</a>
+            <a href="#a-card-session" class="toc-link toc-link-sub">A card session</a>
+            <a href="#the-boards-ram" class="toc-link toc-link-sub">The board&#x27;s RAM</a>
+            <a href="#the-crypto-arena" class="toc-link toc-link-sub">The crypto arena</a>
+            <a href="#random-numbers" class="toc-link">Random numbers</a>
+            <a href="#java-card-memory" class="toc-link">Java Card memory</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#build-switches" class="toc-link">Build switches</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

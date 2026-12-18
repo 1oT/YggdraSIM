@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GlobalPlatform — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/limitations/globalplatform.html" data-ygg-open-sections="urdos-limitations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Limitations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">GlobalPlatform</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">GlobalPlatform</h1>
+        <p class="page-lead mb-8">This page says what the card leaves out of the GlobalPlatform documents the sheet follows (the Card Specification v2.4, the
+Common Implementation Configuration and UICC Configuration, Amendments A, B, D, F, H and I, and the Secure Element Access
+Control specification), and what that means for a user.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-the-design-leaves-out" class="toc-link">What the design leaves out</a>
+            <a href="#what-it-means-for-a-user" class="toc-link">What it means for a user</a>
+            <a href="#rows-excluded-or-deferred-by-a-decision" class="toc-link">Rows excluded or deferred by a decision</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-the-design-leaves-out">What the design leaves out</h2>
+<p><strong>Issuer policy.</strong> Velocity checking and event logging are the card issuer's policy. The deprecated GET STATUS response format of
+GPCS v2.2.1 is answered beside the TLV one (<a href="../register/ux-47-get-status-deprecated-format.html">UX-47</a>).</p>
+<p><strong>Secure channels.</strong> SCP02 is not offered, with single DES; triple DES serves SCP80 and the DES DAPs alone. SCP03 and SCP11 run in S8 or S16 mode, the domain's "i" (GP
+Amendment D v1.2 Table 5-1 b1; Amendment F v1.4 Table 4-1 b7).</p>
+<p><strong>Privileges and states.</strong> Card Lock, Card Terminate and Final Application are built and tested, and a profile on the default
+image that asks for one is refused; the lab build for certification allows them. A <code>D9</code> Restrict is refused, so that the card
+has no remote kill switch. The ISD-A takes no supplementary security domain (<a href="../register/ux-03-isd-a.html">UX-03</a>). A
+terminated card answers its ATR and an error, or on the board nothing
+(<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>).</p>
+<p><strong>Access control.</strong> The access rules for contactless access (the NFC-AR-DO of the Secure Element Access Control
+specification) are stored and returned as rule data, and nothing is enforced for NFC, the card having no contactless
+interface.</p>
+<p><strong>ELF Upgrade.</strong> GP Amendment H is off in every default build (<a href="../register/ux-09-elf-upgrade.html">UX-09</a>).</p>
+<h2 id="what-it-means-for-a-user">What it means for a user</h2>
+<p>A card manager that loads, installs, personalises and deletes through the ISD-R, the ISD-A, SCP03 and SCP11 sessions and the
+OTA routes is served. A tool that relies on SCP02, on Card Lock in a default image, on the contactless access rules or on ELF
+Upgrade in a default build finds them absent.</p>
+<h2 id="rows-excluded-or-deferred-by-a-decision">Rows excluded or deferred by a decision</h2>
+<p>Every row is a row of <code>design/coverage.tsv</code>; <a href="index.html#how-to-read-the-pages">how to read the pages</a> says what the columns mean.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Id</th>
+<th>Document</th>
+<th>Version</th>
+<th>Clause</th>
+<th>State</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A262</td>
+<td>GP Card Specification</td>
+<td>v2.4</td>
+<td>9.6.7.1, 9.6.7.2, 9.6.8</td>
+<td>excluded</td>
+<td>Velocity checking and event logging are the card issuer's policy: GPCS v2.4 clauses 9.6.7 and 9.6.8 say "may" and define no algorithm, threshold, log format or command.</td>
+</tr>
+<tr>
+<td>C16</td>
+<td>remote mgmt</td>
+<td></td>
+<td></td>
+<td>deferred</td>
+<td>The remaining part is SCP03 option S16, deferred as A42.</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-the-design-leaves-out" class="toc-link">What the design leaves out</a>
+            <a href="#what-it-means-for-a-user" class="toc-link">What it means for a user</a>
+            <a href="#rows-excluded-or-deferred-by-a-decision" class="toc-link">Rows excluded or deferred by a decision</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

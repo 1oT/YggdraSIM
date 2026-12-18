@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-02: The transmission factor (512,32) is not offered by default — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-02-transmission-factor.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-02: The transmission factor (512,32) is not offered by default</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-02: The transmission factor (512,32) is not offered by default</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Decision</strong>: TA1 '95' and T=1 on the board's contacts with the build switch; the release board offers '11' with T=0 alone.
+<strong>Clauses</strong>: TS 31.101 v19 clause 6A.3.2; TS 102 221 v18.4 clause 6.3.2; TS 102 230-1 v17.3 clause 6.5.4.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>TS 31.101: "cards and terminals supporting an application based on the present specification shall support the
+transmission factor (F,D)=(512,32)". TS 102 221 asks (512,8) and (512,16) beside (372,1): "other values may also be
+supported". The workstation card offers TA1 <code>95</code> (512,16) and takes PPS1 <code>94</code> or <code>95</code>. The release board offers TA1 <code>11</code>
+(372,1) with T=0 alone, the offer the rig has run; its build switch <code>PICO2_T1_OFFER</code> gives TA1 <code>95</code> with T=1, taking
+PPS1 <code>94</code> or <code>95</code>. (512,32) is built on the board's contacts and is not offered by default: a board built with TA1 <code>96</code>
+offers it and takes PPS1 <code>94</code>, <code>95</code> or <code>96</code>.</p>
+<h2 id="why">Why</h2>
+<p>The value is <code>95</code> on the USB route, where the SIMtrace2's stock card emulation answers the modem from the ATR. The
+board's switch offers the two pairs TS 102 221 clause 6.3.2 makes mandatory. (512,32) on the board is not measured on
+the reader's supply (coverage row A125), so <code>96</code> is one definition of the build away and not its default. D = 64 is
+offered on no route: Table 6.6 asks edges of 400 ns, which are not measured on the paddle. The release board keeps <code>11</code>,
+since (512,16) and T=1 are not measured on it; the switch offers them.</p>
+
+
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/iso_t0.c</code> <code>pps1_d</code>: a PPS1 with F = 512 (code <code>9</code>) and D = 8, 16 or 32 (codes <code>4</code>, <code>5</code>, <code>6</code>) is taken up to
+the D the ATR's TA1 offered with F = 512, so <code>95</code> takes <code>94</code> and <code>95</code>, <code>96</code> all three, <code>11</code> none; any other PPS1 is answered
+without PPS1. <code>ports/pico2/board.h</code> <code>PICO2_TA1</code> (<code>11</code>; <code>95</code> with the switch <code>PICO2_T1_OFFER</code>; <code>96</code> with <code>-DPICO2_TA1=0x96u</code>) is the
+board's TA1. On the board the
+PIO's clock divider is the system clock times F / D over eight times the reader's clock measured before the ATR
+(<code>ports/pico2/contact.c</code> <code>set_speed</code>): with 8 fractional bits and the clock counted over 1 ms, each pair from (512,8) to
+(512,32) at 1 to 5 MHz is timed to better than 1/1000 of an etu over a character, and the start bit is found to 1/8 etu
+at every speed.   </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The workstation's TA1 is the build's (<code>core/src/features.c</code>). The board's is <code>PICO2_TA1</code>, a definition of the firmware's
+build; nothing changes it at run time. The firmware's CMake option <code>URDOS_PICO2_T1_OFFER</code> (<code>-DURDOS_PICO2_T1_OFFER=ON</code>,
+which defines <code>PICO2_T1_OFFER=1</code>) builds TA1 <code>95</code> with T=1; without it the board offers (372,1) and T=0 alone.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A PPS whose PPS1 is not offered is answered without PPS1 and the speed stays (372,1). After a PPS that is taken the
+characters go at the new (F,D) from the next character, in T=0 and in T=1.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the speed.</p>
+<h2 id="limits">Limits</h2>
+<p>D = 32 is not offered by default on any route. With <code>96</code> on the board, a character of T=1 comes every 35 us at 5 MHz;
+the receiver's FIFO holds 8 of them while the CPU is busy elsewhere.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_iso_t1.c</code> (<code>test_pps</code>); the PPS cases of <code>tests/test_conf_t1.c</code>; <code>tests/test_pico2_board.c</code>: the release
+board's ATR with TA1 <code>11</code> and T=0 alone, then with the switch's offer <code>95</code> and <code>94</code> are taken and <code>96</code> only where the build's TA1 is <code>96</code>, <code>97</code> and an F other than 512 never; a
+description with <code>96</code> takes <code>94</code>, <code>95</code> and <code>96</code> at 64, 32 and 16 clock cycles an etu; with the workstation's <code>95</code>,
+<code>96</code> is not taken. <code>tests/test_pico2_start.c</code> (<code>test_pps_t1_during_start</code>): the PPS to each pair answered during the
+board's start, the speed changed after it.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

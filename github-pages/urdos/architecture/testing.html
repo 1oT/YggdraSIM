@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Testing — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/architecture/testing.html" data-ygg-open-sections="urdos-architecture">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Architecture</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Testing</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Testing</h1>
+        <p class="page-lead mb-8">How the card is proven. Every change passes <code>tools/check.sh</code>; a set of changes then passes the closing runs through
+YggdraSIM's unmodified shells, and attended sessions on the board close the proof. The figures a run produces are not on this page: the generated pages
+<a href="../reference/coverage.html">Coverage</a> and <a href="../reference/board-figures.html">The Pico 2 in figures</a> carry the figures that
+the tree makes, each with the build it was made on.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#toolschecksh" class="toc-link">tools/check.sh</a>
+            <a href="#the-unit-suite" class="toc-link">The unit suite</a>
+            <a href="#second-implementations" class="toc-link">Second implementations</a>
+            <a href="#fuzzing" class="toc-link">Fuzzing</a>
+            <a href="#the-sanitizers" class="toc-link">The sanitizers</a>
+            <a href="#the-replay" class="toc-link">The replay</a>
+            <a href="#planted-faults" class="toc-link">Planted faults</a>
+            <a href="#the-power-cut-suite" class="toc-link">The power-cut suite</a>
+            <a href="#the-conformance-tables" class="toc-link">The conformance tables</a>
+            <a href="#the-closing-runs" class="toc-link">The closing runs</a>
+            <a href="#longer-runs" class="toc-link">Longer runs</a>
+            <a href="#attended-sessions-on-the-board" class="toc-link">Attended sessions on the board</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<pre class="mermaid"><code>flowchart LR
+    CH["a change"] --&gt; GATE["tools/check.sh"]
+    GATE --&gt; CLOSE["closing runs:&lt;br/&gt;exit run, RSP run, local eIM run"]
+    CLOSE --&gt; TREE["the tree"]
+    TREE --&gt; FAULTS["planted faults&lt;br/&gt;(mutation runner)"]
+    TREE --&gt; BOARD["attended sessions on the board&lt;br/&gt;(the owner's)"]</code></pre>
+<h2 id="toolschecksh">tools/check.sh</h2>
+<p>The gate runs from anywhere and keeps its build directories under <code>build/</code>. A step that fails prints its log and ends
+the script.</p>
+
+
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Step</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>licence headers</td>
+<td>every file the project wrote carries the GPL header (<code>tools/license_header.py --check</code>)</td>
+</tr>
+<tr>
+<td>workstation build and tests</td>
+<td>the host build with warnings as errors, and the meson tests: the unit suite, the fuzz targets, the Python suites that drive <code>urdos-host</code></td>
+</tr>
+<tr>
+<td>second implementations</td>
+<td>Milenage, Tuak, the DRBG, ECIES and the SUCI, the AES modes and the secured packets, each against its documents' test sets and a second implementation in Python</td>
+</tr>
+<tr>
+<td>the profile package format</td>
+<td>the interpreter's tables generated from the format's ASN.1 module and pages, and real packages installed by the card</td>
+</tr>
+<tr>
+<td>conformance tables</td>
+<td>TS 102 230-2 v17.5 clause 6, TS 31.122 v18.6 Table B.1, the TCA test specification v3.4 Table 2, TS 103 481 v16.6 Table 4.2 a), SGP.33-1 v1.2 Tables 4 to 6</td>
+</tr>
+<tr>
+<td>sanitizers</td>
+<td>the whole meson suite again under the address and undefined behaviour sanitizers</td>
+</tr>
+<tr>
+<td>bring-up replay</td>
+<td>the recorded bring-up on an image of the TS.48 test profile, on flash files of three geometries, and through the USB link with a second <code>urdos-host</code> playing the board</td>
+</tr>
+<tr>
+<td>the eUICC</td>
+<td>the vector files made again and compared, the ISD-R on an image with an identity, a recorded download replayed, SGP.33-1 sequences, the ISD-A, the eIM and IPAe suites, the citations</td>
+</tr>
+<tr>
+<td>the BIP echo</td>
+<td>a polling terminal's recorded echo against the echo variant of <code>urdos-host</code></td>
+</tr>
+<tr>
+<td>MCU cross builds</td>
+<td>the Cortex-M33 of the Pico 2 against <code>budget.json</code>; the Cortex-M3 of the SAM3S4B reported only</td>
+</tr>
+<tr>
+<td>the Pico 2 firmware</td>
+<td>the firmware builds (the default, the build without the IPAe, the OS update build, the build with every option) as ELFs, each held to a slot's payload, the RAM and the stack gate; the gate fails if a UF2, BIN or HEX file comes out</td>
+</tr>
+<tr>
+<td>generated pages</td>
+<td>the pages of <code>site-docs/reference/</code> made again by <code>tools/gen_docs.py</code> and compared</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h2 id="the-unit-suite">The unit suite</h2>
+<p><code>urdos-tests</code> is one C program of many test files (<code>tests/test_*.c</code>), run by meson as the test <code>core</code>. It counts checks,
+not tests. <code>tests/check.h</code> prints the first 200 failures and counts the rest, and every loop whose end depends on the
+card's answer is bounded (a count, the buffer it fills, a length checked against the file before it is used). Each
+answer of the card is held to TS 102 221 Table 10.16 (<code>sw_by_command.h</code>) by the tests' <code>run()</code>; a status word an
+application's own specification gives a command (TS 31.102 clause 7.3.2 for AUTHENTICATE) is added to the check beside
+Table 10.16 and never put into it.</p>
+
+
+<p>The rest of the meson suite is the fuzz targets, the C programs <code>store board</code>, <code>store v3 frozen</code> (the frozen images of the store's format 3, <a href="internals.html#format-3-across-firmware-updates">Internals</a>) and <code>tls cuts</code>, and Python scripts that drive <code>urdos-host</code> or a tool of the tree.</p>
+
+
+<h2 id="second-implementations">Second implementations</h2>
+<p>Every algorithm is held to the test sets of its specification, read from the library by script into <code>tests/data/*.inc</code>,
+and to a second implementation in <code>tests/</code> that shares no code with the card's and is itself held to an outside one:
+Milenage, Tuak (its permutation against Python's SHA-3), the HMAC_DRBG (on Python's HMAC), ECIES and the SUCI (both
+sides held to the four sets of TS 33.501 Annex C.4), the AES modes and the secured packets of TS 102 225. The
+post-quantum algorithms (ML-DSA, ML-KEM) are held to NIST's test vectors and to a second implementation the same way.</p>
+
+
+<p>A path that only a rare random value reaches, such as the second draw of an ephemeral key, has its test from a seed
+found by search; the reference script checks the seed's property every time it runs, so the test's premise is never
+taken on trust.</p>
+<h2 id="fuzzing">Fuzzing</h2>
+<p><code>tests/fuzz_apdu.c</code> is a fuzz target with its own generator. It runs scripts of commands against the card, some of them
+on the store in both geometries with its pages in clear and ciphered, and checks invariants over every open channel after
+each command. <code>tests/fuzz_package.c</code> runs nearly right profile packages, whole and in pieces, through the package
+interpreter. Both run again under the sanitizers. The scripts come from a fixed seed, so each run replays the same
+commands; fresh seeds are a phase of the day-long run. The 20000 scripts of <code>tests/fuzz_apdu.c</code> run as four parts side by
+side, each the scripts of its range of the one run, and <code>tests/test_fuzz_parts.py</code> holds the parts to the whole. No input of any kind (APDU, OTA, eIM package, CAP file) may cause
+a counted fault, or the card's termination would be a remote kill switch; the fuzz targets and the negative suites hold
+the fault count at 0 (<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>).</p>
+
+
+<h2 id="the-sanitizers">The sanitizers</h2>
+<p>A second build, <code>build/asan</code>, compiles everything with AddressSanitizer and UndefinedBehaviorSanitizer and runs the
+whole meson suite. In that build the crypto library allocates from the C library instead of its arena, so that the
+sanitizers see an overrun or a leak there too.</p>
+
+
+<h2 id="the-replay">The replay</h2>
+<p><code>tests/replay/replay.py</code> is a terminal. It plays the bring-up a modem made with a real card, reduced to a skeleton of
+instruction, parameters, file and class of status (<code>tests/replay/bringup.skel</code>), against the card on the TS.48 image,
+and holds every answer to the recorded class. Every row that differs is in <code>tests/replay/exceptions.tsv</code> with its
+reason; the image is never changed to make an exception go away. The gate runs it on the image, on flash files of the
+geometries <code>256:256:1024</code>, <code>256:4096:64</code> and <code>256:4096:383</code>, and through the USB link. A capture of a live session
+never enters the tree.</p>
+
+
+<h2 id="planted-faults">Planted faults</h2>
+<p>The mutation runner plants one fault at a time in a copy of the tree, from a list of rows, and runs the tests; a fault
+no test catches is a missing test. A new handler gets its fault rows with it. The runner and its rows are tools kept
+outside the repository. A closing pass runs on a tree whose checksums are taken before and compared after, with nothing
+else running, and prints the stage that caught each fault past the unit tests. A process is stopped by its own number,
+never by name. The whole list runs in the day-long run, each row running only the tests that reach its line.</p>
+<h2 id="the-power-cut-suite">The power-cut suite</h2>
+<p>The store's suite cuts the power at every flash operation on three geometries, a second time during recovery, and
+writes on, in clear and ciphered, on a flash model that leaves a cut operation undone, done, or partly done. The
+details are on <a href="internals.html#power-cut-safety-and-how-it-is-tested">Internals</a>. Above the store, tests cut the power at
+every flash operation of a profile's installation, of a marked profile change and of an ELF Upgrade's phases.</p>
+
+
+<h2 id="the-conformance-tables">The conformance tables</h2>
+<p>Each conformance document whose test procedures apply to a card is transcribed under <code>tests/conformance/</code>, one row per
+test case: the test that transcribes it, or why there is none. The verdict of each case is derived from the tables and
+the card's options, and the options are held to the build's switches.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Document</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TS 102 230-2 v17.5 (UICC-terminal interface)</td>
+<td><code>tests/conformance/ts_102230-2.tsv</code></td>
+</tr>
+<tr>
+<td>TS 31.122 v18.6 (USIM conformance)</td>
+<td><code>tests/conformance/ts_31122.tsv</code></td>
+</tr>
+<tr>
+<td>TCA eUICC Profile Package test specification v3.4</td>
+<td><code>tests/conformance/tca_v3.4.tsv</code></td>
+</tr>
+<tr>
+<td>TS 103 481 v16.6 (Remote APDU and RFM)</td>
+<td><code>tests/conformance/ts103481_v16.6.tsv</code></td>
+</tr>
+<tr>
+<td>SGP.33-1 v1.2 (SGP.32 eUICC test specification)</td>
+<td><code>tests/conformance/sgp33_v1.2.tsv</code>, its sequences and verdicts</td>
+</tr>
+<tr>
+<td>SGP.23 v1.14 (SGP.22 eUICC test specification)</td>
+<td><code>tests/conformance/sgp23_v1.14_card_options.tsv</code>, and the RSP run of the closing runs</td>
+</tr>
+<tr>
+<td>TS 31.124 v18.7, TS 102 384 v17</td>
+<td><code>tests/conformance/ts31124_v18.7.tsv</code>, <code>ts102384_v17.tsv</code></td>
+</tr>
+<tr>
+<td>TS 102 268 v7.3, TS 31.213 v19</td>
+<td><code>tests/conformance/ts102268_v7.3.tsv</code>, <code>ts31213_v19.tsv</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The coverage sheet <code>design/coverage.tsv</code> follows the requirements of the standards UrdOS implements, row by row, each
+with its clause, the code, the tests that hold it and its status. The generated figures are on
+<a href="../conformance/index.html">Conformance</a> and <a href="../reference/coverage.html">Coverage</a>.</p>
+<h2 id="the-closing-runs">The closing runs</h2>
+<p>After <code>tools/check.sh</code>, a set of changes passes three runs through YggdraSIM's unmodified shells against <code>urdos-host</code>
+behind the virtual reader: the exit run of the eUICC (a profile download and the Notifications, which are verified);
+the RSP run, the SGP.23 cases each held to its recorded outcome; and the Local eIM's catalogue of eIM packages.</p>
+<h2 id="longer-runs">Longer runs</h2>
+<p>Besides the gate, longer runs are made on a tree that does not change meanwhile, with its checksums taken before and after
+and every seed written down:</p>
+<ul>
+<li>the planted faults, each of which a test has to find;</li>
+<li>fuzzing with fresh seeds, and power cuts at every flash operation of the store's suite;</li>
+<li>the closing runs through YggdraSIM's shells.</li>
+</ul>
+<h2 id="attended-sessions-on-the-board">Attended sessions on the board</h2>
+<p>That the firmware runs on the board is shown on the board, in a session the owner starts. The firmware is built as an
+ELF by the gate and written by the owner; nothing in the project writes to a board. The sessions are, in order: the
+sizes against the board; a whole build on the board with a way back; an ATR and a read in a reader, then a modem; the
+workstation campaign on the board with a modem and a soak without a reset, the paddle on the reader's power alone, the
+current and the painted stack; the hardened variant after sealing; and the timing table against the rig's
+traces. A live session with the rig runs only when the owner starts it, with the bridge started without the
+modem's AT port and the modem's radio off.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#toolschecksh" class="toc-link">tools/check.sh</a>
+            <a href="#the-unit-suite" class="toc-link">The unit suite</a>
+            <a href="#second-implementations" class="toc-link">Second implementations</a>
+            <a href="#fuzzing" class="toc-link">Fuzzing</a>
+            <a href="#the-sanitizers" class="toc-link">The sanitizers</a>
+            <a href="#the-replay" class="toc-link">The replay</a>
+            <a href="#planted-faults" class="toc-link">Planted faults</a>
+            <a href="#the-power-cut-suite" class="toc-link">The power-cut suite</a>
+            <a href="#the-conformance-tables" class="toc-link">The conformance tables</a>
+            <a href="#the-closing-runs" class="toc-link">The closing runs</a>
+            <a href="#longer-runs" class="toc-link">Longer runs</a>
+            <a href="#attended-sessions-on-the-board" class="toc-link">Attended sessions on the board</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

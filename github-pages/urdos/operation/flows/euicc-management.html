@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: profile management, eUICC Packages and the IPAe — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/euicc-management.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: profile management, eUICC Packages and the IPAe</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: profile management, eUICC Packages and the IPAe</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: a terminal's ES10c command (an LPAd with a local user interface), an eUICC Package relayed by an IPAd with
+LoadEuiccPackage, or the card's own IPAe polling its eIM: on its timer, on "poll now", on a network loss or on a new
+mobile country code. <strong>Clauses</strong>: SGP.22 v2.7 clauses 5.7.10, 5.7.11 (notifications),
+5.7.16 to 5.7.19 (enable, disable, delete, memory reset); SGP.32 v1.3 clauses 3.3 (eUICC Packages), 3.8 (IPAd and
+IPAe), 5.9 (LoadEuiccPackage and the eIM functions, 5.9.16 rollback, 5.9.20 and 5.9.21 fallback), 5.14 and 6 (ESipa);
+TS 102 223 v18.3 clause 6.4.7 (REFRESH). The transport is the ES10 STORE DATA of the
+<a href="euicc-download.html#the-es10-transport">download flow</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#who-opens-which-function" class="toc-link">Who opens which function</a>
+            <a href="#enable-disable-delete-and-memory-reset" class="toc-link">Enable, disable, delete and memory reset</a>
+            <a href="#euicc-packages-and-the-ipae" class="toc-link">eUICC Packages and the IPAe</a>
+            <a href="#network-loss-rollback-and-fallback" class="toc-link">Network loss, rollback and fallback</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="who-opens-which-function">Who opens which function</h2>
+<p>The gate is what TERMINAL CAPABILITY declared :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Tag</th>
+<th>Function</th>
+<th>Opened by</th>
+<th>Handler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BF31</code>, <code>BF32</code>, <code>BF33</code></td>
+<td>EnableProfile, DisableProfile, DeleteProfile</td>
+<td>LUId (<code>83</code> b1)</td>
+<td>  </td>
+</tr>
+<tr>
+<td><code>BF34</code></td>
+<td>eUICCMemoryReset (SGP.22)</td>
+<td>LUId</td>
+<td></td>
+</tr>
+<tr>
+<td><code>BF64</code></td>
+<td>eUICCMemoryReset (SGP.32)</td>
+<td>IPAd</td>
+<td></td>
+</tr>
+<tr>
+<td><code>BF28</code>, <code>BF2B</code>, <code>BF30</code></td>
+<td>ListNotification, RetrieveNotificationsList, RemoveNotificationFromList</td>
+<td>LPDd; <code>BF2B</code> and <code>BF30</code> also IPAd</td>
+<td>  </td>
+</tr>
+<tr>
+<td><code>BF51</code></td>
+<td>LoadEuiccPackage</td>
+<td>IPAd</td>
+<td></td>
+</tr>
+<tr>
+<td><code>BF55</code>, <code>BF57</code></td>
+<td>GetEimConfigurationData, AddInitialEim</td>
+<td>IPAd</td>
+<td> </td>
+</tr>
+<tr>
+<td><code>BF58</code></td>
+<td>ProfileRollback</td>
+<td>IPAd</td>
+<td></td>
+</tr>
+<tr>
+<td><code>BF5D</code>, <code>BF5E</code></td>
+<td>ExecuteFallbackMechanism, ReturnFromFallback</td>
+<td>IPAd</td>
+<td> </td>
+</tr>
+<tr>
+<td><code>BF42</code></td>
+<td>IpaeActivationRequest</td>
+<td>any terminal, not gated</td>
+<td></td>
+</tr>
+<tr>
+<td>a private-class tag</td>
+<td>"poll now"</td>
+<td>any terminal, unsigned</td>
+<td>(<a href="../../register/ux-19-poll-now.html">UX-19</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="enable-disable-delete-and-memory-reset">Enable, disable, delete and memory reset</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal (LPAd)
+    participant C as Card (the OS)
+    participant R as ISD-R
+    T-&gt;&gt;C: 80 E2 91 00 .. BF31 (EnableProfile, ICCID, refreshFlag TRUE)
+    C-&gt;&gt;R: mark the switch, owe REFRESH
+    C--&gt;&gt;T: 61 XX, BF31 80 01 00, 91 LL
+    T-&gt;&gt;C: 80 12 00 00 LL (FETCH)
+    C--&gt;&gt;T: D0 .. REFRESH mode 09 (or 04), 90 00
+    T-&gt;&gt;C: 80 14 .. TERMINAL RESPONSE
+    Note over C: the switch carried out, notifications made
+    T-&gt;&gt;C: TERMINAL PROFILE again (the old one is void)</code></pre>
+<p>With the refresh flag the change is marked and REFRESH is issued: mode <code>09</code> "eUICC Profile State Change" where the
+TERMINAL PROFILE offers byte 34 b6, else <code>04</code> "UICC Reset"; a memory reset always uses <code>04</code></p>
+
+<p>. A terminal with no TERMINAL PROFILE in this session, or without
+REFRESH (byte 3 b8), gets none, and the marks are carried out at the next reset .
+Without the flag the change is carried out once the command's transaction holds: PINs unverified, ADF channels
+closed, the MF selected, the old profile's toolkit and OTA state cleared, and a new TERMINAL PROFILE is needed</p>
+
+<p>. Results are in the DER (<code>0</code> ok, <code>1</code> not found, <code>2</code> wrong state,
+<code>3</code> disallowed by policy, <code>4</code> wrong re-enabling, <code>5</code> CAT busy, <code>127</code> undefined)</p>
+
+<p>; in the case 3 form (P1 <code>90</code>) the result becomes a status
+word . Notifications follow the profile's notificationConfigurationInfo and
+wait in the list until RemoveNotificationFromList.</p>
+<h2 id="euicc-packages-and-the-ipae">eUICC Packages and the IPAe</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant I as IPAe
+    participant R as ISD-R
+    alt the poll timer
+        T-&gt;&gt;C: ENVELOPE D7 (timer 01)
+    else poll now
+        T-&gt;&gt;C: 80 E2 91 00 03 FF 60 00 (STORE DATA to the ISD-R, the private tag FF60)
+        C--&gt;&gt;T: 90 00
+    else Location status, normal service
+        T-&gt;&gt;C: ENVELOPE D6 (Location status)
+    else a new mobile country code
+        T-&gt;&gt;C: ENVELOPE D6 (Location status, another MCC)
+        Note over C: the new code kept on the platform
+    end
+    C-&gt;&gt;I: attempt
+    C--&gt;&gt;T: 91 LL, PROVIDE LOCAL INFORMATION (IMEI, then date and time)
+    C--&gt;&gt;T: OPEN CHANNEL (DNS), SEND DATA, RECEIVE DATA, CLOSE CHANNEL
+    C--&gt;&gt;T: OPEN CHANNEL TCP to the eIM
+    Note over C,T: TLS to the eIM, carried in SEND DATA and RECEIVE DATA
+    C--&gt;&gt;T: SEND DATA, HTTP POST GetEimPackage BF4F with the EID
+    T-&gt;&gt;C: ENVELOPE D6 (Data available)
+    C--&gt;&gt;T: 91 LL, RECEIVE DATA
+    T-&gt;&gt;C: TERMINAL RESPONSE with euiccPackageRequest
+    I-&gt;&gt;R: LoadEuiccPackage BF51 (checks, counter, operations, UrdOS alternatives)
+    R--&gt;&gt;I: EuiccPackageResult (signed by the eUICC)
+    C--&gt;&gt;T: SEND DATA, HTTP POST ProvideEimPackageResult BF50, notifications
+    C--&gt;&gt;T: CLOSE CHANNEL, TIMER MANAGEMENT (next poll)</code></pre>
+<p><strong>Activation.</strong> The IPAe is in every default build, so every card with a platform supports it and its ISD-R declares
+ipaeSupported . It is active when the terminal declared no IPAd (no tag <code>84</code> b1), or after an
+IpaeActivationRequest .</p>
+<p><strong>Polling.</strong> After TERMINAL PROFILE the IPAe asks Location status, Data available and Channel status</p>
+
+<p>, and Network Rejection. It starts timer <code>01</code>  for the first
+attempt and tries its eIM on that timer or on a Location status event with normal service; between polls it waits the
+poll interval, after a failed attempt the retry wait; its second timer, <code>02</code>, is the watchdog of a wait for data. The
+values come from the image and default to 30 s, 3600 s, 60 s and 30 s
+(<a href="../euicc-defaults.html#the-ipae-and-the-ipad">the eUICC's defaults</a>). Its requests are HTTP POST to <code>/gsma/rsp2/asn1</code></p>
+
+<p>. Its steps are <code>urdos_ipae_step</code></p>
+
+<p>. STATUS never starts it
+(<a href="../../register/ux-04-ipae-timers.html">UX-04</a>). The client writes GetEimPackage <code>BF4F</code> and ProvideEimPackageResult
+<code>BF50</code> .</p>
+<p><strong>Poll now.</strong> STORE DATA to the ISD-R with the private tag <code>FF60</code> starts a poll at once. It is the one command of the
+IPAe's taken unsigned from the terminal; on any other eUICC the tag answers <code>6A88</code></p>
+
+<p>. Its answer is defined on <a href="../../register/ux-19-poll-now.html">UX-19</a>.</p>
+<p><strong>A new country.</strong> A mobile country code in the location information that differs from the last one seen starts a
+poll. The last code is kept on the platform and written only when it changes, so a power cycle does not start a poll</p>
+
+<p>(<a href="../../register/ux-22-mcc-change-poll.html">UX-22</a>).</p>
+<p><strong>LoadEuiccPackage <code>BF51</code>.</strong> The same object reaches the card from the IPAe or from an IPAd. The card checks the eimId
+against its eIM Configuration Data, the EID, the counter against replay and the eIM's signature
+(<code>5F37</code>) before any operation; an unknown eimId gets an unsigned error, every later answer is signed</p>
+
+<p>. Its operations are the PSMOs (enable with or without a rollback flag, disable, delete, list profile info, get RAT,
+configure immediate enable, set and unset the fallback attribute, set the default SM-DP+ address) and the eCOs (add,
+update, delete, list eIM) . A
+PSMO that enables or disables marks the switch and issues REFRESH as above.</p>
+<p><strong>UrdOS alternatives.</strong> The package also carries UrdOS's own alternatives, each under a PRIVATE-class tag: eCO
+alternatives in ecoList (<code>F0</code>, <code>F1</code>) read and set the IPAe's settings; PSMO alternatives in psmoList (<code>F2</code>, <code>F3</code>) start the
+Fallback Mechanism and the Profile Rollback. They are signed, counted and verified as every eUICC Package is, and answered
+by UrdOS result alternatives (<code>F0</code>, <code>F1</code>, <code>D2</code>, <code>D3</code>) in the EuiccPackageResult, signed by the eUICC</p>
+
+<p>. An eUICC that does not know them refuses them as SGP.32 says for an unknown element.
+Their module, operations and test vectors are in <a href="../../eim-integration/index.html">eIM integration</a>
+(<a href="../../register/ux-20-euicc-package-alternatives.html">UX-20</a>).</p>
+<h2 id="network-loss-rollback-and-fallback">Network loss, rollback and fallback</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant I as IPAe
+    participant R as ISD-R
+    T-&gt;&gt;C: ENVELOPE D6 (Location status: no service or limited service)
+    C-&gt;&gt;I: network lost
+    I--&gt;&gt;T: TIMER MANAGEMENT (timer 01, lostPollSeconds, 60 s)
+    loop until normal service returns, or N expiries (lossAttempts, default 5)
+        T-&gt;&gt;C: ENVELOPE D7 (timer 01)
+        I-&gt;&gt;I: an attempt that fails for lack of service, count + 1 in RAM
+    end
+    alt a Profile Rollback armed
+        I-&gt;&gt;R: ProfileRollback
+    else a Fallback Profile allowed
+        I-&gt;&gt;R: ExecuteFallbackMechanism
+    end
+    C--&gt;&gt;T: 91 LL, REFRESH</code></pre>
+<p>The IPAe reads no service, limited service and a Network Rejection as a network loss. On it the IPAe starts the lost poll's
+timer (<code>lostPollSeconds</code>, 60 s) and counts each expiry as an attempt that fails for lack of service; it opens no channel for
+it. After <code>lossAttempts</code> of them (default 5, a setting of the image and of the signed alternatives) it triggers the Profile
+Rollback where one is armed, else the Fallback Mechanism where a Fallback Profile is allowed</p>
+
+<p>(<a href="../../register/ux-21-network-loss-trigger.html">UX-21</a>). Apart from it, a granted
+rollback follows <code>rollbackAfter</code> attempts in a row that did not reach the eIM (default 5). Both counts are kept in RAM only;
+the loss count over a warm reset, not over a power cycle . A result the eIM acknowledged, or answered with
+the optional emptyResponse, counts as sent and no longer arms the rollback</p>
+
+<p>.</p>
+<p>ProfileRollback <code>BF58</code> re-enables the profile enabled before the last package, once per permission</p>
+
+<p>. ExecuteFallbackMechanism <code>BF5D</code> enables the Fallback Profile and
+records the profile it replaced; ReturnFromFallback <code>BF5E</code> goes back</p>
+
+<p>. An IPAd starts them with its ES10 commands; the IPAe starts
+them on a network loss; an eIM starts them with the signed PSMO alternatives.</p>
+<h2 id="status-words">Status words</h2>
+<p>The same transport words as the <a href="euicc-download.html#status-words">download</a>; the functions' outcomes are in the DER.
+In the case 3 form the state functions answer a result as <code>6A82</code> (not found), <code>6985</code> (wrong state, policy, re-enabling), <code>9300</code> (CAT
+busy) or <code>6F00</code> (undefined). While a profile change waits for its REFRESH, <code>BF31</code> to <code>BF34</code>, <code>BF44</code> and <code>BF64</code> answer
+<code>6985</code> .</p>
+<p>When the storage refuses a write of an eUICCMemoryReset, the status word says what the storage holds: <code>6400</code> when nothing
+changed, <code>6581</code> when the reset is recorded there . The next start
+carries it out, unless a change to the profiles, the default SM-DP+ address or the eIM configuration gives it up before
+(<a href="../../register/ud-48-refused-memory-reset.html">UD-48</a>).</p>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store (platform)</td>
+<td>the profile registry and the enabled slot, the switch marks, pending notifications and their sequence numbers, the eIM Configuration Data with its counters, the rollback basis, the fallback record, the IPAe's settings, the last mobile country code seen</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>the IPAe's step, TLS session and timers, the activation request of this card session; cleared at a reset</td>
+</tr>
+<tr>
+<td>RAM, kept over a warm reset</td>
+<td>the count of failed attempts after a network loss</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_es10c.c</code> <code>test_switch_on_a_channel</code>, <code>test_refusals</code>, <code>test_case3</code>, <code>test_refresh_profile_state_change</code>, <code>test_refresh_at_the_reset</code>, <code>test_memory_reset</code>, <code>test_reset_refused</code>, <code>test_notifications</code></td>
+<td>enable, disable, delete, REFRESH, memory reset</td>
+</tr>
+<tr>
+<td><code>tests/test_es10_profile.c</code> <code>test_state_requests</code>, <code>test_notification_lists</code>, <code>test_pir</code></td>
+<td>the DER of the state functions and notifications</td>
+</tr>
+<tr>
+<td><code>tests/test_eim_package.c</code> <code>test_nominal</code>, <code>test_checks</code>, <code>test_operations</code>, <code>test_through_apdus</code>, <code>test_rollback</code>, <code>test_power_cut</code></td>
+<td>LoadEuiccPackage</td>
+</tr>
+<tr>
+<td><code>tests/test_psmo.c</code> <code>test_enable</code>, <code>test_disable</code>, <code>test_delete</code>, <code>test_rollback</code>, <code>test_fallback</code>, <code>test_power_cuts</code></td>
+<td>PSMOs, rollback, fallback</td>
+</tr>
+<tr>
+<td><code>tests/test_ipae.c</code> <code>test_activation</code>, <code>test_triggers</code>, <code>test_session</code>, <code>test_timers</code>, <code>test_with_client</code></td>
+<td>the IPAe</td>
+</tr>
+<tr>
+<td><code>tests/test_esipa.c</code> <code>test_codec</code>, <code>test_http_cases</code></td>
+<td>ESipa</td>
+</tr>
+<tr>
+<td><code>tests/test_ipae_image.py</code>, <code>tests/test_eim_end_to_end.py</code></td>
+<td>on the workstation card</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#who-opens-which-function" class="toc-link">Who opens which function</a>
+            <a href="#enable-disable-delete-and-memory-reset" class="toc-link">Enable, disable, delete and memory reset</a>
+            <a href="#euicc-packages-and-the-ipae" class="toc-link">eUICC Packages and the IPAe</a>
+            <a href="#network-loss-rollback-and-fallback" class="toc-link">Network loss, rollback and fallback</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

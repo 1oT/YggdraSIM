@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Known limits — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/limitations/known-limits.html" data-ygg-open-sections="urdos-limitations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Limitations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Known limits</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Known limits</h1>
+        <p class="page-lead mb-8">This page lists the limits of the card that are not rows of the coverage sheet. Each was set or accepted by a project
+decision. The rows of the sheet that a decision excludes or defers are on the <a href="index.html">pages by area</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-board" class="toc-link">The board</a>
+            <a href="#counting-faults-and-attempts" class="toc-link">Counting faults and attempts</a>
+            <a href="#the-store" class="toc-link">The store</a>
+            <a href="#options-that-are-off-by-default" class="toc-link">Options that are off by default</a>
+            <a href="#what-the-os-update-keeps-and-erases" class="toc-link">What the OS update keeps and erases</a>
+            <a href="#smaller-limits-that-decisions-set" class="toc-link">Smaller limits that decisions set</a>
+            <a href="#left-out-by-decision" class="toc-link">Left out, by decision</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-board">The board</h2>
+<p><strong>Power from USB.</strong> In a reader the Pico 2 is powered from USB, and the cable stays in. Started cold on the reader's supply
+contact C1 alone, the board draws more than a reader may allow while its capacitors charge, and its ATR comes too late or
+not at all (<a href="../register/ud-32-board-supply-current.html">UD-32</a>).</p>
+<p><strong>Contact classes and clock stop.</strong> The Pico 2's firmware describes the front end it runs on: I/O on GP4, CLK on GP1 and RST on GP2 through 1 kOhm,
+class B alone, clock stop not supported and TA1 <code>11</code> with T=0 alone (<code>95</code> with T=1 behind the build switch <code>PICO2_T1_OFFER</code>). The pins GP18 to GP21
+and the supply sense on GP26 are written for a later front end with level translators and are not used. The departure from TS 102 221 clause 6.6 is
+deviation <a href="../register/ud-01-board-electrical.html">UD-01</a>, and the speed <a href="../register/ud-02-transmission-factor.html">UD-02</a>.</p>
+<p><strong>A profile package with an applet.</strong> A build without the Java Card runtime refuses a package that has an application element,
+with runtime-not-supported. A package without one installs, also when its header asks for javacard
+(<a href="../register/ux-97-packages-of-the-field.html">UX-97</a>).</p>
+<p><strong>The Java Card runtime's memory.</strong> The runtime's RAM on the Pico 2 counts against the RAM that <code>budget.json</code> keeps spare
+for buffers. An applet of the profile, the SCP81 polling applet among them, runs only where the board gives the runtime
+that memory (<a href="../register/ux-23-scp81-agent-applet.html">UX-23</a>).</p>
+<p><strong>The flash and the profile room.</strong> The 4 MB flash holds a 64 KB boot area, two OS slots of <code>0x138000</code> and a store of 1,568,768
+octets (<code>budget.json</code>). A firmware build fits one slot's payload of 1,273,856 octets, the boot code its 49,152 octets, the stack
+measured from the call graph is at most two thirds of what the firmware sets, and static RAM, stack and the fixed arenas leave at
+least 65,536 of the 532,480 octets of RAM free. The platform keeps a quarter of the store's pages and there are 16 profile slots
+by default; the store takes the TS.48 test profile at least eight times over. The room the card reports is on <a href="../reference/board-figures.html">the board in
+figures</a>. A profile larger than the test profile takes proportionally more.</p>
+<p><strong>Sealing.</strong> Until the owner seals the board, its flash can be read over the debug port and BOOTSEL, the store is in clear on
+the board, the boot code trusts test keys, and the rollback floor and the counter against a store rollback are not in the
+chip's OTP. Sealing is irreversible and is the owner's step.</p>
+<p><strong>Putting firmware on the board.</strong> The firmware reaches the Pico 2 only as the owner's step: hold BOOTSEL and copy the board
+file to the drive.</p>
+<h2 id="counting-faults-and-attempts">Counting faults and attempts</h2>
+<p><strong>The fault count and the self-destruct.</strong> Every detected fault of a countermeasure is counted in the store before the card
+answers, and at the limit the card terminates itself. The default limit is 10 and is set per image; 65535 means never.
+Termination is irreversible, a terminated card answers the ATR and an error to every command on the workstation, and on the Pico
+2 it starts no OS and gives no ATR at all (<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>). The count never resets. A
+failing entropy health test is not counted (<a href="../register/ux-16-entropy-6f00.html">UX-16</a>).</p>
+<p><strong>The IPAe's attempt counts.</strong> The count of failed attempts while the network is lost (<code>lossAttempts</code>) and the count of
+attempts in a row that did not reach the eIM while a granted rollback waits (<code>rollbackAfter</code>) each default to 5 and are set
+per image. Both are kept in RAM only and never written to the store, so that a modem that resets the card in a loop cannot
+wear the flash. The loss count is kept over a warm reset and lost at a power cycle. A modem that power-cycles the card while
+there is no service starts the count again each time, so the Profile Rollback or the Fallback Mechanism may not be reached in
+that loop (<a href="../register/ux-21-network-loss-trigger.html">UX-21</a>). Only "poll now" is taken unsigned from the terminal
+(<a href="../register/ux-19-poll-now.html">UX-19</a>); every other command is taken only when signed by an eIM of the card's configuration.</p>
+<p><strong>The seals of the runtime.</strong> The Java Card runtime's method seals are an unkeyed CRC-32 checked on every frame; a keyed MAC
+is the option not taken. A NULL seal or guard pointer means no check, which the tests' doubles need.</p>
+<h2 id="the-store">The store</h2>
+<p><strong>Format 3 and the older firmware.</strong> A firmware without store format 3 that meets a store formatted in version 3, after a
+factory reset or a new image, answers a format error; the Pico 2 then starts a card without files and erases nothing.
+Flashing a firmware with version 3 mounts the store again. A store of version 1 or 2 is read by both
+(<a href="../register/ux-15-store-format-3.html">UX-15</a>, <a href="../register/ux-06-os-update.html">UX-06</a>).</p>
+<p><strong>Rollback of the whole store.</strong> A store can be rolled back by writing an old copy of the flash. The counter in the chip's OTP
+that meets it is written at sealing (<a href="../register/ux-02-store-cipher-and-sealing.html">UX-02</a>).</p>
+<p><strong>Free memory after a deletion.</strong> The free non-volatile memory the card declares (EUICCInfo2 extCardResource '82', GET
+DATA 'FF21') is what it can promise now. The card answers EUICCInfo2 as SGP.32 v1.3 clause 5.9.2 and SGP.22 v2.7 clause
+5.7.8 give it, and TS 102 226 clause 8.2.1.7.2 asks only that this memory be "at least available". The room a deleted or
+shrunk file leaves inside a profile's file system, or inside the platform's own, is counted when that file system is next
+compacted: at ConfigureISDP, which compacts before it sizes the new profile, when room runs short, and at the deletion of
+a platform file, an area or a profile. Until then the declared figure can be lower than what a download gets.</p>
+
+<h2 id="options-that-are-off-by-default">Options that are off by default</h2>
+<p><strong>ELF Upgrade.</strong> MANAGE ELF UPGRADE of GP Amendment H is off in every default build: INS <code>EA</code> answers <code>6D00</code> and the Card
+Capability Information carries no tag <code>89</code>. Its code is in a cross build only with <code>-Delf_upgrade=true</code>, and switched on, a
+remote request is refused <code>6982</code> (<a href="../register/ux-09-elf-upgrade.html">UX-09</a>).</p>
+<p><strong>TLS 1.0 and 1.1 for the web server.</strong> Off by default, switched on with the option <code>scws_tls_legacy</code>
+(<a href="../register/ud-04-scws-tls-12.html">UD-04</a>).</p>
+<h2 id="what-the-os-update-keeps-and-erases">What the OS update keeps and erases</h2>
+<p><strong>The OS update.</strong> An update of the card OS ends in a factory reset. The EID with its keys and certificates is kept and every counter goes back to 0; a flag in the signed
+image keeps the installed profiles, with the counters of what is kept unchanged. An update, a reflash, a deletion or a termination is taken only when signed by the
+operational key that the owner's root key (bound at the first install) authorised; the root key signs only rotations and recovery. No key held at the firmware level reads
+or overrides anything inside a security domain, so a lost domain key cannot be recovered from the firmware.</p>
+<h2 id="smaller-limits-that-decisions-set">Smaller limits that decisions set</h2>
+<p><strong>Tuak.</strong> The card runs a key of 128 or 256 bits, MACs of 64 bits, CK and IK of 128 bits and a RES of 32, 64 or 128 bits; a
+profile that asks for longer values is refused at installation, as TS 33.102 allows only these sizes.</p>
+<p><strong>BER-TLV files.</strong> A BER-TLV file with a maximum is made at that size. A file without a maximum grows into the card's free
+memory, as TS 102 222 v17.1 clause 6.3 lets it, under the power-cut rules every write keeps; the card's free memory is its
+one limit.</p>
+<p><strong>One RSP session at a time.</strong> The card has no clock for the terminal's RSP session: a terminal that opens one and
+never ends it holds the IPAe's polls until it ends it, opens another, or the card is reset
+(<a href="../register/ud-05-rsp-one-session.html">UD-05</a>).</p>
+<h2 id="left-out-by-decision">Left out, by decision</h2>
+<p>UrdOS leaves out what needs other hardware or is legacy: contactless, an integrated eUICC, tamper and side-channel resistance, single DES (triple DES is kept for SCP80 and the DAPs), SM2 to
+SM4, SGP.02 M2M, CDMA and CSIM, MULTOS, Inter-Chip USB and the separate 2G SIM application. The Java Card packages for contactless are refused at load with that reason. The rows are on the area
+pages.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-board" class="toc-link">The board</a>
+            <a href="#counting-faults-and-attempts" class="toc-link">Counting faults and attempts</a>
+            <a href="#the-store" class="toc-link">The store</a>
+            <a href="#options-that-are-off-by-default" class="toc-link">Options that are off by default</a>
+            <a href="#what-the-os-update-keeps-and-erases" class="toc-link">What the OS update keeps and erases</a>
+            <a href="#smaller-limits-that-decisions-set" class="toc-link">Smaller limits that decisions set</a>
+            <a href="#left-out-by-decision" class="toc-link">Left out, by decision</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

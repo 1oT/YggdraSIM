@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: the OS update and termination — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/os-update-and-termination.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: the OS update and termination</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: the OS update and termination</h1>
+        <p class="page-lead mb-8">Three ways the card's life changes outside a profile: a new OS image loaded by the OS update application and started
+on trial, the fault count that terminates the card, and TERMINATE CARD USAGE, which ends the enabled profile's use.
+The image format, the application, the fault count and what a terminated card answers are UrdOS's own; their pages
+are <a href="../../register/ux-05-fault-count-and-termination.html">UX-05</a>, <a href="../../register/ux-06-os-update.html">UX-06</a> and
+<a href="../../register/ux-07-os-orders-and-factory-reset.html">UX-07</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-os-update" class="toc-link">The OS update</a>
+            <a href="#termination-by-the-fault-count" class="toc-link">Termination by the fault count</a>
+            <a href="#terminate-card-usage" class="toc-link">TERMINATE CARD USAGE</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-os-update">The OS update</h2>
+<p><strong>Starts it</strong>: the OS Manager, a device application (SGP.21 v3.1 Annex K.3), selecting the OS update application.
+<strong>In the build</strong>: on the Pico 2 with CMake <code>URDOS_OS_UPDATE</code>, on the workstation with <code>urdos-host --flash &lt;file&gt; --firmware
+&lt;region&gt;</code>; without them SELECT of its AID answers <code>6A82</code> .
+<strong>Clauses</strong>: GPCS v2.4 clause 11.11 (STORE DATA), clause 11.3 (GET DATA); SGP.22 v2.7 clause 2.4.13 (an OS update
+mechanism is implementation-specific).</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal (OS Manager)
+    participant C as Card (the OS)
+    participant O as OS update application
+    participant B as Boot code
+    T-&gt;&gt;C: 00 A4 04 00 0A F0 55 52 44 4F 53 2D 4F 53 55
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 80 E2 00 00 .. image, block 00
+    C-&gt;&gt;O: write to the slot that does not run
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 80 E2 80 NN .. last block
+    O-&gt;&gt;O: check header, signature, version
+    C--&gt;&gt;T: 90 00 (or 6A80 with the reason in the status)
+    T-&gt;&gt;C: 80 CA FF 70 00 (GET DATA status)
+    C--&gt;&gt;T: FF70 .., 90 00
+    Note over B: next start - the armed image runs on trial
+    B-&gt;&gt;B: watchdog 16 s, at most 3 trial starts
+    Note over C: the new OS confirms its start, the watchdog stops</code></pre>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>CLA INS P1 P2</th>
+<th>Data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td><code>00 A4 04 00</code></td>
+<td>the AID <code>F0 55 52 44 4F 53 2D 4F 53 55</code> </td>
+</tr>
+<tr>
+<td>STORE DATA</td>
+<td><code>80 E2</code>, P1 <code>00</code> or <code>80</code> for the last block (b1 may be set), P2 the block number from <code>00</code></td>
+<td>the image in sequences, each block numbered from <code>00</code></td>
+</tr>
+<tr>
+<td>GET DATA</td>
+<td><code>80 CA FF 70</code></td>
+<td>none; the answer is the status template </td>
+</tr>
+</tbody>
+</table></div>
+<p>The image carries its own proof, so no secure channel wraps these commands: a secure messaging class answers <code>6882</code></p>
+
+<p>. Only an image signed with a key the boot code holds is
+armed. At the next start the boot code runs it on trial under a 16 s watchdog</p>
+
+<p>; the new OS confirms its start once its store is set up</p>
+
+<p>. An image that does not confirm within 3 starts is dropped and the image
+before it runs again . The signed orders of UX-07
+(update, keep the profiles, reflash, delete, terminate) travel the same way.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>6A86</code></td>
+<td>P1 with RFU bits, a block missing or twice (the load ends)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6985</code></td>
+<td>nothing selected to load into on this channel, or the load ended</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6700</code></td>
+<td>no data; GET DATA with data</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A84</code></td>
+<td>a payload the slot cannot take</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6581</code></td>
+<td>the flash region failed</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A80</code></td>
+<td>the image refused (header, signature, version, order)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6A88</code></td>
+<td>GET DATA of another tag</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6882</code></td>
+<td>secure messaging in the class</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6D00</code></td>
+<td>any other instruction</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Keeps</strong>: the image in the slot that does not run, the boot record (state, trial count, outcome) in two copies, the
+carry; nothing inside a security domain.</p>
+<h2 id="termination-by-the-fault-count">Termination by the fault count</h2>
+<p><strong>Starts it</strong>: a countermeasure that detects a fault (a doubled decision that disagrees, a broken step counter, a table
+or seal that fails its check, a store page whose tag fails). No APDU may cause one. <strong>Clauses</strong>: GPCS v2.4 clause
+5.1.1.5 (TERMINATED); TS 102 221 v18.4 clause 10.2.1.5.0 (<code>6E00</code>).</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant L as Life-cycle unit
+    T-&gt;&gt;C: any command
+    C-&gt;&gt;C: fault detected, count + 1 in the store
+    C-&gt;&gt;L: at the limit, TERMINATED marker
+    C-&gt;&gt;C: wipe the store and RAM
+    C--&gt;&gt;T: 6E 00
+    T-&gt;&gt;C: any later command
+    C--&gt;&gt;T: 6E 00
+    alt the workstation
+        T-&gt;&gt;C: power-on
+        C--&gt;&gt;T: ATR without the eUICC bit, then 6E 00 to every command
+    else the board
+        T-&gt;&gt;C: VCC, CLK, RST
+        Note over C: no OS starts, no ATR
+    end</code></pre>
+<p>After each command and at each start the card asks the store's alarm and counts what it found</p>
+
+<p>. At the limit (<code>isd_r.fault_limit</code>, default 10, 65535 never) the marker is
+written first and the store and RAM are wiped; a count at the limit found at a start terminates there</p>
+
+<p>. A terminated card answers <code>6E00</code> to every command and wipes again</p>
+
+<p>; at power-on it starts nothing .
+On the workstation it still gives its ATR, without the eUICC bit TB3 b2</p>
+
+<p>, and prints that the file holds a TERMINATED card; with <code>--serve-link</code> it plays the board and answers nothing . On the Pico 2 a
+terminated card starts no OS and gives no ATR at all, so nothing on it can be talked to: the boot code starts no OS</p>
+
+<p>, and a board image without the boot code sends no ATR either.
+Nothing brings the card back.</p>
+<p><strong>Keeps</strong>: the marker in the life-cycle unit (<code>0x3FF000</code> on the Pico 2) and the count (platform item <code>7010</code>), which
+never resets; everything else is wiped.</p>
+<h2 id="terminate-card-usage">TERMINATE CARD USAGE</h2>
+<p><code>00 FE 00 00</code> with no data, under the MF's access rule for <code>FE</code>, moves the enabled profile's MF to the termination state</p>
+
+<p>(TS 102 221 v18.4 clause 6.9). After it
+only STATUS, GET RESPONSE, MANAGE CHANNEL, SELECT by DF name and the commands of the ISD-R or the ECASD are taken; the
+rest answers <code>6E00</code> . The eUICC's functions stay, so the profile can
+still be disabled or deleted. From then on the ATR indicates the termination state (TS 102 222 v17.1 clause 6.9.1): its
+historical bytes end with the status indicator <code>81 0C</code>, T0 <code>99</code> 
+(the <a href="../power-up.html">power-up page</a>).</p>
+<p>Its column of Table 10.16 is <code>TERMINATE_CARD_USAGE</code> .</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>6B00</code></td>
+<td>P1 or P2 not <code>00</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>6700</code></td>
+<td>data in the command</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6982</code></td>
+<td>no file system, or the MF's rule for <code>FE</code> not fulfilled</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6581</code></td>
+<td>the life-cycle state could not be written</td>
+<td></td>
+</tr>
+<tr>
+<td><code>6E00</code></td>
+<td>any later command but those above</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_osupdate.c</code> <code>test_header</code>, <code>test_admit</code>, <code>test_application</code>, <code>test_application_orders</code>, <code>test_boot</code>, <code>test_boot_cuts</code>, <code>test_load_cuts</code>, <code>test_os_terminate</code></td>
+<td>the OS update application, the boot code, the orders</td>
+</tr>
+<tr>
+<td><code>tests/test_os_image.py</code></td>
+<td>the image format held to a second implementation, <code>tools/os_image.py</code></td>
+</tr>
+<tr>
+<td><code>tests/test_terminate.c</code> <code>unit_states</code>, <code>unit_power_cuts</code>, <code>card_counts_once</code>, <code>card_limits</code>, <code>card_fault_in_command</code>, <code>card_after</code></td>
+<td>the fault count and the terminated card</td>
+</tr>
+<tr>
+<td><code>tests/test_admin19.c</code> <code>test_terminate_card_usage</code></td>
+<td>TERMINATE CARD USAGE, its refusals and what follows it</td>
+</tr>
+<tr>
+<td><code>tests/test_conf_atr.c</code> <code>test_atr_termination</code></td>
+<td>the ATR of a card whose MF is in the termination state, across a reset and a power cycle</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-os-update" class="toc-link">The OS update</a>
+            <a href="#termination-by-the-fault-count" class="toc-link">Termination by the fault count</a>
+            <a href="#terminate-card-usage" class="toc-link">TERMINATE CARD USAGE</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OS layers — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/architecture/os-layers.html" data-ygg-open-sections="urdos-architecture">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Architecture</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">OS layers</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">OS layers</h1>
+        <p class="page-lead mb-8">The layers from the contact up. Every file named here is under <code>core/src</code> unless a path says otherwise; its public
+header has the same name under <code>core/include/urdos</code>. The port below the transport is on <a href="hardware.html">Hardware</a>; the
+store, the RAM and the build switches are on <a href="internals.html">Internals</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#who-calls-whom" class="toc-link">Who calls whom</a>
+            <a href="#transport" class="toc-link">Transport</a>
+            <a href="#the-dispatcher-and-table-105" class="toc-link">The dispatcher and Table 10.5</a>
+            <a href="#logical-channels-and-selection" class="toc-link">Logical channels and selection</a>
+            <a href="#the-file-system-and-the-applications" class="toc-link">The file system and the applications</a>
+            <a href="#security-pins-and-access-rules" class="toc-link">Security: PINs and access rules</a>
+            <a href="#the-network-access-algorithms" class="toc-link">The network access algorithms</a>
+            <a href="#the-toolkit-runtime" class="toc-link">The toolkit runtime</a>
+            <a href="#ota-and-remote-management" class="toc-link">OTA and remote management</a>
+            <a href="#globalplatform" class="toc-link">GlobalPlatform</a>
+            <a href="#the-euicc" class="toc-link">The eUICC</a>
+            <a href="#the-java-card-runtime" class="toc-link">The Java Card runtime</a>
+            <a href="#the-os-update-and-the-cards-life" class="toc-link">The OS update and the card&#x27;s life</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="who-calls-whom">Who calls whom</h2>
+<pre class="mermaid"><code>flowchart TB
+    PORT["Port: contacts, vpcd, USB link"]
+    T0["iso_t0.c / iso_t1.c / link.c"]
+    APDU["card.c urdos_card_apdu, dispatch"]
+    CLA["cla.c, cmd_channel.c"]
+    TBL["commands.c: the command table&lt;br/&gt;Table 10.5, TS 102 222, STORE DATA"]
+    DOM["domain.c, sd_*.c: GlobalPlatform"]
+    APP["subprojects/urdos-rt: the selected applet"]
+    ISDR["isdr.c: STORE DATA, ES10"]
+    ECASD["ecasd.c"]
+    TERM["terminal.c: TERMINAL PROFILE, ENVELOPE"]
+    OTA["ota.c: SMS-PP, SCP80"]
+    RFM["rfm.c: RFM and RAM"]
+    TK["toolkit.c, proactive.c"]
+    BIP["bip.c, cattp*.c"]
+    S81["scp81*.c"]
+    IPAE["ipae.c, esipa*.c, tls_client.c"]
+    EIM["eim_package.c, psmo.c"]
+    RSP["es10_*.c, rsp_session.c, bsp.c, pkg_*.c"]
+    JC["subprojects/urdos-rt: the interpreter and the resident packages"]
+    PER["platform.c, slice.c, tx.c, store.c"]
+    CR["crypto_*.c, milenage.c, tuak.c, Mbed TLS"]
+    PORT --&gt; T0 --&gt; APDU
+    APDU --&gt; CLA
+    APDU --&gt; TBL
+    APDU --&gt; DOM
+    APDU --&gt; APP
+    TBL -- "STORE DATA" --&gt; ISDR
+    DOM --&gt; ECASD
+    TBL --&gt; TERM
+    TERM --&gt; OTA --&gt; RFM
+    TERM --&gt; TK
+    APDU -- "after each command" --&gt; TK
+    TK --&gt; BIP
+    TK --&gt; S81
+    TK --&gt; IPAE
+    S81 --&gt; RFM
+    IPAE -- "ES10 in process" --&gt; ISDR
+    ISDR --&gt; RSP
+    ISDR --&gt; EIM
+    APP --&gt; JC
+    RFM --&gt; TBL
+    TBL --&gt; PER
+    RSP --&gt; PER
+    JC --&gt; PER
+    CR -.- RSP
+    CR -.- OTA
+    CR -.- DOM</code></pre>
+<p><code>urdos_card_apdu</code> takes one command APDU and returns its answer. Its <code>dispatch</code> checks the length against the four
+cases of TS 102 221 v18.4 Table 10.2, decodes the class byte, refuses a channel that is not open, and then hands the
+command to one of three places: a security domain's commands when a domain is selected, the selected Java Card applet,
+or the card's command table. That table holds TS 102 221 Table 10.5, the six further commands of TS 102 222 and
+GlobalPlatform's STORE DATA, which carries ES10 to the ISD-R. After the command the toolkit runtime looks at
+what its applications want and sets <code>91 XX</code> when a proactive command is waiting. An RFM or RAM script runs the same
+command handlers through <code>urdos_cmd_impls</code> as the terminal's commands do.</p>
+
+
+<h2 id="transport">Transport</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atr.c</code></td>
+<td>the ATR built from the feature table (<code>urdos_atr_build_offer</code>), and PPS</td>
+</tr>
+<tr>
+<td><code>iso_t0.c</code></td>
+<td>T=0: the ATR first, procedure bytes, the four cases, <code>61 XX</code> and <code>6C XX</code></td>
+</tr>
+<tr>
+<td><code>iso_t1.c</code></td>
+<td>T=1 blocks, chaining, and the R-APDU with its data and status in one (<a href="../register/ux-26-t1-internal-get-response.html">UX-26</a>)</td>
+</tr>
+<tr>
+<td><code>link.c</code></td>
+<td>the USB link's frames (<a href="../register/ux-01-usb-link.html">UX-01</a>)</td>
+</tr>
+<tr>
+<td><code>resp.c</code>, <code>cmd_get_response.c</code></td>
+<td>GET RESPONSE: an answer longer than 256 octets is made again on demand, window by window</td>
+</tr>
+<tr>
+<td><code>cla.c</code></td>
+<td>the class byte: channel and secure messaging (TS 102 221 v18.4 Tables 10.3 to 10.4b)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The transports (T=1, the virtual reader, the USB link) carry an APDU of extended length whole: up to 32,767 octets of
+data and a two-octet Le, as JCRE 3.1 clause 9.4.4.1 allows. The card's own commands and those of its applets stay
+short, with Lc and Le of one octet (TS 102 221 v18.4 clauses 10.1.4 and 10.1.6), and the card answers <code>67 00</code> to an
+extended one: its ATR declares no extended length, so its applets get none
+(<a href="../register/ux-90-no-extended-length.html">UX-90</a>).</p>
+
+
+<p>The workstation's ATR offers TA1 <code>95</code> (F=512, D=16) (<a href="../register/ud-02-transmission-factor.html">UD-02</a>); the board's offers TA1 <code>11</code>
+with T=0 alone, and with its build switch <code>PICO2_T1_OFFER</code> TA1 <code>95</code> with T=1 beside T=0, its contacts then running the block layer of
+<code>iso_t1.c</code> after a PPS to T=1. What the ATR says, byte by byte, is on <a href="../operation/power-up.html">Power-up and reset</a>.</p>
+
+
+<h2 id="the-dispatcher-and-table-105">The dispatcher and Table 10.5</h2>
+<p><code>commands.c</code> holds the implemented rows of Table 10.5 in <code>urdos_cmd_impls</code>, one handler and the use of P3 per row. The
+rows are the X-macro <code>URDOS_INS_TABLE</code> in <code>ins.h</code>: 32 commands on 33 rows, since AUTHENTICATE has the instruction codes
+<code>88</code> and <code>89</code>. Beside them the table has the six further commands of TS 102 222 (<code>URDOS_INS_TABLE_TS102222</code>) and
+GlobalPlatform's STORE DATA and INITIALIZE UPDATE (<code>URDOS_INS_TABLE_GP</code>). A row without a handler is an instruction the
+build does not support and is answered <code>6D 00</code>; such a row
+has its reason in <code>urdos_cmd_absent</code>. Two rows have one: EXCHANGE CAPABILITIES (the card is no SSP) and
+MANAGE LSI (<code>cmd_lsi.c</code> serves it only where the card is one LSE of an LSE base, <code>urdos-host --lsi</code>).</p>
+
+
+<p>Every answer of the card is held against Table 10.16 (<code>sw_by_command.h</code>) by the tests: a handler that returns a status
+word outside its command's column fails every test that reaches it. Status words by command are on
+<a href="../operation/status-words.html">Status words</a>.</p>
+
+
+<h2 id="logical-channels-and-selection">Logical channels and selection</h2>
+<p>The card has the basic channel and 19 more (Tables 10.3 and 10.4a number them 0 to 19). MANAGE CHANNEL opens and closes
+them; each channel has its own current directory, file, application and record. A handler that makes a file current
+first asks <code>urdos_exclusive_elsewhere</code> whether another channel holds it exclusively (TS 102 221 v18.4 clause 8.8).</p>
+
+
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmd_channel.c</code></td>
+<td>MANAGE CHANNEL, the channels' state, <code>urdos_exclusive_elsewhere</code></td>
+</tr>
+<tr>
+<td><code>cmd_select.c</code></td>
+<td>SELECT by file identifier, path, AID and partial AID; the FCP returned</td>
+</tr>
+<tr>
+<td><code>cmd_lsi.c</code></td>
+<td>MANAGE LSI and the LSE base (clause 7.5)</td>
+</tr>
+<tr>
+<td><code>cmd_status.c</code></td>
+<td>STATUS</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h2 id="the-file-system-and-the-applications">The file system and the applications</h2>
+<p>The file system of TS 102 221 lives on a slice of the store (see <a href="internals.html#the-store">Internals</a>). A profile's
+files are made by the card's own interpreter of the profile package format, the same code for an image the workstation
+makes and for a profile downloaded into the eUICC.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fs.c</code></td>
+<td>the tree, links, creation, deletion and resizing, compaction</td>
+</tr>
+<tr>
+<td><code>files.c</code>, <code>fcp.c</code></td>
+<td>file control parameters and the FCP template</td>
+</tr>
+<tr>
+<td><code>bertlv.c</code>, <code>cmd_data.c</code></td>
+<td>BER-TLV files, RETRIEVE DATA and SET DATA</td>
+</tr>
+<tr>
+<td><code>cmd_read.c</code>, <code>cmd_update.c</code>, <code>cmd_search.c</code>, <code>cmd_increase.c</code></td>
+<td>READ, UPDATE, SEARCH RECORD, INCREASE</td>
+</tr>
+<tr>
+<td><code>cmd_admin.c</code></td>
+<td>CREATE FILE, DELETE FILE, RESIZE FILE (TS 102 222)</td>
+</tr>
+<tr>
+<td><code>cmd_lifecycle.c</code>, <code>cmd_terminate.c</code>, <code>cmd_suspend.c</code></td>
+<td>ACTIVATE and DEACTIVATE FILE, TERMINATE, SUSPEND UICC</td>
+</tr>
+<tr>
+<td><code>pkg_install.c</code>, <code>pkg_files.c</code>, <code>pkg_app.c</code>, <code>pkg_sd.c</code>, <code>pkg_secrets.c</code></td>
+<td>the profile package interpreter</td>
+</tr>
+<tr>
+<td><code>services.c</code></td>
+<td>the service tables EF.UST and EF.IST settled against what the build has</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The applications are the USIM and the ISIM as a profile brings them, with the HPSIM (<code>hpsim.c</code>) and the SSIM
+(<code>ssim.c</code>). There is no CSIM: the interpreter refuses its elements as not supported (CDMA is left out).</p>
+
+
+<h2 id="security-pins-and-access-rules">Security: PINs and access rules</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pin.c</code></td>
+<td>VERIFY, CHANGE, DISABLE, ENABLE and UNBLOCK PIN; the PINs verified in this card session</td>
+</tr>
+<tr>
+<td><code>se.c</code></td>
+<td>the security environment and the universal PIN; the access check of a command on a file</td>
+</tr>
+<tr>
+<td><code>access.c</code></td>
+<td>access rules referenced by EF.ARR</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h2 id="the-network-access-algorithms">The network access algorithms</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmd_authenticate.c</code>, <code>aka.c</code>, <code>sqn.c</code></td>
+<td>AUTHENTICATE in its contexts, 3G, 4G and 5G AKA, the sequence numbers</td>
+</tr>
+<tr>
+<td><code>milenage.c</code></td>
+<td>Milenage (TS 35.206)</td>
+</tr>
+<tr>
+<td><code>tuak.c</code>, <code>keccak.c</code></td>
+<td>Tuak (TS 35.231)</td>
+</tr>
+<tr>
+<td><code>suci.c</code>, <code>ecies.c</code>, <code>cmd_identity.c</code></td>
+<td>the SUCI with Profiles A and B (TS 33.501 Annex C), GET IDENTITY, the NAI forms</td>
+</tr>
+<tr>
+<td><code>suci_hybrid.c</code></td>
+<td>the hybrid scheme <code>0xC</code>, X25519 with ML-KEM-768 (<a href="../register/ux-14-hybrid-suci.html">UX-14</a>)</td>
+</tr>
+<tr>
+<td><code>eap.c</code>, <code>eap_aka.c</code>, <code>gba.c</code>, <code>lke.c</code></td>
+<td>EAP-AKA', GBA_U, local key establishment</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>Each algorithm is held to its specification's test sets and to a second implementation in <code>tests/</code>
+(<a href="testing.html#second-implementations">Testing</a>).</p>
+<h2 id="the-toolkit-runtime">The toolkit runtime</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>terminal.c</code></td>
+<td>TERMINAL CAPABILITY, TERMINAL PROFILE, ENVELOPE and where each ENVELOPE goes</td>
+</tr>
+<tr>
+<td><code>toolkit.c</code></td>
+<td>the toolkit applications, the event list, timers, location information, REFRESH</td>
+</tr>
+<tr>
+<td><code>proactive.c</code></td>
+<td>the proactive session: FETCH and TERMINAL RESPONSE</td>
+</tr>
+<tr>
+<td><code>cat.c</code>, <code>ctlv.c</code></td>
+<td>the COMPREHENSION-TLV codec and its tables</td>
+</tr>
+<tr>
+<td><code>bip.c</code></td>
+<td>BIP: OPEN, SEND, RECEIVE, CLOSE CHANNEL, channel status, UICC server mode</td>
+</tr>
+<tr>
+<td><code>cattp.c</code>, <code>cattp_link.c</code>, <code>cattp_ota.c</code></td>
+<td>CAT_TP, the BIP agent and PUSH (TS 102 226 v19 clause 9)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>A toolkit application is a set of hooks the runtime calls after commands, on events and on timers. Which applications a
+card runs is the port's list <code>urdos_toolkit_applications</code>; the core's own default is an empty list. Both ports list the
+IPAe, the BIP agent and SCP81's application by default, <code>urdos-host</code> the USAT Interpreter as well, and the board's
+<code>URDOS_EVERY_OPTION</code> lists eight applications for its size and stack only. The SCWS local server, the USAT Interpreter and
+the eCAT client are build options, off in the release: a port lists them and gives them their RAM only with their option
+(<a href="../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>).</p>
+
+
+<p>The IPAe is inactive for a card session whose TERMINAL CAPABILITY declares IPAd support, and active otherwise. The card
+owns the toolkit session: after TERMINAL PROFILE it issues what its active applications ask (the IPAe's SET UP EVENT
+LIST, its timers, PROVIDE LOCAL INFORMATION, the channels) without waiting for the terminal, and a terminal that
+declares IPAd support leaves the IPAe inactive, so that the card issues only what other active applications ask
+(<a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>). The card's first SET UP EVENT LIST always asks Data
+available and Channel status, whichever applications are active, and each event goes to the owner of its channel
+(<a href="../register/ux-27-bip-agent-and-event-list.html">UX-27</a>). The toolkit session is on <a href="../operation/toolkit-session.html">The toolkit
+session</a>.</p>
+<h2 id="ota-and-remote-management">OTA and remote management</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ota.c</code></td>
+<td>SMS-PP download and SCP80 secured packets (TS 102 225), concatenated SMS, the PoR, cell broadcast and USSD</td>
+</tr>
+<tr>
+<td><code>ota_counter.c</code></td>
+<td>the counters per security domain, key version and TAR (<a href="../register/ud-03-ota-counters-per-tar.html">UD-03</a>)</td>
+</tr>
+<tr>
+<td><code>rfm.c</code></td>
+<td>RFM and RAM scripts (TS 102 226), compact and expanded formats, access domains</td>
+</tr>
+<tr>
+<td><code>scp81.c</code>, <code>scp81_http.c</code>, <code>scp81_tls.c</code>, <code>scp81_dns.c</code></td>
+<td>the HTTP Administration Session of GP Amendment B over BIP and TLS-PSK: the session engine, the domain's service</td>
+</tr>
+<tr>
+<td><code>sc484.c</code>, <code>sc484_data.c</code>, <code>sc484_tls.c</code>, <code>ecat.c</code></td>
+<td>the secure channel of TS 102 484, TRANSACT DATA, eCAT</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>An SMS-PP download comes in an ENVELOPE. <code>ota.c</code> unwraps the secured packet, checks the counter and finds the receiver
+by its TAR: an RFM or RAM instance of the profile, a security domain, or an applet. SCP81 runs the same RFM and RAM
+scripts over HTTP. The RAS polling is an applet in the profile's MNO-SD: the applet holds the timer and the settings
+and asks for the session, and the OS runs the session as the domain's service, with the domain's keys, the BIP and
+TLS-PSK layers, DNS, the retries and the APDU strings. The OS lends the applet the services it calls on through
+internal API calls, and nothing of the polling is resident in it (<a href="../register/ux-23-scp81-agent-applet.html">UX-23</a>,
+<a href="../register/ux-28-applet-scaffolding.html">UX-28</a>).</p>
+<h2 id="globalplatform">GlobalPlatform</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>domain.c</code></td>
+<td>security domains as applications: SELECT, INITIALIZE UPDATE, the domain's command table</td>
+</tr>
+<tr>
+<td><code>sd.c</code>, <code>sd_cmd.c</code>, <code>sd_key.c</code>, <code>sd_perso.c</code></td>
+<td>key sets, PUT KEY, STORE DATA personalisation</td>
+</tr>
+<tr>
+<td><code>sd_install.c</code>, <code>sd_load.c</code>, <code>sd_delete.c</code>, <code>sd_status.c</code>, <code>sd_privilege.c</code></td>
+<td>INSTALL, LOAD, DELETE, GET STATUS, privileges</td>
+</tr>
+<tr>
+<td><code>scp03.c</code></td>
+<td>SCP03 (Amendment D), with R-MAC</td>
+</tr>
+<tr>
+<td><code>scp11.c</code>, <code>sd_scp11.c</code>, <code>scp11c.c</code>, <code>scp11c_tx.c</code></td>
+<td>SCP11 a, b and c (Amendment F)</td>
+</tr>
+<tr>
+<td><code>casd.c</code>, <code>dap.c</code>, <code>token.c</code></td>
+<td>the CASD (Amendment A), DAP verification, Delegated Management tokens and receipts</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The card has no single DES and no SCP02; triple DES serves the secured packets' key sets and the DES DAPs alone, as backward compatibility with TS 102 225 before v18.1.0 (<a href="../register/ux-38-triple-des-backward-compatibility.html">UX-38</a>). The domains are the ISD-R, the ECASD, each profile's ISD-P with its MNO-SD, and the ISD-A, the card's own domain outside every profile
+(<a href="../register/ux-03-isd-a.html">UX-03</a>). The ISD-R's optional key sets are <a href="../register/ux-12-isd-r-key-sets.html">UX-12</a>.</p>
+<h2 id="the-euicc">The eUICC</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>isdr.c</code></td>
+<td>the ISD-R: SELECT, STORE DATA and the ES10 functions by tag (<code>urdos_isdr_function</code>)</td>
+</tr>
+<tr>
+<td><code>ecasd.c</code></td>
+<td>the ECASD, its certificates and the EUM key set</td>
+</tr>
+<tr>
+<td><code>es10_info.c</code>, <code>es10_rsp.c</code>, <code>es10_profile.c</code>, <code>es10_v3.c</code></td>
+<td>EUICCInfo1 and 2, the download functions, profile management, SGP.22 v3 beside v2.7</td>
+</tr>
+<tr>
+<td><code>rsp_session.c</code>, <code>rsp_pki.c</code>, <code>bsp.c</code></td>
+<td>the RSP session, certificates and chains, the bound profile package</td>
+</tr>
+<tr>
+<td><code>notify.c</code>, <code>metadata.c</code></td>
+<td>Notifications, profile metadata</td>
+</tr>
+<tr>
+<td><code>eim_package.c</code>, <code>eim_codec.c</code>, <code>eim_config.c</code></td>
+<td>SGP.32's eUICC Packages: verification, counters, eCO</td>
+</tr>
+<tr>
+<td><code>psmo.c</code></td>
+<td>the PSMOs, rollback, fallback, immediate enable</td>
+</tr>
+<tr>
+<td><code>ipae.c</code>, <code>ipae_activation.c</code>, <code>ipae_state.c</code></td>
+<td>the IPAe: its state, its polling of the eIM, its activation</td>
+</tr>
+<tr>
+<td><code>esipa.c</code>, <code>esipa_*.c</code>, <code>tls_client.c</code>, <code>tls_policy.c</code>, <code>coap.c</code></td>
+<td>ESipa, TLS 1.2 and 1.3, DTLS and CoAP, all over BIP</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The terminal reaches the ES10 functions with STORE DATA to the ISD-R. The IPAe reaches the same functions in process,
+through <code>urdos_isdr_function</code>, when it acts for the eIM. The eUICC's defaults are on
+<a href="../operation/euicc-defaults.html">The eUICC's defaults</a>, the UrdOS alternatives inside SGP.32's eUICC Package on
+<a href="../eim-integration/index.html">eIM integration</a>.</p>
+<h2 id="the-java-card-runtime">The Java Card runtime</h2>
+<p>The runtime is the meson subproject <code>subprojects/urdos-rt</code>; its parts are:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Part</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the loader</td>
+<td>the components of a load file, its imports, constant pool, classes and methods, the Descriptor</td>
+</tr>
+<tr>
+<td>the bytecode check</td>
+<td>run at load</td>
+</tr>
+<tr>
+<td>the interpreter</td>
+<td>values, frames, instructions, objects, calls and exceptions</td>
+</tr>
+<tr>
+<td>objects and memory</td>
+<td>transient arrays, object deletion, transactions, the store's transaction</td>
+</tr>
+<tr>
+<td>the firewall</td>
+<td>contexts, shareable interfaces, faults and the lock-up</td>
+</tr>
+<tr>
+<td>the applet life</td>
+<td>commands, the APDU object, selection and channels, reset, installation and the registry, deletion, the toolkit, personalisation</td>
+</tr>
+<tr>
+<td>the Java Card API</td>
+<td>the core and extension classes, security and cryptography</td>
+</tr>
+<tr>
+<td>the ETSI and GlobalPlatform packages</td>
+<td>uicc.access and its files, uicc.suspendresume, uicc.toolkit.test, the uicc.usim packages, org.globalplatform and its upgrade</td>
+</tr>
+<tr>
+<td>the interface to UrdOS</td>
+<td>load files through it, the tables of the resident packages</td>
+</tr>
+</tbody>
+</table></div>
+<p>A load file comes in by LOAD to a security domain or as a PE-Application of a profile package. Its octets are kept in
+the owner's package area while the load is under way, and the last LOAD hands them to the runtime, which reads, checks
+and links them before the load file is on the card. The runtime runs on the workstation card with a flash file and on
+the Pico 2 (<a href="internals.html#java-card-memory">Internals</a>). A package that carries an applet is installed whatever
+profile is enabled: its instance is made inside its ISD-P in the download's transaction, and what it registers takes
+effect only while the profile is enabled.</p>
+<p>The runtime joins the build as the meson subproject <code>subprojects/urdos-rt</code>, behind <code>core/include/urdos/applet_rt.h</code> alone: what UrdOS
+gives it and takes back is on <a href="../configuration/build-options.html#the-applet-runtime">Build options</a>.</p>
+
+<p>The toolchain that makes an applet's load file on the workstation is C11 programs in the folder <code>toolchain/</code>, built by the same meson build for the
+workstation beside that runtime, never for an MCU: <a href="../configuration/build-options.html#the-toolchain">Build options</a>.</p>
+
+
+<h2 id="the-os-update-and-the-cards-life">The OS update and the card's life</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>File</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ports/pico2/osboot.c</code></td>
+<td>the boot code: checks a signed image before it runs it</td>
+</tr>
+<tr>
+<td><code>osupdate_boot.c</code></td>
+<td>the record, the slots, the trial start and its confirmation</td>
+</tr>
+<tr>
+<td><code>osupdate.c</code></td>
+<td>the image's signature check (ECDSA P-256, with ML-DSA beside it in a hybrid build)</td>
+</tr>
+<tr>
+<td><code>osupdate_load.c</code>, <code>osupdate_life.c</code></td>
+<td>the OS update application and the orders, the factory reset</td>
+</tr>
+<tr>
+<td><code>lifecycle.c</code></td>
+<td>the life-cycle unit and TERMINATED (<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The OS update is in a build only on request: the board's <code>URDOS_OS_UPDATE</code>, the workstation's <code>--firmware &lt;region&gt;</code>.
+Its extensions are <a href="../register/ux-06-os-update.html">UX-06</a>, <a href="../register/ux-07-os-orders-and-factory-reset.html">UX-07</a>,
+<a href="../register/ux-11-two-tier-os-keys.html">UX-11</a> and <a href="../register/ux-13-ml-dsa-os-images.html">UX-13</a>.</p>
+
+
+<h2 id="limits">Limits</h2>
+<p>The card's commands and its applets' take no APDU of extended length (<a href="../register/ux-90-no-extended-length.html">UX-90</a>). There is no CSIM and no SCP02. MANAGE LSI and EXCHANGE
+CAPABILITIES have no handler in a plain card. The hybrid SUCI scheme and the post-quantum signatures are off by default
+behind the feature table. The limits per area are in the Limitations section.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_tables.c</code> compares Table 10.5 and the other specification tables the code uses with a second
+transcription, row by row. Every answer the tests see is held to Table 10.16. Each layer has its suites:
+<code>tests/test_iso_t0.c</code>, <code>tests/test_iso_t1.c</code> and <code>tests/test_t0_wrapped.c</code> for the transport; <code>tests/test_channels.c</code>
+and <code>tests/test_fs.c</code> for channels and files; <code>tests/test_aka*.c</code>, <code>tests/test_milenage.c</code>, <code>tests/test_tuak.c</code>,
+<code>tests/test_suci.c</code> and <code>tests/test_suci_hybrid.c</code> for the algorithms; <code>tests/test_toolkit.c</code>, <code>tests/test_proactive.c</code>
+and <code>tests/test_bip*.c</code> for the toolkit; <code>tests/test_ota*.c</code>, <code>tests/test_rfm*.c</code> and <code>tests/test_scp81.c</code> for OTA;
+<code>tests/test_sd*.c</code>, <code>tests/test_scp03.c</code> and <code>tests/test_scp11.c</code> for GlobalPlatform; <code>tests/test_isdr*.c</code>,
+<code>tests/test_es10*.c</code>, <code>tests/test_eim*.c</code> and <code>tests/test_ipae*</code> for the eUICC; the runtime's own suites in <code>subprojects/urdos-rt/tests</code>, by package and requirement, for the Java
+Card runtime; <code>tests/test_osupdate*.c</code> and <code>tests/test_lifecycle.c</code> for the OS's life. How they run is on
+<a href="testing.html">Testing</a>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#who-calls-whom" class="toc-link">Who calls whom</a>
+            <a href="#transport" class="toc-link">Transport</a>
+            <a href="#the-dispatcher-and-table-105" class="toc-link">The dispatcher and Table 10.5</a>
+            <a href="#logical-channels-and-selection" class="toc-link">Logical channels and selection</a>
+            <a href="#the-file-system-and-the-applications" class="toc-link">The file system and the applications</a>
+            <a href="#security-pins-and-access-rules" class="toc-link">Security: PINs and access rules</a>
+            <a href="#the-network-access-algorithms" class="toc-link">The network access algorithms</a>
+            <a href="#the-toolkit-runtime" class="toc-link">The toolkit runtime</a>
+            <a href="#ota-and-remote-management" class="toc-link">OTA and remote management</a>
+            <a href="#globalplatform" class="toc-link">GlobalPlatform</a>
+            <a href="#the-euicc" class="toc-link">The eUICC</a>
+            <a href="#the-java-card-runtime" class="toc-link">The Java Card runtime</a>
+            <a href="#the-os-update-and-the-cards-life" class="toc-link">The OS update and the card&#x27;s life</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Download a Profile to UrdOS — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/download-a-profile.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Download a Profile to UrdOS</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Download a Profile to UrdOS</h1>
+        <p class="page-lead mb-8">Load a <abbr title="GSM Association">GSMA</abbr> test profile onto the UrdOS <abbr title="Embedded UICC">eUICC</abbr> with YggdraSIM's Local SM-DP+
+shell, then list, enable, disable and delete it with the eSIM Management
+console. This is the flow of
+<a href="../how-to/download-a-profile-local.html">Download a Profile (Local Access)</a>
+and <a href="../how-to/enable-disable-delete-profile.html">Enable, Disable, Delete a Profile</a>,
+with UrdOS as the card.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#edit-the-package-first" class="toc-link">Edit the package first</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#what-the-card-does" class="toc-link">What the card does</a>
+            <a href="#common-failures" class="toc-link">Common failures</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>a UrdOS <abbr title="Embedded UICC">eUICC</abbr> running: a flash file with the test identity, behind the
+  virtual reader (<a href="virtual-reader.html">Virtual Reader</a>). Its <abbr title="eUICC Identifier">EID</abbr> begins
+  <code>89049032</code>.</li>
+<li>the <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.26 test certificates and the Local SM-DP+ folders in YggdraSIM's
+  runtime root (<code>Workspace/SCP11/SGP.26_test_Certs</code>, <code>Workspace/LocalSMDPP</code>),
+  as for any card; see <a href="../reference/runtime-root.html">Runtime Root</a></li>
+<li>a <abbr title="GSM Association">GSMA</abbr> TS.48 generic test profile package</li>
+<li><code>tests/saip_edit.py</code> from the UrdOS tree, and a working folder outside
+  both trees, <code>$LAB</code> below</li>
+</ul>
+<h2 id="edit-the-package-first">Edit the package first</h2>
+<p>The card installs a package only if it can carry every element of it exactly,
+and UrdOS has no CSIM (CDMA is outside the card). Take the CSIM out of a copy
+of the package, outside the UrdOS tree:</p>
+<div class="code-block"><pre><code>python3 tests/saip_edit.py &quot;&lt;TS.48 package&gt;.der&quot; &quot;$LAB/ts48.der&quot; --without-csim
+</code></pre></div>
+<p><code>saip_edit.py</code> lists its other edits in its own help. What the card refuses in
+a package, and why, is on UrdOS's <a href="../urdos/limitations/index.html">Limitations</a> pages.</p>
+<div class="admonition info">
+<p class="admonition-title">Test profiles only</p>
+<p>The edit changes what a test profile claims. Never edit a live profile
+this way; no live profile belongs on the card.</p>
+</div>
+<h2 id="steps">Steps</h2>
+<ol>
+<li>
+<p>Check that the shell sees the card, naming the reader:</p>
+<div class="code-block"><pre><code>python -m SCP11.local_access --reader &quot;Virtual PCD 00 00&quot; \
+  --cmd &quot;DISCOVER; STATUS; CERTS; EXIT&quot;
+</code></pre></div>
+</li>
+<li>
+<p>Load the profile:</p>
+<div class="code-block"><pre><code>python -m SCP11.local_access --reader &quot;Virtual PCD 00 00&quot; \
+  --cmd &quot;LOAD-PROFILE $LAB/ts48.der; EXIT&quot;
+</code></pre></div>
+<p>The shell opens a local <abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> session and drives <code>AuthenticateServer</code>,
+<code>PrepareDownload</code> and <code>LoadBoundProfilePackage</code>. The card installs the
+package with its own interpreter into a new profile beside the enabled
+one, and keeps the Profile Installation Result and a Notification.</p>
+</li>
+<li>
+<p>List, enable and disable with the eSIM Management console. The TS.48
+   profile's <abbr title="Integrated Circuit Card Identifier">ICCID</abbr> is <code>89000123456789012341</code>:</p>
+<div class="code-block"><pre><code>python -m SCP11.live --reader &quot;Virtual PCD 00 00&quot; \
+  --cmd &quot;LIST; ENABLE-PROFILE 89000123456789012341; LIST; EXIT&quot;
+</code></pre></div>
+<p><code>DISABLE-PROFILE</code> and <code>DELETE-PROFILE</code> take the same argument.</p>
+</li>
+</ol>
+<h2 id="what-the-card-does">What the card does</h2>
+<p>The sequences of the download and of profile management, with their commands
+and status words, are UrdOS's <a href="../urdos/operation/flows/euicc-download.html">profile download</a> and
+<a href="../urdos/operation/flows/euicc-management.html">profile management</a> flows. The card holds one <abbr title="Remote SIM Provisioning">RSP</abbr>
+session at a time, whether the terminal or its own IPAe opened it
+(<a href="../urdos/register/ud-05-rsp-one-session.html">UD-05</a>); a second waits until the first ends. Its defaults (the
+profile slots, what TERMINAL CAPABILITY switches on) are on
+<a href="../urdos/operation/euicc-defaults.html">the <abbr title="Embedded UICC">eUICC</abbr>'s defaults</a>.</p>
+<h2 id="common-failures">Common failures</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the card refuses the profile at install</td>
+<td>an element the card does not carry is still in the package; read the Profile Installation Result's reason, then UrdOS's limitations</td>
+</tr>
+<tr>
+<td><code>AuthenticateServer</code> fails on the <abbr title="Certificate Issuer">CI</abbr> key</td>
+<td>the card's identity trusts other <abbr title="Certificate Issuer">CI</abbr> certificates than the shell's <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.26 set</td>
+</tr>
+<tr>
+<td><code>[STARTUP ERROR]</code> naming the reader</td>
+<td>the virtual reader is not loaded, or its name differs; list the readers and use the exact name</td>
+</tr>
+<tr>
+<td>a second copy of the profile is refused</td>
+<td>two copies of one test profile share an <abbr title="Integrated Circuit Card Identifier">ICCID</abbr>; give the copy another one first</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../how-to/download-a-profile-local.html">Download a Profile (Local Access)</a></li>
+<li><a href="../subsystems/scp11-local-access.html"><abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> Local Access</a></li>
+<li><a href="../subsystems/scp11-live.html"><abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> eSIM Management Relay</a></li>
+<li><a href="eim-packages.html"><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Packages</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#edit-the-package-first" class="toc-link">Edit the package first</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#what-the-card-does" class="toc-link">What the card does</a>
+            <a href="#common-failures" class="toc-link">Common failures</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

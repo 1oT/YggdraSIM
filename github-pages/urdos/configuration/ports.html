@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ports and board constants — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/configuration/ports.html" data-ygg-open-sections="urdos-configuration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Configuration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Ports and board constants</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Ports and board constants</h1>
+        <p class="page-lead mb-8">UrdOS has one core and two ports that run it: the workstation card, <code>ports/host/</code>, built by meson, and the Raspberry Pi
+Pico 2 firmware, <code>ports/pico2/</code>, built by CMake on the Pico SDK. This page lists the switches of each port and the
+constants of the board. The options of the meson build as a whole are on <a href="build-options.html">Build options</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-workstation-port" class="toc-link">The workstation port</a>
+            <a href="#the-pico-2-port" class="toc-link">The Pico 2 port</a>
+            <a href="#cmake-switches" class="toc-link toc-link-sub">CMake switches</a>
+            <a href="#cache-variables-and-defines" class="toc-link toc-link-sub">Cache variables and defines</a>
+            <a href="#the-builds-the-gate-makes" class="toc-link toc-link-sub">The builds the gate makes</a>
+            <a href="#the-boards-constants" class="toc-link">The board&#x27;s constants</a>
+            <a href="#memory" class="toc-link toc-link-sub">Memory</a>
+            <a href="#contacts" class="toc-link toc-link-sub">Contacts</a>
+            <a href="#cross-files" class="toc-link toc-link-sub">Cross files</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-workstation-port">The workstation port</h2>
+<p><code>ports/host/</code> makes <code>urdos-host</code> (the card as a process), <code>urdos-mkimage</code> (the image tool) and the test programs. Its
+switches are the meson options <code>ipae</code> and <code>bip_echo</code>, which choose the toolkit applications of the build, and the command
+line of <code>urdos-host</code>, described on <a href="host-flags.html">urdos-host flags</a>. The workstation has no board constants: its store is
+a file whose geometry <code>urdos-mkimage --flash</code> is given.</p>
+
+
+<h2 id="the-pico-2-port">The Pico 2 port</h2>
+<p>The firmware links the meson cross build of the core, which has to exist first, and is built as an ELF for its sizes and
+its stack. The project never makes a file to write to a board: the configure step passes <code>-DPICO_NO_PICOTOOL=1</code> and
+<code>-DPICO_NO_UF2=1</code>, and the gate fails if a <code>.uf2</code>, <code>.bin</code> or <code>.hex</code> file or a <code>picotool</code> file appears. Putting firmware on
+the board is the owner's step and no part of the build.</p>
+
+
+<h3 id="cmake-switches">CMake switches</h3>
+<p>Each is <code>-D&lt;name&gt;=ON</code> or <code>OFF</code> on the CMake configure line. <code>URDOS_IPAE</code> and <code>URDOS_MASKING</code> are on by default; <code>URDOS_OS_UPDATE</code>, <code>URDOS_OSBOOT_HYBRID</code> and <code>URDOS_EVERY_OPTION</code> are off.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Switch</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>URDOS_IPAE</code></td>
+<td>on by default: the IPAe with its ESipa client among the card's toolkit applications (<code>URDOS_IPAE=1</code> for the firmware's code). The default list is the IPAe, SCP81's application and the BIP agent, in that order.</td>
+</tr>
+<tr>
+<td><code>URDOS_MASKING</code></td>
+<td>on by default: first-order masks for the long-term AES keys. It has to match the meson option <code>masking</code> of the cross build it links, or the configure step stops (<a href="../register/ux-35-masked-aes-and-keccak.html">UX-35</a>).</td>
+</tr>
+<tr>
+<td><code>URDOS_OS_UPDATE</code></td>
+<td>the OS update build: a second program <code>urdos_pico2_osboot</code>, the boot code that checks the image, and the firmware linked for an OS slot. It adds <code>osupdate_region.c</code> and the linker scripts of <code>osupdate/boot</code> and <code>osupdate/firmware</code>. Without it the firmware sits at the flash's start and the linker holds it to a slot's payload (<code>default/pico_flash_region.ld</code>).</td>
+</tr>
+<tr>
+<td><code>URDOS_OSBOOT_HYBRID</code></td>
+<td>only inside <code>URDOS_OS_UPDATE</code>: the boot code verifies ECDSA and ML-DSA both, takes images of format 2 alone, and holds the keys of <code>osboot_keys_pq.h</code> (test keys). Off, the boot code links no ML-DSA.</td>
+</tr>
+<tr>
+<td><code>URDOS_EVERY_OPTION</code></td>
+<td>turns <code>URDOS_IPAE</code> and <code>URDOS_OS_UPDATE</code> on and builds with every toolkit application of the core, for its size and stack only. The gate checks that the symbols of each application are in the ELF.</td>
+</tr>
+<tr>
+<td><code>URDOS_SCWS_LOCAL</code>, <code>URDOS_USAT_INTERPRETER</code>, <code>URDOS_ECAT</code></td>
+<td>only inside <code>URDOS_EVERY_OPTION</code>, on there by default unless <code>URDOS_RELEASE</code> is on: the SCWS local server, the USAT Interpreter with its receiver and the eCAT client in the list of applications, each with its RAM (<code>app_ram.c</code>, 30,424, 6,437 and 1,288 octets). Off, the firmware carries neither the application nor its RAM. The release builds have them off, which the gate holds on <code>build/pico2-release</code> (<a href="../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>).</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p><code>URDOS_OSBOOT_HYBRID</code> has an effect only when <code>URDOS_OS_UPDATE</code> is on, because its definition is inside that block.</p>
+
+
+<h3 id="cache-variables-and-defines">Cache variables and defines</h3>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Name</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>URDOS_M33_BUILD</code></td>
+<td><code>build/m33</code> of the checkout</td>
+<td>the meson cross build the firmware links (<code>liburdos-core.a</code> and the crypto libraries).</td>
+</tr>
+<tr>
+<td><code>URDOS_PICO2_STACK</code></td>
+<td><code>0x8400</code></td>
+<td>the firmware's stack in octets. The RAM's length for the linker is <code>0x81000</code> less this, and the stack lies in scratch Y.</td>
+</tr>
+<tr>
+<td><code>URDOS_PICO2_BOOT_STACK</code></td>
+<td><code>0x2000</code></td>
+<td>the boot code's stack in octets; only in the OS update build.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The firmware and the boot code are built with the SDK's stack guards on (<code>PICO_USE_STACK_GUARDS=1</code>), which put the stack's
+bottom into the hardware limit register MSPLIM before <code>main</code>, so that a push below the stack faults.</p>
+
+
+<h3 id="the-builds-the-gate-makes">The builds the gate makes</h3>
+<p><code>tools/check.sh</code> configures and builds the variants of the firmware, each in its own folder under <code>build/</code>, and holds each to the
+board's limits on <a href="../reference/budget.html">Budget</a>:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Folder</th>
+<th>Switches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>build/pico2</code></td>
+<td>none: the default build, the IPAe among its applications</td>
+</tr>
+<tr>
+<td><code>build/pico2-noipae</code></td>
+<td><code>-DURDOS_IPAE=OFF</code>; the gate checks that the ELF has no IPAe</td>
+</tr>
+<tr>
+<td><code>build/pico2-osu</code></td>
+<td><code>-DURDOS_OS_UPDATE=ON</code></td>
+</tr>
+<tr>
+<td><code>build/pico2-every</code></td>
+<td><code>-DURDOS_EVERY_OPTION=ON</code></td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The measured figures of those builds are on <a href="../reference/board-figures.html">The Pico 2 in figures</a>.</p>
+<h2 id="the-boards-constants">The board's constants</h2>
+<p>These are fixed in <code>ports/pico2/board.h</code>, <code>osboot.h</code> and <code>contact.c</code>. They are not settings: a change is a change of the
+source and of the decision behind it.</p>
+<h3 id="memory">Memory</h3>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>flash</td>
+<td>4 MB at <code>0x10000000</code>, 256-octet pages, 4,096-octet sectors</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td><code>0x82000</code> octets (532,480) at <code>0x20000000</code></td>
+</tr>
+<tr>
+<td>firmware slot</td>
+<td><code>0x138000</code> each: a 4 KB header sector and 1,273,856 octets of payload</td>
+</tr>
+<tr>
+<td>slot 0, slot 1</td>
+<td><code>0x010000</code> and <code>0x148000</code> from the flash's start</td>
+</tr>
+<tr>
+<td>store area</td>
+<td>1.5 MB from <code>0x280000</code>; the store takes 383 sectors and the life-cycle unit the last sector at <code>0x3FF000</code></td>
+</tr>
+<tr>
+<td>boot area</td>
+<td>64 KB: the boot code (<code>0xC000</code> octets from <code>0x000000</code>), two records at <code>0xC000</code> and <code>0xD000</code>, the carry at <code>0xE000</code> (<code>0x2000</code>)</td>
+</tr>
+<tr>
+<td>trial start watchdog</td>
+<td>16,000 ms</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>This is the layout. <code>urdos-build</code> has it in one table, <code>tools/urdos_build/layout.py</code>, so that its board file and the
+firmware agree.</p>
+<h3 id="contacts">Contacts</h3>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I/O</td>
+<td>GP4</td>
+</tr>
+<tr>
+<td>CLK</td>
+<td>GP1</td>
+</tr>
+<tr>
+<td>RST</td>
+<td>GP2</td>
+</tr>
+<tr>
+<td>the reader's clock taken as a clock</td>
+<td>500 kHz to 10 MHz (TS 102 221 v18.4 clause 5 gives 1 to 5 MHz; the rest is room)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The card's electrical description in the ATR comes from <code>pico2_features</code>: the voltage class B alone, clock stop not supported, TA1
+<code>11</code> with T=0 alone; the firmware's CMake option <code>URDOS_PICO2_T1_OFFER</code> gives TA1 <code>95</code> with T=1 offered beside T=0, and
+<code>-DPICO2_TA1=0x96u</code> gives <code>96</code> (<a href="../register/ud-02-transmission-factor.html">UD-02</a>). The front end is the paddle, with I/O, CLK and
+RST each through 1 kOhm. That departs from TS 102 221 v18.4 clause 6.6, which asks a card with a class other than A to support
+clock stop (<a href="../register/ud-01-board-electrical.html">UD-01</a>). <code>tests/test_pico2_board.c</code> holds <code>pico2_features</code> against the ATR and
+the MF's FCP the board sends.</p>
+
+
+<p>The pins GP18 to GP21 and GP26 are written in <code>board.h</code> for a front end with level translators and are not used by
+the firmware.</p>
+
+
+<h3 id="cross-files">Cross files</h3>
+<p><code>cross/cortex-m33.ini</code> and <code>cross/cortex-m3.ini</code> are the meson cross files of the two MCUs. The M33 is the Pico 2's RP2350.
+The M3 is the SAM3S4B of the SIMtrace2, measured and never held to a limit. Both set <code>minsize</code>.</p>
+
+
+<p>The Bus Pirate 6's header, <code>ports/buspirate6/</code>, is kept as it was read, and no build uses it.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-workstation-port" class="toc-link">The workstation port</a>
+            <a href="#the-pico-2-port" class="toc-link">The Pico 2 port</a>
+            <a href="#cmake-switches" class="toc-link toc-link-sub">CMake switches</a>
+            <a href="#cache-variables-and-defines" class="toc-link toc-link-sub">Cache variables and defines</a>
+            <a href="#the-builds-the-gate-makes" class="toc-link toc-link-sub">The builds the gate makes</a>
+            <a href="#the-boards-constants" class="toc-link">The board&#x27;s constants</a>
+            <a href="#memory" class="toc-link toc-link-sub">Memory</a>
+            <a href="#contacts" class="toc-link toc-link-sub">Contacts</a>
+            <a href="#cross-files" class="toc-link toc-link-sub">Cross files</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

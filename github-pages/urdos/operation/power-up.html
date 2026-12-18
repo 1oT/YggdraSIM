@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Power-up and reset — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/power-up.html" data-ygg-open-sections="urdos-operation">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Power-up and reset</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Power-up and reset</h1>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-atr" class="toc-link">The ATR</a>
+            <a href="#pps" class="toc-link">PPS</a>
+            <a href="#what-a-reset-does" class="toc-link">What a reset does</a>
+            <a href="#the-first-commands" class="toc-link">The first commands</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-atr">The ATR</h2>
+<p>The ATR is built from the feature table (<code>core/src/atr.c</code> <code>urdos_atr_build_offer</code>, <code>core/src/features.c</code>). Its
+structure: TS <code>3B</code>; T0 <code>97</code> (TA1 and TD1 follow, 7 historical bytes); TA1; TD1 <code>80</code> (T=0); a T=15 part with the clock
+stop and voltage classes in its first TA and, on a card with a platform, a global TB with the eUICC bit (TS 102 221
+v18.4 Table 6.7); the historical bytes <code>80 31 E0 73 F6 21 17</code> (selection methods, data coding, "eight or more" logical
+channels); TCK.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Card</th>
+<th>ATR</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Workstation, <code>--flash</code> (a platform)</td>
+<td><code>3B 97 95 80 3F C6 82 80 31 E0 73 F6 21 17 1B</code></td>
+<td><code>tests/test_image.py</code></td>
+</tr>
+<tr>
+<td>Workstation, <code>--image</code> (no platform)</td>
+<td><code>3B 97 95 80 1F C6 80 31 E0 73 F6 21 17 B9</code></td>
+<td><code>tests/test_image.py</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>On the workstation TA1 <code>95</code> offers (F,D) = (512,16) and the T=15 part declares classes B and C. The board describes the front end it runs
+on: TA1 <code>11</code> with T=0 alone (with its build switch <code>PICO2_T1_OFFER</code>, TA1 <code>95</code> and T=1 offered), clock stop not supported, class B alone
+(<a href="../register/ud-01-board-electrical.html">UD-01</a>, <a href="../register/ud-02-transmission-factor.html">UD-02</a>). On the workstation <code>--t1</code> adds T=1
+(TD2 <code>B1</code>, IFSC 254, BWI 4, CWI 5); <code>--lsi</code> sets the LSI bit. A card whose MF TERMINATE CARD USAGE put in the termination state ends its
+historical bytes with the status indicator <code>81 0C</code> (life cycle status <code>0C</code>, TS 102 222 v17.1 clause 6.9.1; the object's coding is ISO/IEC
+7816-4's), T0 <code>99</code> for the nine historical bytes, at every reset and start after</p>
+
+<p>. On the board
+the ATR of a cold start is sent before the card's start; the profile's file system is mounted from the store at the board's
+boot, so the indicator is expected there too (not measured). A TERMINATED card on the workstation drops the eUICC bit; a
+TERMINATED board gives no ATR at all (<a href="../register/ux-05-fault-count-and-termination.html">UX-05</a>).</p>
+<h2 id="pps">PPS</h2>
+<p>The core's T=0 layer (<code>core/src/iso_t0.c</code>, used by the board's contacts; the virtual reader has no character layer)
+takes a PPS after any reset: protocol 0, or 1 when T=1 was offered; PPS1 <code>94</code>, <code>95</code> or <code>96</code> up to the D the ATR's
+TA1 offered with F=512 (<a href="../register/ud-02-transmission-factor.html">UD-02</a>);
+PPS2 only when a global TB exists; never PPS3. Any other PPS1 is answered without PPS1 and the speed stays (372,1). A bad
+PCK, or a protocol the ATR did not offer, gets no answer.</p>
+<h2 id="what-a-reset-does">What a reset does</h2>
+<p><code>urdos_card_power_on</code> and <code>urdos_card_reset</code> (<code>core/src/card.c</code>), in this order:</p>
+<ol>
+<li>A TERMINATED card is wiped. On the workstation it answers <code>6E00</code> from then on; on the board no OS starts.</li>
+<li>The applet runtime is reset where a build has one (transient arrays cleared, applets deselected); a build without it
+   has none (<a href="../register/ud-24-build-without-applet-runtime.html">UD-24</a>).</li>
+<li>With a platform: an interrupted profile installation is recovered, an eUICC memory reset begun is finished, a profile
+   switch marked with the refresh flag is carried out, PSMOs cut in the middle are made whole, and the enabled profile's
+   file system is mounted (else the platform's default file system).</li>
+<li>A store page whose checksum holds and whose tag does not counts as a fault.</li>
+<li>Volatile state is cleared: the MF is current, channels are reset, secure channel sessions end, PINs are unverified, and
+   the terminal's state is zeroed, so every card session needs a new TERMINAL CAPABILITY and TERMINAL PROFILE. The
+   IPAe's count of failed attempts to reach its eIM is RAM and survives a warm reset; a power cycle loses it
+   .</li>
+<li>The random generator's known-answer test and the entropy source's start-up test run; a failure latches and later
+   draws answer <code>6F00</code> (<a href="../register/ux-16-entropy-6f00.html">UX-16</a>).</li>
+<li>With ELF Upgrade built in, an interrupted upgrade may be resumed at the first command.</li>
+</ol>
+<p>On the board the ATR is sent before the card starts, so that a long start does not hold up the answer to reset; a cold
+reset is the first RST rise, a warm one an RST pulse while powered; RST low with no clock for 10 ms is deactivation. On
+the workstation the vpcd control bytes are 0 off, 1 on, 2 reset, 4 "send the ATR".</p>
+<h2 id="the-first-commands">The first commands</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Answer</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>any command before power</td>
+<td>none</td>
+<td><code>core/src/card.c</code></td>
+</tr>
+<tr>
+<td>SELECT MF <code>00 A4 00 04 02 3F00</code></td>
+<td><code>61 xx</code>, the FCP by GET RESPONSE</td>
+<td><code>core/src/cmd_select.c</code></td>
+</tr>
+<tr>
+<td>TERMINAL CAPABILITY <code>80 AA</code></td>
+<td><code>90 00</code>; <code>6A80</code> for a malformed template, nothing kept. Tag <code>84</code> b1 (IPAd) leaves the IPAe inactive for the card session</td>
+<td><code>core/src/terminal.c</code></td>
+</tr>
+<tr>
+<td>TERMINAL PROFILE <code>80 10</code></td>
+<td><code>91 xx</code>: the card owes its first SET UP EVENT LIST; <code>90 00</code> only when nothing is owed</td>
+<td><code>core/src/terminal.c</code></td>
+</tr>
+<tr>
+<td>STATUS <code>80 F2</code></td>
+<td>the current DF's FCP, or the ADF's name with P2 <code>01</code></td>
+<td><code>core/src/cmd_status.c</code></td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL open</td>
+<td>a channel; 4 (basic and 3) unless TERMINAL CAPABILITY carried tag <code>81</code>, then the basic and 19</td>
+<td><code>core/src/cmd_channel.c</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Each command is one store transaction: a commit that fails answers <code>6400</code>; <code>6581</code> for the commands of TS 102 222 and for
+a command that had already kept part of its work (a counted PIN attempt), <code>6500</code> for such an ENVELOPE; and the command's changes to selection, PINs and the proactive slot are undone.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-atr" class="toc-link">The ATR</a>
+            <a href="#pps" class="toc-link">PPS</a>
+            <a href="#what-a-reset-does" class="toc-link">What a reset does</a>
+            <a href="#the-first-commands" class="toc-link">The first commands</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

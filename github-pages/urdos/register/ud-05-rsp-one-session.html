@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-05: One RSP session at a time: the terminal&#x27;s and the IPAe&#x27;s hold each other — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-05-rsp-one-session.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-05: One RSP session at a time: the terminal&#x27;s and the IPAe&#x27;s hold each other</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-05: One RSP session at a time: the terminal&#x27;s and the IPAe&#x27;s hold each other</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Clauses</strong>: SGP.22 v2.7 clause 5.7.7 (page 203), clause 3.1.5 (page 83),
+clause 5.7.2 (page 199); SGP.22 v3.1 clause 3.1.5 (pages 112 and 113), clause 5.7.7 (page 329); SGP.32 v1.3 clause 3.8.4.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#where-it-departs" class="toc-link">Where it departs</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Beside a Device whose LPA is in the Device (an LPAd, which declares <code>83</code> LPDd, or an IPAd that activated the IPAe by
+IpaeActivationRequest), the IPAe is active too (SGP.32 v1.3 clause 3.8.4, <a href="ux-17-ipae-default-and-toolkit-session.html">UX-17</a>).
+Both reach the same ISD-R, and SGP.22 v2.7 clause 5.7.7 says "Only one RSP session can be managed by the ISD-R at a time".
+The card runs one at a time: whichever of the terminal's session and the IPAe's began first runs to its end, and the card
+holds the other until it has. Nothing arbitrates beyond that.</p>
+<ul>
+<li><strong>The terminal's session</strong> runs from the terminal's own GetEUICCChallenge to its end: the last segment of the Bound
+  Profile Package and its result, a CancelSession, a failure that ends the session, a reset, or a new GetEUICCChallenge of
+  the terminal (which ends it and opens the next) . An LPAd's and an
+  IPAd's are the same: the functions are the same whoever calls them.</li>
+<li><strong>The IPAe's session</strong> runs from the start of an attempt (a poll of its eIM, an injected session, the SM-DP+'s or the
+  SM-DS's part of a direct download) to the attempt's end: its last exchange, a failure, its watchdog, a reset. The next part
+  of a direct download that the end of one attempt owes at once belongs to the same session (SGP.32 v1.3 clause 3.2.3.1)
+  </li>
+</ul>
+<p>.</p>
+<p>Both are RAM of the card session; nothing of either outlives a reset or a power cut.</p>
+<p><strong>The terminal held.</strong> While the IPAe's session is open, the terminal's function that would open or join an RSP session,
+or change what that session may be changing, is answered <code>69 85</code> (Conditions of use not satisfied) and the IPAe's session is
+left as it was, octet for octet :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Kind</th>
+<th>Functions (tag <code>BF xx</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>open or join an RSP session</td>
+<td>GetEUICCChallenge <code>2E</code>, AuthenticateServer <code>38</code>, PrepareDownload <code>21</code>, LoadBoundProfilePackage <code>36</code> (each segment too), CancelSession <code>41</code>, LoadRpmPackage <code>44</code>, VerifySmdsResponse <code>45</code>, PrepareDeviceChange <code>4D</code>, VerifyDeviceChange <code>4B</code>, VerifySmdpResponse <code>60</code>, VerifyProfileRecovery <code>62</code></td>
+</tr>
+<tr>
+<td>change the profiles</td>
+<td>EnableProfile <code>31</code>, DisableProfile <code>32</code>, DeleteProfile <code>33</code>, eUICCMemoryReset <code>34</code> and <code>64</code>, LoadEuiccPackage <code>51</code>, ProfileRollback <code>58</code>, ImmediateEnable <code>5A</code>, EnableEmergencyProfile <code>5B</code>, DisableEmergencyProfile <code>5C</code>, ExecuteFallbackMechanism <code>5D</code>, ReturnFromFallback <code>5E</code></td>
+</tr>
+<tr>
+<td>change the notifications</td>
+<td>RemoveNotificationFromList <code>30</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>What reads goes on: GetEUICCInfo, GetEID, GetProfilesInfo, GetRAT, ListNotification, RetrieveNotificationsList, GetCerts,
+GetEimConfigurationData, GetEuiccConfiguredAddresses, GetConnectivityParameters. So does what changes neither a session,
+a profile nor a notification: SetNickname, LoadCRL, SetDefaultDpAddress, AddInitialEim, ConfigureImmediateProfileEnabling,
+IpaeActivationRequest and "poll now" (<a href="ux-19-poll-now.html">UX-19</a>).</p>
+<p><strong>The IPAe held.</strong> While the terminal's session is open, the IPAe starts no session of its own. A trigger that comes (the
+expiry of its poll timer, a Location status, "poll now", a new mobile country code), an injected connection, and an attempt
+counted for a lost network all stay owed, and the timer is not started again. The first toolkit turn after the terminal's
+session ended starts them, with no new trigger .</p>
+<p><strong>An answer still being fetched.</strong> The IPAe also leaves the ISD-R's buffers alone while the terminal is fetching an answer
+of the ISD-R's by GET RESPONSE; the terminal's next other command ends that .</p>
+<h2 id="where-it-departs">Where it departs</h2>
+<p>SGP.22 v2.7 clause 5.7.7, on GetEUICCChallenge: "Determine if a previous session was not completed. If so, then: ... The
+eUICC SHALL discard the previous session context." SGP.22 v3.1 clause 3.1.5: "The eUICC SHALL process the commands
+"ES10b.GetEUICCChallenge" (indicating the start of a new download session) and "ES10b.CancelSession" (indicating the
+termination of the current download session) as specified." The card refuses both while the IPAe's session is open: the
+IPAe's session is not discarded or ended by the terminal. The same clause gives <code>69 85</code> for the ES10 commands the eUICC does
+not take now ("The eUICC SHALL reject other ES10 commands it does not process and any other TLV with status words '69 85'
+(Conditions of use not satisfied) or '6A 88' (Reference data not found)", and "In the latter 2 cases, the eUICC SHALL NOT
+discard the download session state unless stated otherwise"), as SGP.22 v2.7 clause
+5.7.2 does while a profile change waits for its REFRESH. No document defines two LPAs in one eUICC; SGP.22 v2.7 clause
+5.7.7 also says "an on-going RSP session SHALL be completed before requesting the opening of a new one".</p>
+<p>The profile changes (EnableProfile, DisableProfile, DeleteProfile, eUICCMemoryReset and their SGP.32 forms) and
+RemoveNotificationFromList are refused <code>69 85</code> as well while the IPAe's session is open, though SGP.22 v2.7 clauses 5.7.11
+and 5.7.16 to 5.7.19 and SGP.32 v1.3 clauses 5.9.1 and 5.9.12 give no refusal outside a REFRESH wait or a package.</p>
+<h2 id="why">Why</h2>
+<p>An LPAd is a channel for profile downloads and other operations the terminal starts: it does not act on its own apart from handling
+the encryption, as an IPAd does. So no arbitration is needed: the card holds the other session until the first is finished. The
+rule is the terminal's session against the IPAe's, an LPAd's or an IPAd's alike. The hold covers the profile changes and
+RemoveNotificationFromList, and the terminal's session has no timeout. A terminal's command cannot wait inside the card, so "held"
+for the terminal is the answer that tells it to come again; <code>69 85</code> is the status the documents give for that and the one an LPA
+already meets during a download and while a REFRESH is owed. GetEUICCChallenge has no error in its response, so a status word is
+the one answer it can have; the other functions take the same, so that the terminal reads one answer for one cause.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>In every build with the IPAe (the default, <a href="ux-17-ipae-default-and-toolkit-session.html">UX-17</a>); a build without it
+(<code>-Dipae=false</code>) has no IPAe session and holds nothing. The check is in the ES10 transport
+(<code>core/src/isdr.c</code> <code>function</code> and <code>urdos_cmd_store_data</code>) and in the IPAe's turn (<code>core/src/ipae.c</code> <code>ipae_run</code>). The two
+states are <code>urdos_isdr_terminal_holds</code> (the RSP session's <code>terminal</code> flag, set when the terminal's GetEUICCChallenge opens
+it) and <code>urdos_ipae_holds</code> (the IPAe's step).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>; the rule has no setting.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A terminal that gets <code>69 85</code> from a function of the list while it did declare what opens that function comes again later.
+The IPAe's attempt is at most its watchdog per wait for data (30 s by default, <a href="ux-04-ipae-timers.html">UX-04</a>) and its
+download is a few dozen exchanges. Nothing is to be done for the IPAe: its poll goes on by itself once the terminal's
+session ended.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It changes when a function runs, never what it does: a function that runs, runs as its clause says. It never ends, cancels
+or changes the other side's session, and keeps no state beyond the card session.</p>
+<h2 id="limits">Limits</h2>
+<p>The card has no clock of its own for the terminal's session: a terminal that opens a session and never ends it holds the
+IPAe until it ends it, opens a new one, or the card is reset. An eIM whose injected connection is accepted while the
+terminal's session is open waits on that connection until the terminal's session ended, and may give up first. A poll
+of the IPAe's eIM is part of its attempt, so it holds the terminal's functions until it ends even when it opens no RSP
+session.</p>
+<h2 id="tests">Tests</h2>
+<ul>
+<li><code>tests/test_esipa_e2e.c</code> <code>test_rsp_one_session</code>: the list transcribed and held row by row (<code>test_k36_held_table</code>);
+  the IPAe's steps that are its session (<code>test_k36_ipae_holds</code>); the terminal held in the IPAe's download, every function of
+  the list <code>69 85</code> with the RSP session unchanged and the reads answered (<code>test_k36_terminal_held</code>); the IPAe held in the
+  terminal's session and started by the turn after its end, with an LPAd alone and with an IPAd that activated the IPAe
+  (<code>test_k36_ipae_held</code>); a lost poll held (<code>test_k36_lost_held</code>); a reset frees either hold (<code>test_k36_reset</code>); an answer
+  being fetched keeps the IPAe out (<code>test_k36_answer_pending</code>).</li>
+<li><code>tests/test_rsp_one_session.py</code> (<code>tools/check.sh</code>), through <code>urdos-host</code> with the eIM and SM-DP+ of
+  <code>tests/test_ipae_download.py</code>: <code>lpad-idle</code> (an LPAd alone downloads a profile whole beside the idle IPAe), <code>lpad-held</code> and
+  <code>ipad-held</code> (the terminal's GetEUICCChallenge, CancelSession and a segment answered <code>69 85</code> in the IPAe's download, which
+  installs whole; the terminal's own download whole after), <code>poll-during-lpad</code> (the IPAe's timer expires in the LPAd's
+  download, nothing is issued, and the poll runs after the last segment).</li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#where-it-departs" class="toc-link">Where it departs</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

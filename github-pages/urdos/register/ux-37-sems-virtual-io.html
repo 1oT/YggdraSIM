@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-37: The SEMS Application&#x27;s virtual I/O: what it answers where GP Amendment I is silent — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-37-sems-virtual-io.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-37: The SEMS Application&#x27;s virtual I/O: what it answers where GP Amendment I is silent</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-37: The SEMS Application&#x27;s virtual I/O: what it answers where GP Amendment I is silent</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension.
+<strong>Clauses</strong>: GP Amendment I v1.2 clauses 4.7.1.1 and 4.7.1.2 (pages 47 to 49), 4.9, 4.10 (page 57), 4.11, 6.2.6.1 and
+6.2.6.2 (pages 69, 70), 7.3 to 7.10 (pages 77 to 90), Table 6-7.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The SEMS Application forwards the CAPDUs of SEMS_SELECT, SEMS_APDU, SEMS_INSTALL_FOR_LOAD, SEMS_LOAD,
+SEMS_INSTALL_FOR_INSTALL and SEMS_DELETE to the Security Domain selected on the virtual I/O (the Target), whose own
+command handlers execute them. Where the document leaves the card's answer open, it does this:</p>
+<ul>
+<li>A forwarded command's response is Table 6-7's: '61' holding '43' '40' and '44' with the Target's response data and
+  status word, under the PROCESS SCRIPT COMMAND's own '9000' ('6310' when the Target chains its response, clause
+  6.2.6.1). A status word of the Target other than '9000' and '63XX' makes the SEMS command one that failed: the
+  script execution status of clause 4.14 is reset, and SEMS_LOAD's "previous SEMS command" is not a successful one.</li>
+<li>The Target's Security Level is AUTHENTICATED, C_MAC and C_DECRYPTION when it trusts the script (clause 4.7.1.1),
+  NO_SECURITY_LEVEL otherwise. A SEMS_APDU whose CAPDU names an Application another certificate holder created goes at
+  NO_SECURITY_LEVEL (clause 7.4.2). SEMS_DELETE goes at the Target's own level: clause 7.10.2's conditions, the
+  SEMS Application's checks, are what allow it, a '4D' with the Delete privilege included.</li>
+<li>No Key-DEK exists on the virtual I/O: a CAPDU with sensitive data in clear is refused by the Target's handler.</li>
+<li>The CASD as a Target answers GET DATA alone; any other CAPDU is its '6985' inside '44'.</li>
+<li>The Current Personalized Application AID of clause 4.10 is a record on the platform's file system beside the SEMS
+  Application's own (object kind 34); cleared, the record goes. At the next Authentication Frame the Application it
+  names is deleted by the Security Domain it is associated with, with its owner record, and the AID cleared, in the
+  command's one transaction; a deletion the domain refuses leaves the AID, and the next frame tries again.</li>
+<li>Inside a PERSO block whose Application is present every SEMS command answers '9000' without being executed, except
+  SEMS_BEGIN_PERSO, which is still the nested one ('6985').</li>
+<li>The owner record of an ELF a script loaded keeps the License byte and the ELF version of its SEMS_INSTALL_FOR_LOAD,
+  for the version comparison of clause 7.7.2 and the licence of clause 7.9.2. An owner record finds its place before
+  the Target is reached (a free variant, an entry of the platform's object table and room for its content): a script
+  whose record has no room is refused '6985' with nothing created.</li>
+<li>A SEMS_LOAD that does not read (Table 7-12) ends the load: the SEMS_LOADs after it are refused '6985'.</li>
+<li>'6A88' answers a License byte other than '00' and '01', Install Options other than '04' and '0C', and a SEMS_DELETE
+  P1 or P2 outside Table 7-17; '6A80' answers a data field that does not read as its table has it.</li>
+<li>The commands of a session end with it: the Target is deselected, a load or a PERSO block under way is given up.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>SEMS is built, its core and the virtual I/O as built. Clause 6.2.6.2 says the status word of a command on the virtual
+I/O "shall be included in the response message"; Table 6-7 shows the response data and its status word together in
+'44'. The rest are the readings the clauses support where they name no answer.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/sems_vio.c</code> (<code>urdos_sems_vio_forward</code>, <code>urdos_sems_cmd_select</code>, <code>urdos_sems_cmd_apdu</code>,
+<code>urdos_sems_target_drop</code>, the rows of clause 7.4.2 in <code>URDOS_SEMS_APDU_ROWS</code>); <code>core/src/sems_ccm.c</code> (the PERSO block,
+<code>urdos_sems_perso_recover</code>, SEMS_INSTALL_FOR_LOAD, SEMS_LOAD, SEMS_INSTALL_FOR_INSTALL, SEMS_DELETE);
+<code>core/src/sems_script.c</code> (<code>secured</code>: '44'); <code>core/src/sems.c</code> (<code>urdos_sems_perso_aid</code>, <code>urdos_sems_perso_put</code>,
+<code>urdos_sems_owner_room</code>). Every build that has the SEMS Application.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A Device Agent sends the secured script; the SEMS Application forwards its commands to the Target it selected.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The Target's own records, through its handlers (load files, instances, its registry), and the SEMS Application's owner
+and PERSO records on the platform's file system. No profile's files: every Target is a domain of the platform's file
+system or of the enabled profile that the script's chain may reach (clause 4.7.1.2).</p>
+<h2 id="limits">Limits</h2>
+<p>SEMS_BEGIN_MANAGE_ELF_UPGRADE and SEMS_END_MANAGE_ELF_UPGRADE answer '6F12' (Table 6-8) while the ELF Upgrade Process
+is off (UX-09); the key, binding and ELF update commands are UX-44's; an applet is not a Target (UD-10).</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_sems_ccm.c</code> (<code>test_sems_ccm_script</code>: the 14 secured commands of <code>tools/vectors/sems.py</code>;
+<code>test_sems_ccm_select</code>, <code>test_sems_ccm_apdu</code>, <code>test_sems_ccm_casd</code>, <code>test_sems_ccm_install</code>, <code>test_sems_ccm_licence</code>,
+<code>test_sems_ccm_load</code>, <code>test_sems_ccm_delete</code>, <code>test_sems_ccm_delete_domain</code>, <code>test_sems_ccm_perso</code>,
+<code>test_sems_ccm_power_cuts</code>: seven commit points); <code>tests/sems_reference.py</code> (each response read as the Device Agent
+reads it).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

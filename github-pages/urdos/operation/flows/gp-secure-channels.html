@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: GlobalPlatform secure channels and card content — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/gp-secure-channels.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: GlobalPlatform secure channels and card content</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: GlobalPlatform secure channels and card content</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: the terminal (or an off-card entity through it) selects a security domain by AID and opens a secure
+channel session. <strong>Clauses</strong>: GPCS v2.4 clauses 5.3 (life cycle), 10.2 (sessions), 11 (the commands); GP Amendment D
+v1.1.2 (SCP03: Tables 5-1, 7-6, 7-7, clause 6.2); GP Amendment F v1.2 (SCP11a, b and c); UICC Configuration v2.0
+clause 3.1.2. These commands have no column in TS 102 221 Table 10.16; their status words are GlobalPlatform's, and the
+tests hold them to the handlers.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#which-secure-channels-the-card-has" class="toc-link">Which secure channels the card has</a>
+            <a href="#scp03-sequence" class="toc-link">SCP03 sequence</a>
+            <a href="#scp11" class="toc-link">SCP11</a>
+            <a href="#card-content-in-a-session" class="toc-link">Card content in a session</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="which-secure-channels-the-card-has">Which secure channels the card has</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Protocol</th>
+<th>In the card</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SCP03, S8 and S16 modes (GP Amendment D v1.2 Table 5-1 b1: challenges, cryptograms, C-MAC and R-MAC of 8 or 16 octets), "i" with or without pseudo-random challenge, R-MAC and R-ENC; levels <code>00</code>, <code>01</code>, <code>03</code>, <code>11</code>, <code>13</code>, <code>33</code></td>
+<td>yes</td>
+<td> </td>
+</tr>
+<tr>
+<td>SCP11a, SCP11b, SCP11c, in the domain's S8 or S16 mode (GP Amendment F v1.4 Table 4-1 b7)</td>
+<td>yes</td>
+<td> </td>
+</tr>
+<tr>
+<td>SCP02</td>
+<td>no: key versions <code>20</code> to <code>2F</code> are a protocol the card does not have</td>
+<td></td>
+</tr>
+<tr>
+<td>SCP80, SCP81</td>
+<td>yes, over SMS-PP and HTTP</td>
+<td><a href="bip-ota.html">SMS-PP</a>, <a href="http-admin.html">SCP81</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>A domain without a key set lets every command through without a session. The ISD-R has SCP03 only when the image gives
+it key sets (<a href="../../register/ux-12-isd-r-key-sets.html">UX-12</a>); the CASD refuses a secure channel of its own.</p>
+<h2 id="scp03-sequence">SCP03 sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant D as Security domain (MNO-SD, ISD-A, ISD-R)
+    T-&gt;&gt;C: 00 A4 04 00 Lc AID (SELECT the domain)
+    C--&gt;&gt;T: 61 XX, FCI, 90 00
+    T-&gt;&gt;C: 80 50 KVN 00 08 host challenge (INITIALIZE UPDATE)
+    C-&gt;&gt;D: key set of KVN, card challenge, cryptograms
+    C--&gt;&gt;T: 61 XX, then div data, key info, card challenge, card cryptogram [sequence], 90 00
+    T-&gt;&gt;C: 84 82 level 00 10 host cryptogram C-MAC (EXTERNAL AUTHENTICATE)
+    C--&gt;&gt;T: 90 00 (or 63 00, 69 82)
+    T-&gt;&gt;C: 84 E6 .. C-MAC [C-ENC] (INSTALL, under the level)
+    C-&gt;&gt;D: unwrapped command
+    C--&gt;&gt;T: response [R-MAC, R-ENC], 90 00</code></pre>
+<ol>
+<li><strong>INITIALIZE UPDATE</strong> <code>80 50</code> P1 key version (<code>00</code> the first), P2 <code>00</code>, 8 octets of host challenge, 16 in S16 mode (the domain's "i" b1)
+   </li>
+</ol>
+<p>. It needs a domain selected (or the ISD-R with key sets, or
+   the ECASD), not LOCKED, not the CASD, a CLA without secure messaging. A supplementary domain with no complete key set
+   uses its associated domain's. One session per domain. With pseudo-random challenges the sequence counter is counted
+   and written in this command's transaction; otherwise the card challenge comes from <code>urdos_card_random</code>.
+2. <strong>EXTERNAL AUTHENTICATE</strong> <code>84 82</code> P1 the security level, P2 <code>00</code>, host cryptogram and C-MAC
+   </p>
+<p>. A wrong C-MAC is <code>6982</code>, a wrong host cryptogram
+   <code>6300</code> ; either ends the session.
+3. <strong>Commands in the session</strong> are unwrapped by the level (C-MAC, C-ENC) and their answers wrapped (R-MAC, R-ENC)
+   </p>
+<p>. An answer protected
+   by R-MAC is never turned into <code>91 XX</code>. BEGIN and END R-MAC SESSION are <code>7A</code> and <code>78</code>
+   </p>
+<p>.
+4. <strong>End.</strong> A reset, a power off, closing the channel, selecting another application or a refused command ends the
+   session .</p>
+<h2 id="scp11">SCP11</h2>
+<p>SCP11b: INTERNAL AUTHENTICATE <code>80 88</code> with the off-card entity's ephemeral key; SCP11a and SCP11c: PERFORM SECURITY
+OPERATION <code>80 2A</code> with the off-card certificates, then MUTUAL AUTHENTICATE <code>80 82</code> with P2 not <code>00</code></p>
+
+<p>.
+The session keys then run SCP03's wrapping. An SCP11c session lets through only what GP Amendment F v1.2 clause 4.6 and
+Table B-3 allow, at the authorisations of tag <code>BF20</code>; a command it refuses is <code>6982</code> and closes the session</p>
+
+<p>. PERFORM TRANSACTION OPERATION <code>80 12</code> marks what an
+SCP11c transaction installs as pending.</p>
+<h2 id="card-content-in-a-session">Card content in a session</h2>
+<p>The domain's commands are those of TS 102 226 v19 Table 8.1 with the same handlers as over RAM</p>
+<dl>
+<dt></dt>
+<dd>
+<p>INSTALL <code>80 E6</code>, LOAD <code>80 E8</code>, DELETE <code>80 E4</code>, PUT KEY <code>80 D8</code>, GET
+STATUS <code>80 F2</code>, SET STATUS <code>80 F0</code>, STORE DATA <code>80 E2</code>, GET DATA <code>80 CA</code>. See <a href="rfm-ram.html#ram-the-commands-of-a-domain">RFM and RAM</a>.
+PUT KEY replaces or adds a key set, its keys ciphered under the session's DEK .
+STORE DATA writes the domain's Data Store and personalisation DGIs, among them the SCP81 parameters</p>
+</dd>
+</dl>
+
+<p>. The RAS polling is the polling applet's, under its domain
+(<a href="http-admin.html#ras-polling">HTTP admin and RAS polling</a>). A GET STATUS next occurrence follows GET STATUS only.</p>
+<h2 id="status-words">Status words</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>any domain command</td>
+<td><code>6D00</code></td>
+<td>no domain selected</td>
+<td></td>
+</tr>
+<tr>
+<td>any domain command</td>
+<td><code>6985</code></td>
+<td>the domain is LOCKED, or the CASD for anything but GET DATA</td>
+<td></td>
+</tr>
+<tr>
+<td>INITIALIZE UPDATE</td>
+<td><code>6882</code></td>
+<td>CLA with secure messaging</td>
+<td></td>
+</tr>
+<tr>
+<td>INITIALIZE UPDATE</td>
+<td><code>6A86</code></td>
+<td>P1 above <code>6F</code>, P2 not <code>00</code></td>
+<td></td>
+</tr>
+<tr>
+<td>INITIALIZE UPDATE</td>
+<td><code>6700</code></td>
+<td>host challenge not 8 octets (S8) or 16 (S16)</td>
+<td></td>
+</tr>
+<tr>
+<td>INITIALIZE UPDATE</td>
+<td><code>6A88</code></td>
+<td>no key set of that version</td>
+<td></td>
+</tr>
+<tr>
+<td>INITIALIZE UPDATE</td>
+<td><code>6985</code></td>
+<td>a session on this domain already, no session slot, the sequence counter at its maximum</td>
+<td></td>
+</tr>
+<tr>
+<td>EXTERNAL AUTHENTICATE</td>
+<td><code>6985</code></td>
+<td>no INITIALIZE UPDATE before it</td>
+<td></td>
+</tr>
+<tr>
+<td>EXTERNAL AUTHENTICATE</td>
+<td><code>6700</code>, <code>6E00</code>, <code>6D00</code>, <code>6A86</code></td>
+<td>length, class, instruction, level not offered</td>
+<td></td>
+</tr>
+<tr>
+<td>EXTERNAL AUTHENTICATE</td>
+<td><code>6982</code>, <code>6300</code></td>
+<td>C-MAC wrong, host cryptogram wrong</td>
+<td></td>
+</tr>
+<tr>
+<td>a command in the session</td>
+<td><code>6982</code></td>
+<td>the C-MAC or the level does not hold; the session ends</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>key sets, the SCP03 sequence counter per key set, the Data Store, the registry (life cycles, privileges, Load Files)</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>the session (keys, MAC chaining, counter, level) per domain, ended at every reset </td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_scp03.c</code> <code>recorded_sessions</code>, <code>pysim_sessions</code>, <code>table_7_6</code>, <code>initialize_update_refusals</code>, <code>external_authenticate_refusals</code>, <code>unwrap_refusals</code>, <code>status_words</code></td>
+<td>SCP03 against recorded sessions and pySim</td>
+</tr>
+<tr>
+<td><code>tests/test_domain.c</code> <code>test_domain_sessions</code>, <code>test_domain_level_00</code>, <code>test_domain_rmac_session</code>, <code>test_domain_pseudo_random</code>, <code>test_domain_key_access</code></td>
+<td>sessions on domains</td>
+</tr>
+<tr>
+<td><code>tests/test_scp11.c</code> <code>test_scp11b_session</code>, <code>test_scp11a</code>, <code>test_scp11c_gate</code>, <code>test_scp11c_transaction</code></td>
+<td>SCP11</td>
+</tr>
+<tr>
+<td><code>tests/test_sd_cmd.c</code> <code>test_put_key_gp</code>, <code>test_put_key_refusals</code>, <code>test_get_data_key_information</code></td>
+<td>PUT KEY, GET DATA</td>
+</tr>
+<tr>
+<td><code>tests/test_sd_perso.c</code> <code>test_store_data_command</code>, <code>test_store_scp81_parameters</code></td>
+<td>STORE DATA</td>
+</tr>
+<tr>
+<td><code>tests/test_domain_scp03.py</code>, <code>tests/test_isdr_keys.py</code></td>
+<td>sessions on the workstation card, the ISD-R's key sets</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#which-secure-channels-the-card-has" class="toc-link">Which secure channels the card has</a>
+            <a href="#scp03-sequence" class="toc-link">SCP03 sequence</a>
+            <a href="#scp11" class="toc-link">SCP11</a>
+            <a href="#card-content-in-a-session" class="toc-link">Card content in a session</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

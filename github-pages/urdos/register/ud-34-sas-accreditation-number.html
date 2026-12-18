@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-34: sasAcreditationNumber is empty on a card made without an accreditation number — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-34-sas-accreditation-number.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-34: sasAcreditationNumber is empty on a card made without an accreditation number</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-34: sasAcreditationNumber is empty on a card made without an accreditation number</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation, by default; a card made with a number conforms.
+number into the image). <strong>Clauses</strong>: SGP.22 v2.7 clause 5.7.8 (pages 204 and 206).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>EUICCInfo2 carries <code>sasAcreditationNumber UTF8String (SIZE(0..64))</code> (SGP.22 v2.7 clause 5.7.8, page 204). The clause
+says what it holds (page 206): "The sasAcreditationNumber data object indicates the SAS for RSP accreditation number
+obtained by the EUM", and "During the interim period until the EUM can be certified against the SAS for RSP, the
+sasAcreditationNumber SHALL contain the accreditation number obtained by the EUM for production of UICC (called SAS-UP)."</p>
+<p>The card answers the number it was made with, and the empty string when it was made without one. The type admits the
+empty string, but the clause's words do not leave the content open: a card made without a number departs from the
+clause, and this page is that deviation. A maker who holds an accreditation sets the number in the build, and that card
+conforms.</p>
+<p>The same EUICCInfo2 is answered to GetEUICCInfo2 and inside AuthenticateServer's response, so both say the same number.
+The number is read from platform item <code>700F</code> (64 octets at most); an item that is no UTF-8, or holds more than 64
+characters, is answered empty as well.</p>
+
+
+<h2 id="why">Why</h2>
+<p>No accreditation exists for a card made here, so the default card has no number to give, and an invented one would
+claim an accreditation that was never obtained. The deviation is registered rather than hidden, and the build key
+<code>isd_r.sas_accreditation_number</code> lets the holder of an accreditation make a card that conforms.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/isdr.c</code> reads <code>URDOS_PLATFORM_SAS_NUMBER</code> (<code>core/include/urdos/platform.h</code>, item <code>700F</code>) when it puts
+EUICCInfo2 together. No build switch; every port has it. The item is one the OS update keeps
+(<code>core/include/urdos/osupdate.h</code>) and an eUICC memory reset does not touch.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>urdos-build's key <code>isd_r.sas_accreditation_number</code> (<a href="../configuration/urdos-build.html">urdos-build</a>): text of 0 to 64
+characters that takes at most 64 octets in UTF-8. Absent or empty, the default, the image carries no number and the card
+answers it empty. A longer value, or one that is no text, is refused when the image is built. The identity tool takes
+the same number as <code>tools/identity_pack.py --sas</code>. The number is written once, with the card's identity; nothing changes
+it afterwards.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Read by a terminal or an eIM with GetEUICCInfo2 (ES10b) and by an SM-DP+ inside AuthenticateServer's response. Nothing
+sets it at run time.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the member <code>sasAcreditationNumber</code> of EUICCInfo2. No other member, no certificate and no key depends on it.</p>
+<h2 id="limits">Limits</h2>
+<p>The card does not check that a number is a real accreditation; it answers what it was made with. A number that needs
+more than 64 octets in UTF-8 (more than 64 characters beyond ASCII would) cannot be given, although the member counts
+characters.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_urdos_build.py</code>: <code>test_refusals</code> (65 characters; 33 characters in 66 and in 65 octets; a number that is no
+text: each refused at <code>isd_r.sas_accreditation_number</code>), <code>test_sas_key</code> (absent and empty give no file <code>sas</code>; 64
+characters and 32 characters in 64 octets are written in UTF-8 as given; a card made without the key has no item <code>700F</code>
+and answers the number empty), <code>test_whole_build</code> (a number of 64 characters reaches item <code>700F</code> and GetEUICCInfo2
+answers it). <code>tests/test_sas_number.py</code> (through the identity tool: none, ASCII, 64 characters and characters beyond
+ASCII as given; 65 characters and a file that is no UTF-8 refused). <code>tests/test_negative_card.py</code>: <code>case_card_data</code> (a
+card made without one answers it empty). <code>tests/test_es10_info.c</code> (the encoder takes 64 characters and refuses 65).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

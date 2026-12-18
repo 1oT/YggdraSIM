@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pico 2 over the USB Link — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/pico2-usb-link.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Pico 2 over the USB Link</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Pico 2 over the USB Link</h1>
+        <p class="page-lead mb-8">Drive the UrdOS card on a Raspberry Pi Pico 2 with YggdraSIM's tools, through
+the same virtual reader as the workstation card. <code>urdos-host --link</code> stays the
+reader's end: it does not run the card itself, it forwards the reader's power
+on, power off, reset and each <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> over the board's USB serial port to the
+card on the board, and passes the answers back.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#rehearse-without-a-board" class="toc-link">Rehearse without a board</a>
+            <a href="#the-board" class="toc-link">The board</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<pre class="mermaid"><code>flowchart LR
+    Tools["YggdraSIM shells"] --&gt; Reader["virtual reader"]
+    Reader --&gt; Host["urdos-host --link"]
+    Host -- "USB serial" --&gt; Board["Pico 2&lt;br/&gt;UrdOS card"]</code></pre>
+<p>The link, its frames and its timeouts are UrdOS's register page
+<a href="../urdos/register/ux-01-usb-link.html">UX-01</a>. A modem can sit in front of this chain as in
+<a href="hil-bridge-modem.html"><abbr title="Hardware-In-The-Loop">HIL</abbr> Bridge from a Modem to UrdOS</a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Writing the board is the owner's step</p>
+<p>This page starts from a board that already runs UrdOS. Building the
+firmware, its store and the board file, and putting them on the board,
+are UrdOS's <a href="../urdos/getting-started/pico2.html">Pico 2</a> and <a href="../urdos/configuration/urdos-build.html">urdos-build</a> pages,
+and the step is the board owner's. No YggdraSIM tool writes a board.</p>
+</div>
+<h2 id="rehearse-without-a-board">Rehearse without a board</h2>
+<p>Both ends of the link are <code>urdos-host</code>, so one process can play the board on a
+pseudo terminal while YggdraSIM uses another as the board's host:</p>
+<div class="code-block"><pre><code># terminal 1: the workstation card plays the board
+build/host/urdos-host --flash &quot;$LAB/card.flash&quot; --serve-link &quot;$LAB/board&quot;
+
+# terminal 2: the host side, behind the virtual reader
+build/host/urdos-host --link &quot;$LAB/board&quot; --vpcd --stay
+</code></pre></div>
+<p><code>--serve-link</code> prints <code>urdos-host: link on /dev/pts/&lt;n&gt;</code> and makes
+<code>$LAB/board</code> a symbolic link to it. Every runbook in this section then works
+unchanged on <code>Virtual PCD 00 00</code>.</p>
+<h2 id="the-board">The board</h2>
+<ol>
+<li>
+<p>Plug the board in. It appears as a USB serial port, <code>/dev/ttyACM&lt;n&gt;</code>;
+   <code>ls -l /dev/serial/by-id/</code> gives a name that stays the same between
+   plug-ins.</p>
+</li>
+<li>
+<p>Check that the card answers, without a reader:</p>
+<div class="code-block"><pre><code>build/host/urdos-host --link /dev/ttyACM&lt;n&gt; --stdin
+</code></pre></div>
+<p>Type <code>atr</code>, <code>on</code>, then <code>00A40004023F00</code>: the <abbr title="Answer To Reset">ATR</abbr> of the build, then <code>61 xx</code>
+for the <abbr title="Master File">MF</abbr>'s <abbr title="File Control Parameters">FCP</abbr>, which <code>00C00000xx</code> fetches. A board that does not answer
+ends the program with "no card answers the link".</p>
+</li>
+<li>
+<p>Put it behind the virtual reader:</p>
+<div class="code-block"><pre><code>build/host/urdos-host --link /dev/ttyACM&lt;n&gt; --vpcd --stay
+</code></pre></div>
+<p>With <code>--stay</code>, a board that is reset or unplugged takes the card out of
+the reader as a card taken out would, and the card comes back when the
+board answers again. The host never makes up an answer.</p>
+</li>
+<li>
+<p>Use YggdraSIM by the reader's name, as in every other runbook of this
+   section.</p>
+</li>
+</ol>
+<p>Or, from inside YggdraSIM, the <a href="card-backend.html">card backend plugin</a> in
+<code>usb</code> mode:</p>
+<div class="code-block"><pre><code>urdos&gt; SET mode usb
+urdos&gt; SET device /dev/serial/by-id/&lt;name&gt;
+urdos&gt; START
+</code></pre></div>
+<p>The store is on the board in this mode, so snapshot, restore and factory
+reset are refused.</p>
+<h2 id="pitfalls">Pitfalls</h2>
+<ul>
+<li>A desktop's modem manager may open a new serial port to ask whether it is a
+  modem. If it opens the board's, keep it away from the port with a rule of
+  your system before you trust a run.</li>
+<li>Do not open the port at 1200 baud: the board's USB serial resets it into its
+  boot loader then. <code>urdos-host</code> sets 115200.</li>
+<li>Behind a modem the SIMtrace2 sends NULL procedure bytes while the host
+  waits, so a command may take longer on the board than on the workstation.</li>
+</ul>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="hil-bridge-modem.html"><abbr title="Hardware-In-The-Loop">HIL</abbr> Bridge from a Modem to UrdOS</a></li>
+<li><a href="virtual-reader.html">Virtual Reader</a></li>
+<li>UrdOS: <a href="../urdos/getting-started/pico2.html">the Pico 2</a>, <a href="../urdos/register/ux-01-usb-link.html">UX-01: the USB link</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#rehearse-without-a-board" class="toc-link">Rehearse without a board</a>
+            <a href="#the-board" class="toc-link">The board</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

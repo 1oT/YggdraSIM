@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-35: The LwM2M end-point at TAR &#x27;B2 02 03&#x27;: silent on a security error, and its command interface — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-35-lwm2m-smartcard-end-point.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-35: The LwM2M end-point at TAR &#x27;B2 02 03&#x27;: silent on a security error, and its command interface</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-35: The LwM2M end-point at TAR &#x27;B2 02 03&#x27;: silent on a security error, and its command interface</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation and extension. <strong>Decision</strong>: coverage row A390. <strong>Clauses</strong>: TS 102 225 v19
+clause 4.1; OMA LightweightM2M Transport V1.2.2 clauses 5.3.2, 5.3.2.1.2 and 5.3.2.1.3 (V1.0.2 clauses 7.2.2, 7.2.2.2
+and 7.2.2.3); OMA LightweightM2M Core V1.2.2 Appendix E.1 (resources 7 and 8) and Appendix H; GPCS v2.4 Tables 11-27
+and 11-89; TS 102 221 v18.4 Table 10.16.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The smartcard end-point of the LwM2M SMS binding: the receiving application at TAR 'B2 02 03', which takes a CoAP
+request in a secured packet and hands it to the LwM2M Client, and sends the Client's CoAP messages in the card's own
+Command Packets. Five points are UrdOS's:</p>
+<ul>
+<li>The deviation (A391). TS 102 225 v19 clause 4.1 rule 3: "if the Sending Entity requests a response and the Receiving
+  Entity can authenticate the Sending Entity, the Receiving Entity shall create a Response Packet indicating the error
+  cause". LwM2M Transport V1.2.2 clause 5.3.2: an end-point "MUST discard SMS messages not correctly protected using the
+  expected parameters ... and MUST NOT respond with an error message secured using the correct parameters and keys".
+  At 'B2 02 03' UrdOS follows LwM2M: a packet below the minimum security level, or whose counter is not higher (PoR
+  status '02', '03' or '04'), is discarded with no Response Packet and nothing for the Client. Every other receiver
+  keeps rule 3.</li>
+<li>The command interface (A392), which neither release gives. GET DATA '80 CA 00 05' returns the request held whole, or
+  '6A 88' when none waits. STORE DATA takes the Client's message, P1 b8 marking the last block, as the TP-DA the Client
+  gives and then the CoAP message. Both are taken on any ADF whose name starts with the OMA RID and the LwM2M application
+  code, 'A0 00 00 04 12 00 02' (Core V1.2.2 Appendix H). One request is held: a further authenticated packet while it
+  is unread is answered '93 00' before its counter moves, so that the network's retry is taken later. The card sends no
+  proactive command to say a request waits.</li>
+<li>The tag (A393). Transport clause 5.3.2.1.2 writes data_rcv as "coap_msg ::= CoAP_TAG <coap_request_length>
+  <coap_request>" and gives CoAP_TAG no value; clause 5.3.2.1.3 has the Secured Data "coded as a BER-TLV, the Tag (TBD :
+  e.g. 0x05) will indicate the type (e.g. CoAP type) of that message". Both tags are '05'. A packet with another tag gives the Client nothing; its PoR status is '00'.</li>
+<li>The Bootstrap application (A395). Core V1.2.2 Appendix H: the files "MUST only be accessible if the Mutual
+  Authentication ... has been satisfied". The gate is default-deny and holds wherever the channel's current file lies
+  under the Bootstrap application's ADF: every command of TS 102 221 v18.4 Table 10.5 but SELECT, STATUS, GET RESPONSE,
+  MANAGE CHANNEL, TERMINAL CAPABILITY, the toolkit's four, INITIALIZE UPDATE and STORE DATA is refused, '69 82' where
+  its column of Table 10.16 has it and '69 00' otherwise, unless it comes through the application's own SCP03 session at
+  level '33'. A security domain's session at '33' opens nothing. READ BINARY in the session returns at most 239 octets,
+  what one protected response holds.</li>
+<li>The key material of the Security Object (A390). Core V1.2.2 Appendix E.1 gives resource 7 "SMS Binding Key
+  Parameters" as "Opaque 6" for "the KIc, KID, SPI and TAR", which TS 102 225 codes in 1 + 1 + 2 + 3 = 7 octets, and
+  resource 8 "SMS Binding Secret Key(s)" as 16, 32 or 48 octets without the split. A tool that writes them writes
+  resource 7 in 7 octets in that order, and resource 8 as the KIc's key then the KID's. The keys the card uses are not
+  read from those resources: they are the key sets of the security domain at 'B2 02 03', changed by PUT KEY to that
+  domain and never by the Client.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>The counters are kept per domain and TAR, and no firmware-level key reaches a domain's keys; the Security Object's key
+material (A390) is not read for them. Silence follows LwM2M at 'B2 02 03' because the receiver there is LwM2M's
+end-point, whose own document forbids the secured error answer; TS 102 225's rule stays for every other receiver.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Built in every build that takes a profile with a supplementary security domain at TAR 'B2 02 03'; without such a domain
+there is no application.  </p>
+
+
+<p>The tag and the values of the card's own packets are constants of
+<code>core/src/lwm2m.h</code> (<code>URDOS_LWM2M_COAP_TAG</code>, <code>URDOS_LWM2M_SPI1</code> '16', <code>URDOS_LWM2M_SPI2</code> '00', TP-PID '7F', TP-DCS 'F6').</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>By the profile: the supplementary security domain at 'B2 02 03' with its SCP80 key sets (AES) and its SCP03 key set
+for the Bootstrap application, the Bootstrap application's ADF and the PKCS#15 files under it (UX-39). The card's own
+Command Packets use the lowest key version whose KIc and KID are AES, with SPI1 '16' (cryptographic checksum,
+ciphering, counter higher) and no PoR.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The LwM2M Server sends its CoAP request in a secured SMS to TAR 'B2 02 03'; the Client reads it with GET DATA and
+answers with STORE DATA, which the card sends as a Command Packet on the same key set's counter, one higher. The
+Bootstrap-Server's data is read by the device after INITIALIZE UPDATE and EXTERNAL AUTHENTICATE at level '33' on the
+Bootstrap application.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The request held (one, in RAM, lost with the power) and the counter of the domain's key set for 'B2 02 03' (UD-03).
+It never touches another domain's keys or counters, and the Client never changes a key.</p>
+<h2 id="limits">Limits</h2>
+<p>A sender that expects TS 102 225's error Response Packet at 'B2 02 03' receives nothing and has to retry on its own
+timer. A server that keeps a send counter apart from the one it sees in the card's messages is discarded after the
+card's first message; a server keeps the higher of both. A request of more than 239 octets of data_rcv is not taken.
+No image tool of the tree writes the LwM2M Security Object.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_lwm2m.c</code>: <code>test_lwm2m_silent</code> (a replayed counter and a packet below the minimum security level: no
+Response Packet, nothing for GET DATA; another tag, '06': nothing for the Client), <code>test_lwm2m_request</code>,
+<code>test_lwm2m_busy</code>, <code>test_lwm2m_send</code>, <code>test_lwm2m_send_refused</code>, <code>test_lwm2m_uicc_application</code>, <code>test_lwm2m_bootstrap</code>,
+<code>test_lwm2m_bootstrap_t0</code>, <code>test_lwm2m_gate_rows</code> (every row of Table 10.5 against its column of Table 10.16),
+<code>test_lwm2m_gate_elsewhere</code>, <code>test_lwm2m_own_keys</code>; <code>tests/lwm2m_reference.py</code> (the packets); <code>tests/test_ota.c</code>
+unchanged for every other receiver.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

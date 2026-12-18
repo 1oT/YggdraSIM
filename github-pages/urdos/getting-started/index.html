@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Getting started — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/getting-started/index.html" data-ygg-open-sections="urdos-getting-started">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Getting started</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Getting started</h1>
+        <p class="page-lead mb-8">This section takes you from a checkout to a card you can talk to: build and test here, then
+<a href="workstation-card.html">the workstation card</a>, <a href="images.html">card images</a>, <a href="your-own-material.html">your own certificates and development
+kit</a> and <a href="pico2.html">the Pico 2</a>. Nothing in it writes
+to a board: putting a file on the board is the owner's step.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-you-need" class="toc-link">What you need</a>
+            <a href="#build-and-test" class="toc-link">Build and test</a>
+            <a href="#build-options" class="toc-link">Build options</a>
+            <a href="#the-gate" class="toc-link">The gate</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>Every command is run from the root of the checkout.</p>
+<h2 id="what-you-need">What you need</h2>
+<p><a href="install.html">Installation</a> has the commands and the links for all of it, step by step. In short:</p>
+<ul>
+<li>A C11 compiler, meson 0.60 or newer (<code>meson.build</code>: <code>meson_version: '&gt;=0.60.0'</code>), ninja, Python 3.</li>
+<li>A Python with pySim (its SAIP support), <code>cryptography</code> and <code>pyscard</code>, for the script tests and the image tools. The
+  gate finds it as <code>URDOS_PYSIM_PYTHON</code>, else as <code>python3</code> on the <code>PATH</code>.</li>
+<li>The specification library, for the tests that read real profile packages and for the TS.48 test profile (meson option
+  <code>urdos_spec_library</code>, empty by default, or the environment variable <code>URDOS_SPEC_LIBRARY</code>). Tests that need it skip
+  themselves when neither names it, and say so.</li>
+<li>For the tests that act as a server, and for a card of your own: certificates you bring, as
+  <a href="your-own-material.html">your own certificates and development kit</a> describes.</li>
+<li>For the virtual reader: the <code>vsmartcard-vpcd</code> driver. Installing it restarts the PC/SC service; it is a system package
+  and the machine owner's to install.</li>
+<li>For the Pico 2 firmware as an ELF: <code>arm-none-eabi-gcc</code> with picolibc, the Pico SDK, and its CMake and ninja.</li>
+<li>For an applet runtime's compat build only: a Java Card development kit of your own, under its licence
+  (<a href="your-own-material.html#the-java-card-development-kit">how the build takes it</a>). UrdOS ships none, and the default build
+  reads none.</li>
+</ul>
+<h2 id="build-and-test">Build and test</h2>
+<p>Put the Python with pySim first on <code>PATH</code> before the first <code>meson setup</code>: meson picks <code>python3</code> at setup time, and a
+build set up with the system Python builds but fails the script tests for want of pySim.</p>
+<div class="code-block"><pre><code>export PATH=/path/to/pysim-venv/bin:$PATH
+meson setup build/host
+meson compile -C build/host
+build/host/urdos-tests                      # the unit suite
+meson test -C build/host --print-errorlogs  # every test entry
+</code></pre></div>
+<p>This makes <code>build/host/urdos-host</code> (the card as a process), <code>build/host/urdos-mkimage</code> (the image tool),
+<code>build/host/urdos-tests</code> (the unit suite) and the fuzz target <code>build/host/urdos-fuzz</code>.</p>
+<h2 id="build-options">Build options</h2>
+<p>meson options (<code>meson setup build/x -D&lt;name&gt;=&lt;value&gt;</code>; <code>meson_options.txt</code>), with their defaults; the whole list is on
+<a href="../reference/meson-options.html">meson options</a>:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ipae</code></td>
+<td>true</td>
+<td>the IPAe with its ESipa client in <code>urdos-host</code>, inactive for a terminal that declares IPAd support (<a href="../register/ux-04-ipae-timers.html">UX-04</a>, <a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>)</td>
+</tr>
+<tr>
+<td><code>bip_echo</code></td>
+<td>false</td>
+<td>the BIP echo test application in <code>urdos-host</code>; excludes <code>ipae</code></td>
+</tr>
+<tr>
+<td><code>elf_upgrade</code></td>
+<td>false</td>
+<td>GP Amendment H ELF Upgrade (<a href="../register/ux-09-elf-upgrade.html">UX-09</a>)</td>
+</tr>
+<tr>
+<td><code>scws_tls_legacy</code></td>
+<td>false</td>
+<td>TLS 1.0 and 1.1 for the Smartcard Web Server (<a href="../register/ud-04-scws-tls-12.html">UD-04</a>)</td>
+</tr>
+<tr>
+<td><code>suci_hybrid</code></td>
+<td>auto</td>
+<td>the hybrid SUCI scheme 0xC, on for the workstation, off for cross builds (<a href="../register/ux-14-hybrid-suci.html">UX-14</a>)</td>
+</tr>
+<tr>
+<td><code>euiccinfo2_uicc_capability_bits</code></td>
+<td>true</td>
+<td>five uiccCapability bits in EUICCInfo2</td>
+</tr>
+<tr>
+<td><code>euiccinfo2_more_claims</code></td>
+<td>true</td>
+<td>further EUICCInfo2 declarations</td>
+</tr>
+<tr>
+<td><code>masking</code></td>
+<td>true</td>
+<td>first-order masks over the long-term AES keys (<a href="../register/ux-35-masked-aes-and-keccak.html">UX-35</a>)</td>
+</tr>
+<tr>
+<td><code>cattp_retries</code></td>
+<td>3</td>
+<td>the BIP agent's maximum of CAT_TP retries, 1 to 255 (<a href="../register/ux-52-cattp-retries-setting.html">UX-52</a>)</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>The Pico 2's CMake options are on <a href="pico2.html">the Pico 2</a> page.</p>
+<h2 id="the-gate">The gate</h2>
+<p><code>tools/check.sh</code> is the gate for every change: the build and the tests, the second implementations of the algorithms, the
+sanitizers, the fuzz target, the replay of a recorded terminal on an image of the TS.48 test profile (also through the
+USB link, with a second <code>urdos-host</code> playing the board), the conformance tables, the licence headers, the MCU cross
+builds, and the Pico 2 firmware as an ELF held to the board's physical limits (<code>budget.json</code>). It fails if a UF2, binary
+or hex file or <code>picotool</code> appears in a firmware build. <code>tools/citations.sh</code> checks that the sources' citations resolve.
+The build and the gate are heavy: run the gate with nothing else on the machine.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-you-need" class="toc-link">What you need</a>
+            <a href="#build-and-test" class="toc-link">Build and test</a>
+            <a href="#build-options" class="toc-link">Build options</a>
+            <a href="#the-gate" class="toc-link">The gate</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

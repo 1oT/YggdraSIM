@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-06: Signed OS images, the OS update application and the trial start — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-06-os-update.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-06: Signed OS images, the OS update application and the trial start</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-06: Signed OS images, the OS update application and the trial start</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: SGP.22 v2.7 clause 2.4.13; SGP.21 v3.1 clause 4.15 Tables 39 and 40; SGP.25 v2.1 Annex A.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The card OS is a signed image in one of two firmware slots, started by a boot code that checks it first. A new
+image is loaded into the slot that does not run by an OS update application, armed, and started on trial at the next
+start; if it does not confirm itself within 3 starts the image before it runs again. SGP.22 lets an eUICC have an OS
+update mechanism and leaves it "implementation-specific": the image format, the application, its AID and its status
+tag are UrdOS's own.</p>
+<h2 id="why">Why</h2>
+<p>Images are signed by the project's own key; an image that is signed but does not start falls back to the one before
+it. The firmware allows a new OS to be installed only when no current OS is present.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Pico 2: CMake <code>URDOS_OS_UPDATE</code> (default OFF; on with <code>URDOS_EVERY_OPTION</code>) builds the 48 KB boot code and links the
+firmware to run from a slot. Workstation: <code>urdos-host --flash &lt;file&gt; --firmware &lt;region&gt;</code>; without <code>--firmware</code> nothing of
+it runs. Layout: boot code <code>0x000000</code>, record copies <code>0x00C000</code> and <code>0x00D000</code>, carry <code>0x00E000</code>, slots of <code>0x138000</code> at
+<code>0x010000</code> and <code>0x148000</code> (payload at most 1,273,856 octets).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p><code>urdos-build</code> <code>[os]</code> (<code>version</code>, <code>sgp22</code>, <code>rollback</code>, <code>impact</code>, <code>reboots</code>, <code>payload</code>, <code>boot_elf</code>) and
+<code>[os.keys]</code>; see <a href="../configuration/urdos-build.html">urdos-build</a>. The format is in the repository file <code>docs/os-orders.md</code>.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The OS update application: AID <code>F0 55 52 44 4F 53 2D 4F 53 55</code> (<code>F0</code> then "URDOS-OSU"). The image comes in STORE
+DATA blocks (GPCS v2.4 clause 11.11), as many sequences as it needs; an image refused is <code>6A80</code> (a payload longer than the slot takes <code>6A84</code>, a region that fails <code>6581</code>), with the reason in the status.
+GET DATA tag <code>FF70</code> gives the status (tags <code>87</code> running image, <code>8D</code> installs, <code>8F</code> rotations, <code>90</code> bound root key hash,
+<code>91</code> operational key index, <code>92</code> reset floor). Who may load: anyone who can send the commands (the OS Manager is a device
+application, SGP.21 Annex K.3); only an image signed with a key the boot code holds is armed or run.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It writes only the slot that does not run, the carry and the record's state. The first image binds its keys; an
+update ends in a factory reset (UX-07). It never reads or overrides anything inside a security domain.</p>
+<h2 id="limits">Limits</h2>
+<p>A payload ciphered for transport is refused by name: the cipher of the image belongs to sealing. Trial starts: <code>URDOS_OSU_TRIAL_STARTS</code> 3; the trial watchdog 16 s. A firmware older than store format 3, started on a store that format 3 made, answers a format error and starts a card
+without files (UX-15).</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_osupdate.c</code> (<code>test_header</code>, <code>test_admit</code>, <code>test_boot</code>, <code>test_boot_cuts</code>, <code>test_application</code>,
+<code>test_load_cuts</code>, <code>test_declaration</code>); <code>tests/test_os_image.py</code> (the second implementation, <code>tools/os_image.py</code>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Operations — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/eim-integration/operations.html" data-ygg-open-sections="urdos-eim-integration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">eIM integration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Operations</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Operations</h1>
+        <p class="page-lead mb-8">Each operation is an alternative of ecoList or psmoList in SGP.32 v1.3's eUICC Package. Its request type, its result type and
+its error codes are defined in <code>asn1/urdos-sgp32-extensions.asn</code> (<a href="asn1-module.html">ASN.1 module</a>); this page gives the
+operation, what it needs and what it does.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#preconditions-of-every-operation" class="toc-link">Preconditions of every operation</a>
+            <a href="#ipaereadsettings-eco-f0-00" class="toc-link">ipaeReadSettings (Eco, F0 00)</a>
+            <a href="#ipaesetsettings-eco-f1-with-the-members-to-set-at-least-one" class="toc-link">ipaeSetSettings (Eco, F1 with the members to set, at least one)</a>
+            <a href="#ipaeexecutefallback-psmo-f2-00" class="toc-link">ipaeExecuteFallback (Psmo, F2 00)</a>
+            <a href="#ipaeprofilerollback-psmo-f3-00" class="toc-link">ipaeProfileRollback (Psmo, F3 00)</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="preconditions-of-every-operation">Preconditions of every operation</h2>
+<p>The package is signed by an eIM of the card's eIM Configuration Data, with the counter of that association higher than the
+last one the card took (<a href="signing-and-counters.html">Signing and counters</a>). As with every operation of SGP.32 v1.3 clause
+5.9.1, a result other than ok ends the package there.</p>
+<h2 id="ipaereadsettings-eco-f0-00">ipaeReadSettings (Eco, <code>F0 00</code>)</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose</td>
+<td>read the IPAe's settings as the card runs them </td>
+</tr>
+<tr>
+<td>Preconditions</td>
+<td>none beyond the package's checks</td>
+</tr>
+<tr>
+<td>Effect</td>
+<td>none; the card changes nothing</td>
+</tr>
+<tr>
+<td>Result</td>
+<td>ipaeReadSettingsResult, <code>F0</code>, with every member present</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="ipaesetsettings-eco-f1-with-the-members-to-set-at-least-one">ipaeSetSettings (Eco, <code>F1</code> with the members to set, at least one)</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose</td>
+<td>set one or more settings; the members not sent keep their values </td>
+</tr>
+<tr>
+<td>Preconditions</td>
+<td>each value in its range; retrySeconds and lostPollSeconds not above pollSeconds after the set (<a href="../register/ux-18-ipae-settings-in-the-image.html">UX-18</a>)</td>
+</tr>
+<tr>
+<td>Effect</td>
+<td>the platform item <code>7068</code> is written, once, when a value changes; it takes effect at the IPAe's next timer. A set that changes nothing writes nothing and is answered ok</td>
+</tr>
+<tr>
+<td>Result</td>
+<td>ipaeSetSettingsResult, <code>F1</code>, with setSettingsResult: ok(0); outOfRange(1) and notConsistent(2), each with refusedSetting, the tag number of the member refused; nothingToSet(3), an empty <code>F1</code>; undefinedError(127), the store refused</td>
+</tr>
+<tr>
+<td>Never touches</td>
+<td>the profiles, the eIM Configuration Data, the last country code</td>
+</tr>
+</tbody>
+</table></div>
+<p>A refusal changes nothing. A member sent twice makes the operation damaged.</p>
+<h2 id="ipaeexecutefallback-psmo-f2-00">ipaeExecuteFallback (Psmo, <code>F2 00</code>)</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose</td>
+<td>the Fallback Mechanism now </td>
+</tr>
+<tr>
+<td>Preconditions</td>
+<td>as ExecuteFallbackMechanism (SGP.32 v1.3 clause 5.9.20): a profile enabled, a Fallback Profile there and disabled, no Emergency Profile enabled, the CAT not busy</td>
+</tr>
+<tr>
+<td>Effect</td>
+<td>as clause 5.9.20: the current profile recorded, the rollback grant reset, the switch to the Fallback Profile marked; REFRESH after the result (clause 3.3.1 step 8a)</td>
+</tr>
+<tr>
+<td>Result</td>
+<td>ipaeExecuteFallbackResult, <code>D2</code>: ok(0), profileNotInDisabledState(2), catBusy(5), fallbackNotAvailable(6), commandError(7) (no profile enabled), ecallActive(104), undefinedError(127)</td>
+</tr>
+<tr>
+<td>Never touches</td>
+<td>the settings</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="ipaeprofilerollback-psmo-f3-00">ipaeProfileRollback (Psmo, <code>F3 00</code>)</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose</td>
+<td>the Profile Rollback now </td>
+</tr>
+<tr>
+<td>Preconditions</td>
+<td>as ProfileRollback (SGP.32 v1.3 clause 5.9.16): a rollback granted by an earlier enable with rollbackFlag, the profile enabled before it there and disabled, the CAT not busy</td>
+</tr>
+<tr>
+<td>Effect</td>
+<td>as clause 5.9.16: the switch back marked, the grant used up; REFRESH after the result</td>
+</tr>
+<tr>
+<td>Result</td>
+<td>ipaeProfileRollbackResult, <code>D3</code>: ok(0), rollbackNotAllowed(1), catBusy(5), commandError(7), undefinedError(127)</td>
+</tr>
+<tr>
+<td>Never touches</td>
+<td>the settings</td>
+</tr>
+</tbody>
+</table></div>
+<p>Clause 5.9.1 resets "any authorisation previously granted" before the first operation of a package. ipaeProfileRollback
+reads the grant as the package found it.</p>
+<p>A UrdOS operation can be mixed with SGP.32's in one list: getRAT and ipaeProfileRollback in one psmoList are both run, in
+order.</p>
+<p>"Poll now" is not an operation of this page: it is an unsigned STORE DATA from the terminal
+(<a href="../register/ux-19-poll-now.html">UX-19</a>).</p>
+<p>Back to <a href="index.html">eIM integration</a>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#preconditions-of-every-operation" class="toc-link">Preconditions of every operation</a>
+            <a href="#ipaereadsettings-eco-f0-00" class="toc-link">ipaeReadSettings (Eco, F0 00)</a>
+            <a href="#ipaesetsettings-eco-f1-with-the-members-to-set-at-least-one" class="toc-link">ipaeSetSettings (Eco, F1 with the members to set, at least one)</a>
+            <a href="#ipaeexecutefallback-psmo-f2-00" class="toc-link">ipaeExecuteFallback (Psmo, F2 00)</a>
+            <a href="#ipaeprofilerollback-psmo-f3-00" class="toc-link">ipaeProfileRollback (Psmo, F3 00)</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

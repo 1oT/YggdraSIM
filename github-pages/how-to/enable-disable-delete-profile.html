@@ -10,15 +10,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="../tailwind.css?v=4">
-  <link rel="stylesheet" href="../ygg.css?v=4">
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="../" data-ygg-partial-path="../partials/sidebar.html" data-ygg-active-sub="how-to/enable-disable-delete-profile.html" data-ygg-open-sections="how-to">
 <a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="../ygg-layout.js?v=4"></script>
+  <script src="../ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -48,6 +48,7 @@ make sure notifications reach SM-DP+ when required.</p>
             <a href="#choose-the-right-surface" class="toc-link">Choose the right surface</a>
             <a href="#local-access-path" class="toc-link">Local-access path</a>
             <a href="#relay-path-with-notification-hygiene" class="toc-link">Relay path with notification hygiene</a>
+            <a href="#a-card-with-several-enabled-profiles" class="toc-link">A card with several enabled Profiles</a>
             <a href="#validation" class="toc-link">Validation</a>
             <a href="#common-failures" class="toc-link">Common failures</a>
             <a href="#related-pages" class="toc-link">Related pages</a>
@@ -100,6 +101,17 @@ card-aware wizard built into the shell.</p>
 <p>The live shell pulls notifications from the card after the state change and
 forwards them via <code>HandleNotification</code>, then cleans them off the card. This
 is important when SM-DP+ tracks lifecycle via notifications.</p>
+<h2 id="a-card-with-several-enabled-profiles">A card with several enabled Profiles</h2>
+<p>On an <abbr title="Embedded UICC">eUICC</abbr> with Multiple Enabled Profiles, start the shell on the <abbr title="Issuer Security Domain - Root">ISD-R</abbr> and name
+the eSIM Port the Profile goes to:</p>
+<div class="code-block"><pre><code>python -m SCP11.local_access --esim-port isdr \
+  --cmd &quot;PORTS; ENABLE-PROFILE 89882000000000000002 port=2; PORTS&quot;
+</code></pre></div>
+<p>Under MEP-A1 <code>port=N</code> is the Target Port, above 0, and <code>refresh=no</code> enables at
+once without the toolkit round trip. Under MEP-A2 the <abbr title="Embedded UICC">eUICC</abbr> picks the port and
+the refreshFlag is never set; under MEP-B the command runs on the Target Port with
+the refreshFlag set. Only the Profile on the Target Port is disabled first. See
+eSIM Ports and Multiple Enabled Profiles.</p>
 <h2 id="validation">Validation</h2>
 <p>After each transition:</p>
 <div class="code-block"><pre><code>python -m SCP11.local_access --cmd &quot;DISCOVER; STATUS; EXIT&quot;
@@ -149,6 +161,7 @@ notifications are left on the card.</p>
             <a href="#choose-the-right-surface" class="toc-link">Choose the right surface</a>
             <a href="#local-access-path" class="toc-link">Local-access path</a>
             <a href="#relay-path-with-notification-hygiene" class="toc-link">Relay path with notification hygiene</a>
+            <a href="#a-card-with-several-enabled-profiles" class="toc-link">A card with several enabled Profiles</a>
             <a href="#validation" class="toc-link">Validation</a>
             <a href="#common-failures" class="toc-link">Common failures</a>
             <a href="#related-pages" class="toc-link">Related pages</a>
@@ -166,13 +179,13 @@ notifications are left on the card.</p>
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>October 19, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="../ygg.js?v=4"></script>
+<script src="../ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

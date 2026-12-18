@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-57: The power bench command, a build option for a bench on the reader&#x27;s VCC — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-57-power-bench-command.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-57: The power bench command, a build option for a bench on the reader&#x27;s VCC</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-57: The power bench command, a build option for a bench on the reader&#x27;s VCC</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Decision</strong>: a build option for the bench of the Pico 2 on the reader's VCC alone, never in a release build. <strong>Clauses</strong>: TS 102 221 v18.4 clauses 7.2.2.3 (Tables 7.1 and 7.2), 10.1.1 (Tables 10.3 and 10.4a); GPCS v2.4 clause 11.1.4 (Tables 11-11 and 11-12).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A proprietary command that reports what the board's supply did while the card worked, and that loads the board on
+demand. It is in a build with the meson option <code>bench_power</code> (and on the Pico 2 the CMake option <code>URDOS_BENCH_POWER</code>)
+and in no other: a release build has neither the command nor any of its code. With it, an unattended runner on the
+workstation powers the card up and down through a PC/SC reader, asks for a report, runs a load and asks again, so that the
+board is held to the reader's VCC alone, without its USB.</p>
+<p>The command has two forms, both under one class, instruction and P1:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>CLA</th>
+<th>INS</th>
+<th>P1</th>
+<th>P2</th>
+<th>Case</th>
+<th>Data</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BE</code></td>
+<td><code>BE</code></td>
+<td><code>B5</code></td>
+<td><code>01</code></td>
+<td>2, Le <code>42</code></td>
+<td>none</td>
+<td>the report, 66 octets, <code>90 00</code></td>
+</tr>
+<tr>
+<td><code>BE</code></td>
+<td><code>BE</code></td>
+<td><code>B5</code></td>
+<td><code>02</code></td>
+<td>3, Lc <code>02</code></td>
+<td>N, the load's length in milliseconds, 1 to 2000, big-endian</td>
+<td><code>90 00</code></td>
+</tr>
+<tr>
+<td><code>BE</code></td>
+<td><code>BE</code></td>
+<td><code>B5</code></td>
+<td><code>03</code></td>
+<td>2, Le <code>83</code></td>
+<td>none</td>
+<td>the self-test's report (<a href="ux-92-self-test.html">UX-92</a>), 131 octets, <code>90 00</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Any other Le of the report gives <code>6C 42</code>, a data field <code>67 00</code>. Another Lc of the load, or an Le, gives <code>67 00</code>; N of 0 or
+above 2000 gives <code>6A 80</code>. The self-test's other Le gives <code>6C 83</code>, a data field <code>67 00</code>. Another P2 gives <code>6A 86</code>. Another P1 under the class is not the bench's: the card answers it
+<code>6E 00</code>, as every class it has no row for.</p>
+<p>The report, big-endian, millivolts where it says mV:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Octets</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>format, <code>02</code></td>
+</tr>
+<tr>
+<td>1</td>
+<td>flags: <code>01</code> VBUS present (the run is invalid), <code>02</code> samples lost, <code>04</code> C1 at the ADC's top, <code>08</code> brown-out count restarted, <code>10</code> simulated (the workstation), <code>20</code> no samples, <code>40</code> the last load was cut, <code>80</code> the time to the ATR counts from the contacts' arm</td>
+</tr>
+<tr>
+<td>2 to 7</td>
+<td>VSYS: min, mean, max (mV)</td>
+</tr>
+<tr>
+<td>8 to 13</td>
+<td>C1: min, mean, max (mV)</td>
+</tr>
+<tr>
+<td>14 to 17</td>
+<td>the number of sample pairs</td>
+</tr>
+<tr>
+<td>18 to 21</td>
+<td>POWMAN CHIP_RESET, as read at the start</td>
+</tr>
+<tr>
+<td>22 to 25</td>
+<td>POWMAN BOD</td>
+</tr>
+<tr>
+<td>26 to 27</td>
+<td>brown-outs counted since power-on</td>
+</tr>
+<tr>
+<td>28 to 31</td>
+<td>uptime (ms)</td>
+</tr>
+<tr>
+<td>32 to 35</td>
+<td>clk_sys (Hz)</td>
+</tr>
+<tr>
+<td>36 to 39</td>
+<td>commands since power-on</td>
+</tr>
+<tr>
+<td>40 to 43</td>
+<td>the last load's length (ms)</td>
+</tr>
+<tr>
+<td>44 to 51</td>
+<td>the last load's signatures, core 0 and core 1</td>
+</tr>
+<tr>
+<td>52 to 53</td>
+<td>the last load's signatures that failed</td>
+</tr>
+<tr>
+<td>54 to 57</td>
+<td>the last load's erases and programs</td>
+</tr>
+<tr>
+<td>58 to 61</td>
+<td>the scratch area's erases since it was first used</td>
+</tr>
+<tr>
+<td>62 to 65</td>
+<td>microseconds from RST to the first character of the last ATR, 0 before any: on the Pico 2 as its start measures it (<a href="ud-33-atr-before-the-store.html">UD-33</a>); with flag <code>80</code> RST was high before the contacts were armed and the time counts from the arm</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reading a report clears the minimum, mean and maximum: the next report covers what came after it.</p>
+<h2 id="why">Why</h2>
+<p>The card on the Pico 2 runs on the reader's VCC alone, where the board's current is what the reader gives. Whether the
+board sags, browns out or makes the reader cut its supply under a card's work is found on a bench that nobody watches, and
+the bench has no other way into the board than the commands a reader sends. A command of the card's own is that way.</p>
+<p>The class lies outside every class the card's standards define. TS 102 221 v18.4 clause 10.1.1 sets b5 of the class to 0
+in every coding of Tables 10.3 and 10.4a; GPCS v2.4 clause 11.1.4 has b7 b6 <code>00</code> (Table 11-11) or b7 <code>1</code> (Table 11-12)
+with b5 0 but for chaining. <code>BE</code> has b7 b6 <code>01</code> and b5 1, so it is no class of either, and the card's class decoding
+gives it no group. The instruction <code>BE</code> is no row of TS 102 221 Table 10.5, of TS 102 222 Table 1 or of the GP commands
+the card has, and it is neither <code>6X</code> nor <code>9X</code>, which clause 7.2.2.3 (Tables 7.1 and 7.2) makes procedure and status
+bytes under T = 0. ISO/IEC 7816-4 is not in the library the project cites from, so its list of instructions was not read
+for <code>BE</code>; no class of it can meet this one, whose b5 no interindustry class sets.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The command is the core's (<code>core/src/bench_power.c</code>, <code>urdos/bench_power.h</code>), behind a port of five parts: sampling on and
+off, the board's facts, a clock, the scratch area's read, erase and program, and a second core. The card hands a command
+of the class, instruction and P1 to the bench before anything else it does with a command: no transaction, no mask, no
+random number, no file. A card without a bench (a port that gave none, a card TERMINATED) answers the class <code>6E 00</code>.
+Under T = 0 the report's P3 is Le and the load's is Lc.</p>
+<p>Every command of the card, the bench's and the others, is counted and sampled while it runs. On the Pico 2
+(<code>ports/pico2/bench.c</code>) the ADC runs free in round robin over input 0 and input 3 (RP2350 datasheet clauses 12.4.3.2
+and 12.4.3.3), 2,000 conversions a second each, into a ring of 2,048 samples by DMA, read every 20 ms, after each flash
+operation of a load and before a report. VSYS is input 3 at a third (Pico 2 datasheet section 5.4); C1 is input 0 on
+GPIO26 through a divider by two, which the board's wiring needs before the C1 columns mean anything (the ADC's input may
+not exceed IOVDD, RP2350 datasheet clause 6.1.5). The reference is the board's 3.3 V, so a VSYS read while the 3.3 V
+itself sags reads high.</p>
+<p>The board's facts are VBUS sense (GPIO24), CHIP_RESET and BOD of POWMAN (RP2350 datasheet clause 6.4, Tables 517 and
+521) and a brown-out count in RAM that the start code does not clear: a power-on reset clears it, a brown-out reset
+counts one, a check word that does not hold says the count restarted. The brown-out detector watches DVDD, the core's
+1.1 V, not VSYS or C1: a report without HAD_BOR is not a statement that the supply held.</p>
+<p>A load runs for N ms: core 0 erases a sector of the scratch area and programs its pages, signs once with ECDSA on
+P-256, and again until the time is up; core 1 signs until the same time. The first page of each erased sector carries the
+area's sequence, so that the erases go round the area across starts. The crypto library's arena takes a spin lock for
+every allocation of the bench's firmware. The SDK pauses core 1 for each flash operation.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p><code>meson setup &lt;dir&gt; -Dbench_power=true</code> for the workstation; for the Pico 2 a cross build with the same option and
+<code>-DURDOS_BENCH_POWER=ON -DURDOS_M33_BUILD=&lt;that cross build&gt;</code>, which the configure checks against each other. The Pico 2
+build refuses <code>URDOS_OS_UPDATE</code> and <code>URDOS_EVERY_OPTION</code>. On the workstation <code>urdos-host ... --bench &lt;spec&gt;</code> sets a model
+of the board: <code>vbus</code>, <code>bor</code>, <code>brownouts=N</code>, <code>vsys=MV</code>, <code>c1=MV</code> and <code>sag=MV</code> (how far both fall under a load), each
+report flagged simulated.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By a runner on the workstation that connects to the reader by its name, exclusively, and sends only the bench's command,
+SELECT of the MF and STATUS. A cycle is a cold power-up with the ATR timed on the workstation, a report, a load of 1000
+ms, a report and a pause. A report with VBUS present makes its cycle invalid. The bench measures voltage sag, brown-outs
+and the reader's cut-outs. It does not measure current.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The scratch area is 64 sectors, 256 KB, at flash offset <code>0x200000</code> to <code>0x240000</code>, inside the second firmware slot. The
+firmware of a build without the OS update is held to the first slot (<code>0x10000</code> to <code>0x148000</code>) by its linker script, and
+the store's area (the store and the life-cycle unit) begins at <code>0x280000</code>: the scratch area begins 736 KB past the first
+slot's end and ends 256 KB before the store's area. Each erase and program is held to the area by the core before it is asked and by the port again. The store,
+the life-cycle unit, the files, the keys and the random seed are never written by the bench. A load of 1000 ms erases
+about ten sectors; a cycle every 5 s wears a sector to 100,000 erases in some 880 hours of bench (expected, not
+measured).</p>
+<h2 id="limits">Limits</h2>
+<p>The C1 columns need the divider on GPIO26. The figures are millivolts at the ADC's resolution against the 3.3 V
+reference and a sample every 500 us per input: a dip shorter than that may be missed. A load stops at the next check of
+the time after N ms: a signature in progress ends first, so a load runs over N by up to one signature's time. Under T = 0 the
+reader's waiting time is held by the procedure byte <code>60</code> that the contact layer sends every 50 ms once a command has run
+100 ms; during a sector erase the interrupts are off and no byte goes out, for the erase's time (tSE of the board's flash, 30 ms
+typical and 240 ms at most), well inside the 512 ms the ring of samples holds.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_bench_power.c</code>: the coding against the card's class decoding and its tables of instructions; the conversion
+of samples; the area's check at its edges and past the end of the address space; the board's memory map, every sector of
+the flash walked through the same check, none of the store's or the first slot's let through; the report and its flags,
+the load on a flash model that records any operation outside the area, the sequence across a start, a refused erase; in a
+build with the option the command through the card and over T = 0, the card's store not written; without it, <code>6E 00</code>.
+<code>tools/check.sh</code> builds the workstation's bench variant and runs these, builds the Pico 2's bench firmware as an ELF on its
+own cross build, holds it to the budget and the stack gate, and fails when any other build has a symbol of the bench.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SGP.32 eIM Packages with UrdOS — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/eim-packages.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">SGP.32 eIM Packages with UrdOS</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">SGP.32 eIM Packages with UrdOS</h1>
+        <p class="page-lead mb-8">Make YggdraSIM's Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> of a UrdOS <abbr title="Embedded UICC">eUICC</abbr>, queue <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> packages
+(profile state changes, <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> configuration, data requests) and deliver them
+through an <abbr title="IoT Profile Assistant, device-side">IPAd</abbr>: the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local shell itself on the reader, or the eSIM
+Management console with injection. The card checks each package's signature
+and counter and answers with a signed result.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#urdoss-own-operations" class="toc-link">UrdOS&#x27;s own operations</a>
+            <a href="#what-the-card-does" class="toc-link">What the card does</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>a UrdOS <abbr title="Embedded UICC">eUICC</abbr> behind the virtual reader, with the reader backend selected
+  (<a href="virtual-reader.html">Virtual Reader</a>). Load one test profile first
+  (<a href="download-a-profile.html">Download a Profile</a>) to have something to enable
+  and disable.</li>
+<li>a runtime root for the Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>'s store. A scratch
+  <code>YGGDRASIM_RUNTIME_ROOT</code> keeps the lab's <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> apart from other work.</li>
+</ul>
+<p>The verbs and their options are in the
+<a href="https://github.com/1oT/YggdraSIM/blob/v3.0.0/SCP11/eim_local/GUIDE.md"><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local guide</a>; this page gives the
+order and what is particular to UrdOS.</p>
+<h2 id="steps">Steps</h2>
+<ol>
+<li>
+<p>Open the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local shell on the card's reader, by name, and
+   create the Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>'s identity:</p>
+<div class="code-block"><pre><code>python -m SCP11.eim_local --reader &quot;Virtual PCD 00 00&quot;
+[eSIM eIM] &gt; IDENTITY NEW 1.3.6.1.4.1.32473.999.10.124 eim.yggdrasim.local
+[eSIM eIM] &gt; SERVE start
+</code></pre></div>
+<p>The Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> answers for one family of names only,
+<code>eim*.yggdrasim.local</code>; <code>.local</code> is not delegated in the public DNS.</p>
+</li>
+<li>
+<p>Associate the card:</p>
+<div class="code-block"><pre><code>[eSIM eIM] &gt; ASSOCIATE
+[eSIM eIM] &gt; EUICC READ
+</code></pre></div>
+<p><code>ASSOCIATE</code> resets the card's <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> configuration and stores the Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>
+with AddInitialEim. It echoes the <abbr title="eUICC Identifier">EID</abbr> of the card it found and asks for
+confirmation: compare it with the UrdOS card's (it begins <code>89049032</code>)
+before you confirm.</p>
+</li>
+<li>
+<p>Queue an operation. With the <abbr title="eUICC Identifier">EID</abbr> given, <code>QUEUE</code> needs no card:</p>
+<div class="code-block"><pre><code>[eSIM eIM] &gt; QUEUE LIST-PROFILES &lt;eid&gt; --plan
+[eSIM eIM] &gt; QUEUE LIST-PROFILES &lt;eid&gt;
+[eSIM eIM] &gt; QUEUE ENABLE &lt;eid&gt; &lt;iccid&gt;
+</code></pre></div>
+</li>
+<li>
+<p>Deliver it, by one of two routes.</p>
+<ul>
+<li>
+<p><strong>The <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local shell as <abbr title="IoT Profile Assistant, device-side">IPAd</abbr></strong>, on the reader it already names:</p>
+<div class="code-block"><pre><code>[eSIM eIM] &gt; DELIVER
+[eSIM eIM] &gt; OPS
+</code></pre></div>
+</li>
+<li>
+<p><strong>Injection to the console as <abbr title="IoT Profile Assistant, device-side">IPAd</abbr>.</strong> In a second terminal, the console
+  holds the card and listens (it prints the <abbr title="eUICC Identifier">EID</abbr> and the <code>INJECT</code> line to
+  use):</p>
+<div class="code-block"><pre><code>python -m SCP11.live --reader &quot;Virtual PCD 00 00&quot; \
+  --cmd &quot;EIM-LISTEN port=8746 idle=600&quot;
+</code></pre></div>
+<p>Then in the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local shell:</p>
+<div class="code-block"><pre><code>[eSIM eIM] &gt; INJECT &lt;eid&gt; target=http://127.0.0.1:8746 --once
+</code></pre></div>
+<p><code>EIM-LISTEN</code> holds the reader while it runs: another YggdraSIM process
+that asks for the reader, <code>DELIVER</code> among them, is told it is busy.</p>
+</li>
+</ul>
+<p>An operation that injection cannot carry (a device-side function, a
+download trigger) stays queued for another route and the queue goes on.</p>
+</li>
+</ol>
+<h2 id="urdoss-own-operations">UrdOS's own operations</h2>
+<p>UrdOS carries the IPAe's settings and the by-hand Fallback and Profile
+Rollback as alternatives of <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32's <abbr title="Embedded UICC">eUICC</abbr> Package under PRIVATE-class tags,
+signed and counted as every package is. The Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> builds them as queue
+operations:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Operation</th>
+<th>What it asks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IPAE-READ-SETTINGS</code></td>
+<td>read the IPAe's settings</td>
+</tr>
+<tr>
+<td><code>IPAE-SET-SETTINGS</code></td>
+<td>set them</td>
+</tr>
+<tr>
+<td><code>IPAE-FALLBACK</code></td>
+<td>start the Fallback Mechanism</td>
+</tr>
+<tr>
+<td><code>IPAE-ROLLBACK</code></td>
+<td>start the Profile Rollback</td>
+</tr>
+</tbody>
+</table></div>
+<p>Their ASN.1, preconditions, results and test vectors are UrdOS's
+<a href="../urdos/eim-integration/index.html"><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> integration</a> section and register page
+<a href="../urdos/register/ux-20-euicc-package-alternatives.html">UX-20</a>.</p>
+<h2 id="what-the-card-does">What the card does</h2>
+<p>The package functions, their order and their signed results are UrdOS's
+<a href="../urdos/operation/flows/euicc-management.html">profile management and <abbr title="Embedded UICC">eUICC</abbr> Packages</a> flow. While a
+terminal declares an <abbr title="IoT Profile Assistant, device-side">IPAd</abbr> in TERMINAL CAPABILITY, as YggdraSIM's shells do,
+the card's IPAe stays inactive (<a href="../urdos/operation/euicc-defaults.html">the <abbr title="Embedded UICC">eUICC</abbr>'s defaults</a>).</p>
+<h2 id="pitfalls">Pitfalls</h2>
+<ul>
+<li>The card takes a package only with a counter above its last one.</li>
+<li>After <code>ASSOCIATE HANDOVER</code> to another <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> the card refuses every package
+  from this rig (euiccPackageErrorUnsigned) until <code>ASSOCIATE</code> puts the Local
+  <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> back.</li>
+<li>A Set fallback attribute is refused for a profile whose metadata does not
+  allow it. The Local SM-DP+ writes fallbackAllowed into a profile's metadata.</li>
+<li>The Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> signs every package correctly, with the right counter, unless
+  an operation is queued with a fault. For a negative test, <code>QUEUE &lt;operation&gt;</code> with
+  <code>--fault &lt;name&gt;</code> (<code>stale-counter</code>, <code>bad-signature</code> and others; <code>HELP QUEUE</code>
+  lists them) makes that one package wrong.</li>
+</ul>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../subsystems/scp11-eim-local.html"><abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local</a></li>
+<li><a href="https://github.com/1oT/YggdraSIM/blob/v3.0.0/SCP11/eim_local/GUIDE.md"><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local guide</a></li>
+<li><a href="../subsystems/scp11-live.html"><abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> eSIM Management Relay</a></li>
+<li><a href="../concepts/rsp-architecture.html"><abbr title="Remote SIM Provisioning">RSP</abbr> Architecture</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#urdoss-own-operations" class="toc-link">UrdOS&#x27;s own operations</a>
+            <a href="#what-the-card-does" class="toc-link">What the card does</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

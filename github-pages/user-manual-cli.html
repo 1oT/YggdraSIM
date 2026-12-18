@@ -10,8 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="tailwind.css?v=4">
-  <link rel="stylesheet" href="ygg.css?v=4">
+  <link rel="stylesheet" href="tailwind.css?v=5">
+  <link rel="stylesheet" href="ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="" data-ygg-partial-path="partials/sidebar.html" data-ygg-active-link="user-manual-cli.html">
@@ -20,7 +20,7 @@
 
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="ygg-layout.js?v=4"></script>
+  <script src="ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -93,6 +93,10 @@ checkout) opens a menu:</p>
 <tr>
 <td><code>2</code></td>
 <td><abbr title="Over-The-Air">OTA</abbr> Simulator - Remote Management (the <abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> shell, section 4.2)</td>
+</tr>
+<tr>
+<td><code>2B</code></td>
+<td>Local <abbr title="Over-The-Air">OTA</abbr> Platform (section 4.2.1)</td>
 </tr>
 <tr>
 <td><code>3A</code></td>
@@ -219,6 +223,11 @@ ones are:</p>
 <td>Over-the-Air</td>
 </tr>
 <tr>
+<td><code>yggdrasim-ota-local</code></td>
+<td>The Local <abbr title="Over-The-Air">OTA</abbr> platform shell</td>
+<td>Local <abbr title="Over-The-Air">OTA</abbr></td>
+</tr>
+<tr>
 <td><code>yggdrasim-scp11-live</code> (or <code>yggdrasim-scp11</code>)</td>
 <td>The eSIM Management console</td>
 <td>Management</td>
@@ -289,7 +298,17 @@ profile lifecycle.</p>
 <p><code>yggdrasim-scp03</code>, <code>yggdrasim-scp11-live</code> and
 <code>yggdrasim-scp11-local-access</code> take <code>--reader "&lt;reader name&gt;"</code>, the exact
 <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> name or <code>Remote Lab: &lt;device&gt;</code>. Without it, and in the other shells,
-the first reader is used (<code>USER_MANUAL.md</code> section 3.1).</p>
+the first reader is used (<code>USER_MANUAL.md</code> section 3.1). The Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>
+console (<code>yggdrasim-scp11-eim-local</code>) and the <abbr title="Over-The-Air">OTA</abbr> shell (<code>yggdrasim-scp80</code>)
+take <code>--reader "&lt;reader name&gt;"</code> too, and a <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> index only when it is given
+(<code>--reader-index &lt;n&gt;</code>, or <code>set reader_idx &lt;n&gt;</code> in the <abbr title="Over-The-Air">OTA</abbr> shell for that
+run): without either their card verbs open no reader and say how to name one.</p>
+<p>On a card with several enabled Profiles (MEP), the reader is followed by the
+eSIM port: every card shell takes <code>--esim-port N</code>, <code>--esim-port isdr</code> or
+<code>--esim-port ask</code>, with <code>--mep-preagreed</code> and <code>--mep-modes</code> beside it, and has the
+verbs <code>PORTS</code> and <code>PORT &lt;n&gt;|RESET</code>. The eSIM Management, Local SM-DP+ and Local
+<abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> shells run on <code>isdr</code>; the <abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> and <abbr title="Over-The-Air">OTA</abbr> shells on a Profile's port. The
+concept page "eSIM Ports and Multiple Enabled Profiles" has the model.</p>
 <h3 id="24-more-detail-debug-log-trace-record">2.4 More detail: --debug, --log, TRACE, RECORD</h3>
 <ul>
 <li><code>--debug</code> on the command line prints the raw <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> exchanges of the whole
@@ -303,7 +322,7 @@ the first reader is used (<code>USER_MANUAL.md</code> section 3.1).</p>
 <div class="code-block"><pre><code>yggdrasim-scp11-live --cmd &quot;GET-EID --log eid.log; EXIT&quot;
 </code></pre></div>
 <div class="code-block"><pre><code>=== 2026-11-18 09:31:26 +0100  eSIM Management &gt; GET-EID ===
-  09:31:26.742  [INIT: TERMINAL CAPABILITY] &gt; 80AA000005A903840101
+  09:31:26.742  [INIT: TERMINAL CAPABILITY] &gt; 80AA00000AA9088100830107840101
   09:31:26.742  [INIT: TERMINAL CAPABILITY] &lt; SW: 9000 Data:
   09:31:26.742  [INIT: SELECT ISD-R CH1] &gt; 01A4040010A0000005591010FFFFFFFF8900000100
   ...
@@ -481,6 +500,66 @@ packets, sends them as SMS-PP envelopes and decodes the answer.</p>
 </code></pre></div>
 <p><code>build</code> is the dry run: check the counter and the <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> it prints before the
 first <code>send</code>.</p>
+<h4 id="421-local-ota-platform">4.2.1 Local <abbr title="Over-The-Air">OTA</abbr> platform</h4>
+<p><code>yggdrasim-ota-local</code>, or launcher key <code>2B</code>. An <abbr title="Over-The-Air">OTA</abbr> platform on this
+machine: card records with their key sets, a queue of operations per card,
+<abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> Command Packets with their PoRs, and an SCP81 Remote Administration
+Server. It keeps its counters in the <abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> shell's counter file, so the two
+never reuse each other's counter.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Verb</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CARD ADD &lt;name&gt; eid= iccid= [route=reader\|bridge\|export] [reader=]</code></td>
+<td>Adds a card record; <code>CARD LIST</code>, <code>SHOW</code>, <code>SET</code>, <code>REMOVE</code></td>
+</tr>
+<tr>
+<td><code>KEYSET ADD &lt;card&gt; &lt;name&gt; scp80 ...</code> / <code>... scp81 ...</code></td>
+<td>Adds a key set; a key may be read from <code>@file</code></td>
+</tr>
+<tr>
+<td><code>QUEUE &lt;card&gt; &lt;keyset&gt; rfm\|ram &lt;format&gt; &lt;apdu&gt;...</code></td>
+<td>Queues a script; <code>TRIGGER</code> and <code>PARAMS</code> queue the SCP81 session trigger and parameters</td>
+</tr>
+<tr>
+<td><code>OPS</code>, <code>OP &lt;id&gt;</code>, <code>PREVIEW &lt;id&gt;</code>, <code>CANCEL &lt;id&gt;</code></td>
+<td>Lists, shows and cancels operations</td>
+</tr>
+<tr>
+<td><code>SEND &lt;id&gt;</code>, <code>SEND NEXT &lt;card&gt;</code></td>
+<td>Sends an operation to the card's reader, or through the <abbr title="Hardware-In-The-Loop">HIL</abbr> bridge for <code>route=bridge</code>, and reads its PoR</td>
+</tr>
+<tr>
+<td><code>EXPORT &lt;id&gt;</code>, <code>POR &lt;id&gt; &lt;hex&gt;</code></td>
+<td>Hands the packet out for another route; reads the PoR that came back</td>
+</tr>
+<tr>
+<td><code>COUNTERS &lt;card&gt;</code>, <code>COUNTERS SET ...</code></td>
+<td>The counters per key set and TAR</td>
+</tr>
+<tr>
+<td><code>SERVE start\|stop\|info</code>, <code>SESSIONS</code></td>
+<td>The SCP81 server and its sessions</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code-block"><pre><code>yggdrasim-ota-local --cmd &quot;CARD LIST; OPS; exit&quot;
+</code></pre></div>
+<p><code>SEND</code> holds the card's reader for its length; another YggdraSIM process
+that has the reader makes it wait, or refuses it when that process runs
+until stopped. A card with <code>route=bridge</code> sits in a modem behind a live <abbr title="Hardware-In-The-Loop">HIL</abbr>
+bridge started with ENVELOPE injection (<abbr title="Hardware-In-The-Loop">HIL</abbr> bridge guide, section 7.1):
+<code>SEND</code> puts each ENVELOPE on it through the bridge's <code>POST /envelope</code> and
+holds no reader of this machine. A refused first ENVELOPE (injection off,
+no live session, the modem's command pending) or a busy toolkit (<code>93xx</code>)
+leaves the operation CREATED with its counter unspent; a PoR in the
+ENVELOPE's answer is read at once, and one the card sends by SMS-SUBMIT
+(<code>91xx</code>) reaches the modem, to be imported with <code>POR</code>. <code>PREVIEW &lt;id&gt;</code> shows the packet before the first <code>SEND</code>.</p>
 <h3 id="43-esim-management-console">4.3 eSIM Management console</h3>
 <p><code>yggdrasim-scp11-live [--reader "&lt;reader name&gt;"]</code> (or <code>yggdrasim-scp11</code>),
 or launcher key <code>3A</code>. The console works on an <abbr title="Embedded UICC">eUICC</abbr> as the <abbr title="Local Profile Assistant">LPA</abbr> (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22) or
@@ -504,7 +583,7 @@ releases it again.</p>
 </tr>
 <tr>
 <td><abbr title="IoT Profile Assistant, device-side">IPAd</abbr></td>
-<td><code>DISCOVER</code>, <code>DOWNLOAD [matchingId]</code>, <code>ADD-INITIAL-EIM</code>, <code>EIM-CERT-STORE</code>, <code>EIM-LISTEN</code>, <code>EIM-LISTEN-CERT</code></td>
+<td><code>DISCOVER</code>, <code>DOWNLOAD [matchingId]</code>, <code>ADD-INITIAL-EIM</code>, <code>EIM-CERT-STORE</code>, <code>DEVICE-FUNCTION</code>, <code>EIM-LISTEN</code>, <code>EIM-LISTEN-CERT</code></td>
 </tr>
 <tr>
 <td>Expert (<code>HELP EXPERT</code>)</td>
@@ -539,7 +618,9 @@ and removes the delivered ones from the card (<code>USER_MANUAL.md</code> sectio
 </code></pre></div>
 <ul>
 <li><code>DOWNLOAD-PROFILE LPA:1$&lt;SM-DP+ address&gt;$&lt;matching ID&gt;</code> downloads and
-  installs a profile.</li>
+  installs a profile. The verb can be left out: a line that starts with an
+  activation code (<code>1$...</code> or <code>LPA:1$...</code>) runs <code>DOWNLOAD-PROFILE</code>. A bare
+  matching ID is not enough, since it cannot be told from a mistyped command.</li>
 <li><code>GET-ES9</code> shows the active ES9+ base URL. <code>SET-ES9</code>, <code>SET-ES9-TLS</code> and
   <code>SET-ES9-CA</code> change it, its TLS verification and its CA bundle, for the
   session or, with <code>--persist</code>, for later sessions as well.</li>
@@ -548,6 +629,10 @@ and removes the delivered ones from the card (<code>USER_MANUAL.md</code> sectio
   <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr> script, Enter sends nothing). A run first resets the card's <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>
   configuration, so every other <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> leaves the card. <code>EIM-CERT-STORE</code> keeps
   the certificates and configurations the wizard reuses.</li>
+<li><code>DEVICE-FUNCTION rollback|fallback|return</code> runs a rollback, a fallback or
+  a return from fallback as the device's IPA, resets the card and tells the
+  <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> (<code>SCP11/live/README.md</code> has the details); <code>report=no</code> leaves the
+  report to the next <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> poll of the same session.</li>
 <li><code>EIM-LISTEN</code> answers <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> packages an <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> injects (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32 <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Package
   Injection) until it is stopped; <code>SCP11/eim_local/GUIDE.md</code> section 6.4.5
   covers it with the Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>.</li>
@@ -719,7 +804,9 @@ reader. <code>SCP11/eim_local/GUIDE.md</code> is the full guide.</p>
 <code>DELETE-EIM</code>, <code>DISABLE</code>, <code>DOWNLOAD</code>, <code>ENABLE</code>, <code>EXECUTE-FALLBACK</code>,
 <code>FALLBACK</code>, <code>GET-RAT</code>, <code>IMMEDIATE-ENABLE</code>, <code>IPA-DATA</code>, <code>LIST-EIM</code>,
 <code>LIST-PROFILES</code>, <code>RAW-ECO</code>, <code>RAW-PSMO</code>, <code>REFRESH</code>, <code>RETURN-FALLBACK</code>,
-<code>ROLLBACK</code>, <code>UNSET-FALLBACK</code>, <code>UPDATE-EIM</code>. For example:</p>
+<code>ROLLBACK</code>, <code>UNSET-FALLBACK</code>, <code>UPDATE-EIM</code>, and a card's private PSMOs and
+eCOs (<code>IPAE-READ-SETTINGS</code>, <code>IPAE-SET-SETTINGS</code>, <code>IPAE-FALLBACK</code>,
+<code>IPAE-ROLLBACK</code>; the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>-local guide, section 11.5). For example:</p>
 <div class="code-block"><pre><code>yggdrasim-scp11-eim-local --cmd &quot;QUEUE ENABLE 89049032123451234512345678901235 89881111111111111129 --plan; EXIT&quot;
 </code></pre></div>
 <p><code>DELIVER</code> takes the card's pending Notifications as it goes: they are
@@ -771,6 +858,10 @@ specification behind it.</p>
 <tr>
 <td><code>LINT [STRICT]</code>, <code>LINT HELP</code>, <code>LINT PROFILES</code></td>
 <td>Lint it; the help lists the options and preset gates</td>
+</tr>
+<tr>
+<td><code>AUTOLINT [ON or OFF]</code></td>
+<td>Print a one-line lint summary after every <code>USE</code> (off by default, saved); the editor lints on open and on every save whatever this says, and its pane menu (F10) switches that</td>
 </tr>
 <tr>
 <td><code>INSPECT</code> (or <code>TUI</code>)</td>
@@ -976,13 +1067,13 @@ to 12 describe them.</p>
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="ygg.js?v=4"></script>
+<script src="ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

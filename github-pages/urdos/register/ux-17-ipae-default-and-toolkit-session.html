@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-17: The IPAe on by default, and the card owning the toolkit session — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-17-ipae-default-and-toolkit-session.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-17: The IPAe on by default, and the card owning the toolkit session</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-17: The IPAe on by default, and the card owning the toolkit session</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: SGP.32 v1.3 clause 3.8.4; TS 102 223 v18.3 clauses 5.1, 6.4.16, 7.5.10, 7.5.11; TS 102 221 v18.4 clause 14.6.1; TS 31.102 v19.5 clause 4.2.8.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The IPAe and its ESipa client are in every default build, the Pico 2 firmware and <code>urdos-host</code> alike. The ISD-R's SELECT
+answer declares ipaeSupported (<code>E1</code>, SGP.32 v1.3 clause 3.8.4)  and EUICCInfo2 declares
+fallbackSupported and fallbackAllowedUpdateSupported (<a href="ux-20-euicc-package-alternatives.html">UX-20</a>). The IPAe is inactive
+for a card session whose TERMINAL CAPABILITY declares IPAd support (tag <code>84</code> b1), and active otherwise</p>
+
+<p>. An IpaeActivationRequest from the IPAd keeps its SGP.32 v1.3
+meaning (clause 3.8.4). STATUS never starts the IPAe (<a href="ux-04-ipae-timers.html">UX-04</a>).</p>
+<p>The card owns the toolkit session. After TERMINAL PROFILE it issues its first SET UP EVENT LIST and what its active applications ask, without waiting
+for the terminal, and answers TERMINAL PROFILE <code>91 XX</code> while it has a command to issue (TS 102 221 v18.4 clause 14.6.1). The default builds hold three
+toolkit applications, in this order: the IPAe, SCP81 and the BIP agent; <code>urdos-host</code> holds the USAT Interpreter as well, after the IPAe
+(<a href="ux-56-usat-interpreter-in-the-toolkit-runtime.html">UX-56</a>). The IPAe is first so that it takes the proactive slot first; the others act on a trigger.</p>
+
+<h2 id="why">Why</h2>
+<p>The IPAe is present and on by default, and is switched off only when a Terminal Capability provides support for an IPAd;
+the card owns the toolkit bootstrapping by default. The IPAe's polling by its timers holds (UX-04).</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Port</th>
+<th>Switch</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>workstation (meson)</td>
+<td>option <code>ipae</code> </td>
+<td>true</td>
+</tr>
+<tr>
+<td>Pico 2 (CMake)</td>
+<td><code>URDOS_IPAE</code> </td>
+<td>ON</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>-Dipae=false</code> and <code>-DURDOS_IPAE=OFF</code> build a card without the IPAe: its code is left out of the application list, the
+SELECT answer does not declare ipaeSupported, IpaeActivationRequest is answered notSupported, the UrdOS operations of the
+eUICC Package are unknown operations (<a href="ux-20-euicc-package-alternatives.html">UX-20</a>) and the terminal's "poll now" is
+answered <code>6A88</code> (<a href="ux-19-poll-now.html">UX-19</a>). The echo build <code>bip_echo</code> has an application list of its own and is built
+with the IPAe left out.</p>
+<p>The switch <code>URDOS_HAS_TOOLKIT</code> is split by function. The service tables follow what the card does: a service is kept
+where the profile sets it and the card does what it names.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Switch</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>URDOS_HAS_TOOLKIT</code></td>
+<td>the services the card does not do (EF.UST 30 to 32, 54, 70, 72, 77, 87, 93 to 95, 99, 103 to 105, 113 and 128; EF.IST 9 to 14 and 16)</td>
+</tr>
+<tr>
+<td><code>URDOS_HAS_SMS_PP_DOWNLOAD</code></td>
+<td>EF.UST service 28 and EF.IST service 8</td>
+</tr>
+<tr>
+<td><code>URDOS_HAS_SMS_CB_DOWNLOAD</code> </td>
+<td>EF.UST service 29: the card handles ENVELOPE (CELL BROADCAST DOWNLOAD), TS 31.111 v19.4 clause 7.1.2.2 </td>
+</tr>
+<tr>
+<td><code>URDOS_HAS_NCP_IP</code> </td>
+<td>EF.UST service 80: the BIP agent reads EF NCP-IP (TS 31.102 v19.5 clause 4.2.90) for a PUSH's TCP connection, as TS 31.116 v19 clause 7.2 says</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every service the switches clear has its reason in <code>tools/data/uicc_services.tsv</code>; <code>tools/uicc_services.py
+check-generated</code> holds the table against the switches.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The IPAe's settings are in the image (<a href="ux-18-ipae-settings-in-the-image.html">UX-18</a>). Nothing else is configured: the
+declaration of IPAd support is the terminal's, and the events asked follow from the applications and the TERMINAL PROFILE.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A terminal that sends TERMINAL CAPABILITY with IPAd support turns the IPAe off for the session; one that does not leaves it
+on. The IPAd's IpaeActivationRequest is taken as SGP.32 says. The terminal receives <code>91 XX</code> after TERMINAL PROFILE whenever
+the card has a proactive command to issue, and fetches it.</p>
+<p>The first SET UP EVENT LIST asks the OS's own session events, Data available (<code>09</code>) and Channel status (<code>0A</code>), whenever the
+build has a toolkit application, whichever applications are active and whether or not the IPAe is active; the events of the
+active applications come with them . TS 102 223 v18.3 clause 6.4.16: one list
+replaces the one before, and an event the TERMINAL PROFILE does not offer is never asked.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Case</th>
+<th>Events asked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IPAd declared (IPAe inactive)</td>
+<td><code>09</code>, <code>0A</code>, <code>0D</code> (Local connection, the BIP agent's)</td>
+</tr>
+<tr>
+<td>IPAe active</td>
+<td><code>03</code> (Location status), <code>09</code>, <code>0A</code>, <code>0D</code>, <code>12</code> (Network Rejection)</td>
+</tr>
+<tr>
+<td>the profile does not offer <code>09</code> and <code>0A</code></td>
+<td>the rest, without them</td>
+</tr>
+<tr>
+<td>a build without the BIP agent</td>
+<td><code>09</code>, <code>0A</code>, and the IPAe's while it is active</td>
+</tr>
+<tr>
+<td>a build with no toolkit application</td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+<p>The list is the union of what every active application and applet asks; it is sent once, and again when the union changes,
+for instance when IpaeActivationRequest makes the IPAe active (<code>urdos_toolkit_events_changed</code>).</p>
+<p>An ENVELOPE (EVENT DOWNLOAD) of Data available or Channel status goes</p>
+
+<p>:</p>
+<ol>
+<li>to the owner of its channel: the native application that opened it (marked when OPEN CHANNEL is performed, cleared at
+   CLOSE CHANNEL), or the applet entry;</li>
+<li>when the channel has no owner, to the applications that asked for the event;</li>
+<li>when only the OS asked for the event, acknowledged <code>90 00</code> and dropped.</li>
+</ol>
+<p>Before routing, the OS notes the channel's status and data length . When the
+terminal offers fewer channels than the applications want, it answers OPEN CHANNEL with <code>3A 01</code> (TS 102 223 v18.3 clause
+8.12.11, no channel available); that attempt fails for the application that asked, and the others keep their channels.</p>
+<p>Beside a Device with an LPAd, or an IPAd that activated it, the IPAe shares the ISD-R one RSP session at a time: the
+session that began first runs to its end and the other is held (<a href="ud-05-rsp-one-session.html">UD-05</a>).</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It changes what the card issues after TERMINAL PROFILE and the service tables the profile's installation clears. It never
+opens a channel that no application asked for, never answers an event of another application's channel on its behalf,
+never changes a profile's files other than those tables, and never takes a turn from STATUS.</p>
+<h2 id="limits">Limits</h2>
+<p>A terminal whose TERMINAL PROFILE does not offer the events the IPAe needs leaves it closed for the session
+(<a href="ux-04-ipae-timers.html">UX-04</a>).</p>
+<p>A TERMINAL PROFILE sent again begins a new CAT session: the native applications' channel owners are cleared and the
+applications start over. EF.UST service 72 (Additional TERMINAL PROFILE after UICC activation, TS 31.102 v19.5 clause
+5.4.7) is therefore not declared; the procedure of TS 102 223 v18.3 clause 5.1 for a profile changed during a session is
+not taken.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ipae.c</code> (<code>test_default_build</code>: the first list in the four cases, and the routing with the IPAe, SCP81 and the
+BIP agent each holding a channel, a further application and an applet; <code>test_activation</code>), <code>tests/test_ipae_image.py</code> (the
+default card and a build with <code>-Dipae=false</code>, through <code>urdos-host</code>: ipaeSupported, IpaeActivationRequest answered ok, the
+list after TERMINAL PROFILE), <code>tests/test_ota_gaps.c</code> (<code>test_a233_default_build</code>: a PUSH carried out to its PoR, and the
+failure PoR when the terminal has no channel), <code>tests/test_conf_cat.c</code> (the conformance runner plays the terminal for the
+OS's list), <code>tests/test_service_rules.c</code>, <code>tests/test_pkg_files.c</code> and <code>tests/service_literals.py</code> (EF.UST 29 and 80 kept,
+the others cleared).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

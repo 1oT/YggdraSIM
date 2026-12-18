@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-97: What the card takes of a profile package beyond the format&#x27;s rules — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-97-packages-of-the-field.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-97: What the card takes of a profile package beyond the format&#x27;s rules</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-97: What the card takes of a profile package beyond the format&#x27;s rules</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation (four rules of the package format read more widely).
+<strong>Clauses</strong>: TCA eUICC Profile Package v3.4.1 clauses 8.2.1, 8.4.2, 8.6.3, 8.7.3 and 8.11; TS 102 225 v18.0.0 clause 5.1.2.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Operators' packages break the format in small ways that other cards pass over. UrdOS installs every package that has no
+application element, and takes these four forms:</p>
+<ul>
+<li><strong>javacard among the mandatory services.</strong> Clause 8.2.1 ends the installation for a service the card lacks. Packages
+  name javacard whether they carry an application or not, so the header's entry is read over. The first PE-Application
+  ends the installation with runtime-not-supported, mandated or not. Every other service the card lacks ends it in the
+  header, as the clause has it.</li>
+<li><strong>The MNO-SD that names itself.</strong> Clause 8.7.3: "For the MNO-SD instance, no value shall be provided" for
+  extraditeSecurityDomainAID. Its own AID says what is so without it, and is taken. Another AID is invalid-parameter.</li>
+<li><strong>Bit 1 of mappingOptions.</strong> It is RFU since version 2 of the format; version 1.0.1 gave it the meaning "Key K, (T)OPc
+  and all but SQN parameters", which a mapping always shares. It is read over. Bits 4 to 8 are bad-values.</li>
+<li><strong>A triple DES key the card has no use for.</strong> Clause 8.6.3 has the installation aborted for a key that is not
+  supported. A key of type '80' or '82' to '84' with 16 or 24 octets that is no key of the card's is left out instead: a
+  bundle with equal keys (single DES), a key encryption key of SCP81's sets, a key of SCP02's versions '20' to '2F' or of
+  SCP03's. The other keys of the domain are kept. A DES key of another length is bad-values, and an AES, RSA or ECC key
+  the card does not support ends the installation.</li>
+</ul>
+
+<h2 id="why">Why</h2>
+<p>The packages of the field are what the card has to install. Each form leaves no doubt about what the operator meant, and
+none of them gives anyone a right the package does not give.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>In the package interpreter alone (<code>core/src/pkg_install.c</code>, <code>core/src/pkg_sd.c</code>, <code>core/src/pkg_secrets.c</code>). PUT KEY, the key
+store and the secured packets keep their own checks: a DES key they refuse is refused there.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing is configured.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By a profile download, or by the image tool, which installs a package through the same code.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>A key that is left out is not on the card and nothing uses it: a message secured with it is refused as one with an
+unknown key. The EUICCResponse says nothing of it.</p>
+<h2 id="limits">Limits</h2>
+<p>An operator who means to use a key that was left out learns it from the card's refusal of the first message, not from
+the installation.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pkg_t20.c</code> (javacard without and with an application element), <code>tests/test_pkg_frame.c</code> <code>test_services</code>,
+<code>tests/test_pkg_sd.c</code> (<code>test_domain_parameters</code>; the DES keys left out, the lengths refused), <code>tests/test_pkg_files.c</code>
+<code>test_package_aka_mapping</code>, <code>tests/test_package_install.py</code>. The converter of the workstation (<code>tools/upp2prov.py</code>) takes
+the same forms, held to the card's image line by line: <code>tests/test_upp_sd.py</code>, <code>tests/test_upp_aka.py</code>. By RSP:
+<code>tests/test_rsp_triple_des.py</code>. <code>tests/test_upp_rfm.py</code>: a packet under a key that was left out changes nothing.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

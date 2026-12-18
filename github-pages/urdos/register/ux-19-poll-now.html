@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-19: &quot;Poll now&quot;: an unsigned command from the terminal — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-19-poll-now.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-19: &quot;Poll now&quot;: an unsigned command from the terminal</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-19: &quot;Poll now&quot;: an unsigned command from the terminal</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: SGP.22 v2.7 clause 5.7.2 (STORE DATA to the ISD-R, ES10 transport).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A STORE DATA to the ISD-R that asks the IPAe to poll its eIM at once. It is the one command of the IPAe's that the terminal
+can send without a signature. Reading and setting the settings, and starting the Fallback Mechanism or the Profile
+Rollback, are the eIM's alone (<a href="ux-20-euicc-package-alternatives.html">UX-20</a>).</p>
+<p>The command rides the ES10 transport and its channel rules (SGP.22 v2.7 clause 5.7.2). Its tag is PRIVATE-class, so no tag
+of SGP.22 or SGP.32 can meet it, and any other eUICC answers <code>6A88</code>.</p>
+<div class="code-block"><pre><code>PollNowRequest ::= [PRIVATE 96] SEQUENCE {}                -- &#39;FF60&#39;
+PollNowResponse ::= [PRIVATE 96] SEQUENCE {                -- &#39;FF60&#39;
+    pollNowResult [0] INTEGER { ok(0), ipaeNotActive(1), ipaeClosed(2), attemptUnderWay(3), noService(4),
+                                undefinedError(127) } }
+</code></pre></div>
+<p>The module is <code>asn1/urdos-sgp32-extensions.asn</code> (<a href="../eim-integration/asn1-module.html">ASN.1 module</a>).</p>
+<h2 id="why">Why</h2>
+<p>UrdOS's choice: a poll can be started by hand through an APDU, and the manual poll is the only command allowed from the
+terminal or the modem unsigned. Every other such command is an eUICC Package alternative; the private STORE DATA tags
+keep only "poll now".</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>In every build with the IPAe (<a href="ux-17-ipae-default-and-toolkit-session.html">UX-17</a>), as part of the ISD-R's STORE DATA
+handling  . Without the
+IPAe the ISD-R answers <code>6A88</code>, as for any tag it does not know . A card
+with the IPAe says that the command is there by <code>pollNow</code> in the capability element of EUICCInfo2
+(<a href="../eim-integration/discovery.html">Discovery</a>).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing. The command has no setting of its own.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Answer</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>80 E2 91 00 03 FF 60 00</code></td>
+<td><code>FF 60 03 80 01 00</code> and <code>91 XX</code></td>
+<td>ok: an attempt is owed, and the IPAe's next proactive command follows</td>
+</tr>
+<tr>
+<td></td>
+<td><code>FF 60 03 80 01 01</code></td>
+<td>ipaeNotActive: no TERMINAL PROFILE yet, or the device declared an IPAd</td>
+</tr>
+<tr>
+<td></td>
+<td><code>FF 60 03 80 01 02</code></td>
+<td>ipaeClosed: the IPAe closed for this CAT session</td>
+</tr>
+<tr>
+<td></td>
+<td><code>FF 60 03 80 01 03</code></td>
+<td>attemptUnderWay</td>
+</tr>
+<tr>
+<td></td>
+<td><code>FF 60 03 80 01 04</code></td>
+<td>noService: the network is lost, and an attempt would only fail</td>
+</tr>
+<tr>
+<td><code>80 E2 91 00 05 FF 60 02 80 01</code></td>
+<td><code>6A80</code></td>
+<td>a request that is not DER; a member of a later version of the module is passed over</td>
+</tr>
+<tr>
+<td>any, on a card without the IPAe</td>
+<td><code>6A88</code></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The answer is the STORE DATA response, fetched with GET RESPONSE as every ES10 response is</p>
+
+<p>.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It owes the IPAe one attempt, the one its timer would start. It writes nothing to the store, changes no setting and no
+counter of an eIM association, and never opens a way to read or set the IPAe's settings from the terminal.</p>
+<h2 id="limits">Limits</h2>
+<p>Anyone who can send STORE DATA to the ISD-R can start a poll. A poll is the card's own traffic to its configured eIM: the
+sender learns nothing and changes nothing. The poll follows on the toolkit session: a terminal that does not FETCH after
+<code>91 XX</code> delays it.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ipae.c</code> (<code>test_poll_now</code>: <code>6A88</code> with the default applications of the unit tests, which hold no IPAe; <code>6A80</code> for
+a request that is not DER; ok with <code>91 XX</code> and the attempt that follows; noService under limited service; ipaeNotActive with
+an IPAd declared), <code>tests/test_isdr.c</code> (EUICCInfo2's capability element).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

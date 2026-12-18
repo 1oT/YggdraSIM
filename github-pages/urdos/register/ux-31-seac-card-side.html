@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-31: Secure Element Access Control: what the card holds, answers and refuses — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-31-seac-card-side.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-31: Secure Element Access Control: what the card holds, answers and refuses</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-31: Secure Element Access Control: what the card holds, answers and refuses</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension and deviation. <strong>Decision</strong>: UrdOS's own choice for the NFC-AR-DO and for where the ARA-M's rules come from; the
+rest as below. <strong>Clauses</strong>: GPD_SPE_013
+v1.1.0.10 ("SEAC") clauses 2.1, 2.2.1, 2.2.2, 2.3, 4.1, 4.4, 5.1, 7.1 to 7.4; GPCS v2.4 clauses 11.4 and 11.10, Tables
+11-4, 11-36 and 11-84; CIC v2.1 clauses 5.3.2.3.1, 5.6.2, 5.8.4, 5.8.6, 5.8.8 and 5.13.2.3; TCA v3.4.1 clauses 8.7.1,
+8.7.3 and 8.11.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The card holds the access rules of the enabled profile and answers them; the device's Access Control Enforcer (ACE)
+applies them. The card enforces no rule on the commands a device application sends: SEAC places the enforcement in the
+device (clause 2.1) and the card only stores, consolidates and answers. What the card decides on its own:</p>
+<ul>
+<li>STORE DATA sent to a selected ARA on the device's channel answers <code>69 82</code> (Table 5-15). Rules are written only
+  through the ARA's security domain after INSTALL [for personalization] (clause 5.1, page 50), in a secure channel
+  session at AUTHENTICATED with C-MAC. SEAC also allows STORE DATA sent directly; the card does not take it, because
+  the ARA has no secure channel of its own to authenticate the sender.</li>
+<li>The ARA-M is the OS's: it answers at <code>A00000015141434C00</code> (clause 2.1, page 18) on every card, whether or not a
+  profile installs one, and in any life cycle state of the profile's instance. It is personalised through that instance
+  only: with none, INSTALL [for personalization] of its AID answers <code>6A 88</code>.</li>
+<li>The ARA load file <code>A00000015141434C</code> with its module <code>A00000015141434C00</code> is resident. A profile makes its own ARA
+  instance without carrying a load block: a PE-Application whose instance names that load file, or INSTALL [for
+  install] through the profile's security domain; the PE-Application's processData loads the instance's rules. An
+  instance with the module's AID is the profile's ARA-M, whose rules join the OS ARA-M's set for that profile; any other
+  instance is an ARA-C. A profile cannot delete the load file (<code>69 85</code>, CIC v2.1 clause 5.3.2.3.1); deleting a profile
+  removes its instances and their rules. The load file's and the module's AIDs are no other application's, domain's or
+  load file's; an ARA-C's AID is unique among the applications of the enabled profile and of the ISD-A together.</li>
+<li>An instance is associated with the domain that installs it (with a PE-Application, the MNO-SD or the domain
+  <code>extraditeSecurityDomainAID</code> names, which is PERSONALIZED). It takes no Security Domain privilege (<code>69 85</code>), no Card
+  Reset, no toolkit, access or implicit selection parameters and no provider (<code>6A 80</code>; bad-values in a package), and
+  its life cycle state is INSTALLED or SELECTABLE, LOCKED or not. INSTALL [for make selectable] makes an INSTALLED one
+  SELECTABLE. DELETE removes an instance with its rules, unless it is selected on another channel; a domain an ARA is
+  associated with is not deleted.</li>
+<li>GET STATUS lists an instance as an Application of its owner's registry (GPCS v2.4 clause 11.4, Table 11-36): under P1
+  <code>40</code>, after the security domains and the applets, with its AID, its life cycle state, its privileges, the resident
+  load file <code>A00000015141434C</code> (<code>C4</code>), its associated domain (<code>CC</code>) and the SCP registry data <code>EA</code> with no menu entry;
+  in the deprecated format of P2 <code>00</code> too (<a href="ux-47-get-status-deprecated-format.html">UX-47</a>). A domain sees the instances
+  of the domains it is directly or indirectly associated with, every one with Global Registry; the ISD-A sees its own
+  ARA-Cs and no profile's domain sees them. The resident load file is the OS's, not an entry of a profile's registry
+  of load files: by the card's own choice P1 <code>20</code> and <code>10</code> do not list it, and its AID is answered as an instance's
+  <code>C4</code>. The OS ARA-M is listed only through the profile's instance.</li>
+<li>SET STATUS P1 <code>40</code> locks and unlocks an instance (GPCS v2.4 clause 11.10, Table 11-4: b8 set beside the previous
+  state, cleared back to it), the profile's ARA-M instance as an ARA-C. The receiver is the domain the instance is
+  directly or indirectly associated with, or one with Global Lock (CIC v2.1 clause 5.13.2.3, page 75: <code>69 85</code>
+  otherwise); a lock of a locked instance, or an unlock of an unlocked one, is <code>69 85</code>; P1 <code>60</code> locks or unlocks a
+  domain with the instances below it, and with an instance's AID it is <code>6A 88</code> ("only locates Security Domains"). A
+  locked ARA-C's rules leave the ARA-M's answers, and the refresh tag moves; unlocked, they come back.</li>
+<li>Each processData string of the instance is one STORE DATA of Table 5-1 carrying one whole Command-Store-REF-AR-DO,
+  P1 <code>90</code>: a string of another class, instruction, length, P1 or Command_Type, or a rule the instance refuses, makes the
+  PE-Application answer bad-values (<code>tools/upp2prov.py</code> refuses the same package for the same reason). A load block of
+  the resident load file is bad-values too; a PE-Application that is all instances of the resident load file needs no
+  Java Card runtime; in an installation without a runtime, one with a load block, another instance, or no instance at
+  all answers runtime-not-supported.</li>
+<li>The ISD-A installs ARA-Cs, never an ARA-M instance (<code>69 85</code>). INSTALL [for personalization] through the ISD-A reaches
+  its own ARA-Cs and nothing else (<code>6A 86</code>), which is how their rules are written.</li>
+<li>The ARA-M finds every ARA-C by itself: each instance of the ARA load file in the enabled profile and in the ISD-A
+  other than the ARA-M, LOCKED ones left out (clause 2.2.1, page 20: "the ARA-M shall ignore all rules stored to that
+  ARA-C"); a LOCKED ARA-M instance's rules are left out the same way. SEAC names no AID for an ARA-C, only the load file
+  and the module. Every ARA-C is registered from its creation; Command-Register-Client-AIDs-DO is still answered
+  (clause 2.2.2). A rule's REF-DO is unique across the set: one an application of the profile or of the ISD-A has is
+  refused to another (<code>6A 89</code>, page 55), and "ARA-M not available" never answers, since the OS ARA-M always is.</li>
+<li>The ARA-M always reads the enabled profile's Access Rule Files (clause 2.3 leaves the source to the issuer, and the
+  issuer's source is the profile). With several enabled profiles, each logical interface answers the rules of the
+  profile enabled on it: its file system, with the ISD-A's ARA-Cs, gives the set and its own refresh tag, and a REF-DO
+  is unique within that set alone. The card holds one enabled profile at a time, so a change of the enabled profile
+  changes the rules every channel is answered. The rules of the profile's ARA-M instance and of its unlocked
+  ARA-Cs come first in GET DATA [All], then the ISD-A's ARA-Cs', then the ARF's, in the order of the ODF, the ACRF and
+  the ACCF. An EF DIR that names the PKCS#15 application where the profile has no such directory is an ARF that does not
+  parse.</li>
+<li>The refresh tag (Table 4-4) is the OS ARA-M's, kept in RAM with a digest of the set it answers (every application's
+  rules, the ARF's digest): drawn again after a power-up and whenever the digest has moved, and different from the one
+  before.</li>
+<li>An ARF that does not parse (clauses 7.3 and 7.4: the ACMF or the ACRF unreadable, a path from the MF, padding that
+  is not <code>FF</code>, two access control OIDs in one DODF, an ODF that does not parse or that EF DIR's DDO names and that is not
+  there, <a href="ux-39-pkcs15-directory-and-package-aras.html">UX-39</a>) answers <code>69 85</code> to GET DATA [All] and [Specific]: the whole SE is
+  denied, as clause 7.4 asks of the ACE. An ACCF that does not parse denies its AID targets and drops its rule for all
+  other applications.</li>
+<li>An ACE that sent no Device-Config-DO, or one below v1.2, is given no rule with a SHA-256 DeviceAppID and none of
+  DODF(2)'s rules (clause 4.4.1.4, page 48; DODF(2), page 76), also in a [Specific] that names a SHA-256 DeviceAppID. An ACE of v1.2 or later is given DODF(1)'s and DODF(2)'s rules both;
+  a rule for the same target in both reaches it twice and the ACE aggregates them (clause 3.4.1).</li>
+<li>The REF-DO of GET DATA [Specific] is kept in one place for every channel: a [Specific] on another channel makes a
+  [Next] on the first answer <code>69 84</code>.</li>
+<li>The device configurations of Command-Get-Device-Config-DO are kept in RAM since the card was powered, five at most.</li>
+<li>The NFC-AR-DO is stored and answered as rule data; the card has no contactless interface to apply it to.</li>
+<li>A LOCKED or not SELECTABLE ARA answers SELECT with <code>6A 82</code>, as a security domain of that name does; the selection
+  stays as it was.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>SEAC defines what the ARA answers and leaves where the rules come from and who may write them partly to the issuer.
+These choices keep every writer of a rule behind the profile owner: its signed package (the ARF files, the ARA
+instances and their processData) or its secure channel. The terminal has no way to configure the ARA-M, and the card's
+answers stay within Tables 4-6 and 5-15.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/ara.c</code> (the device and remote interfaces), <code>core/src/ara_store.c</code> (the rules as objects of the profile's
+file system, <code>URDOS_OBJECT_ARA</code> and <code>URDOS_OBJECT_ARA_RULES</code>), <code>core/src/ara_do.c</code> (the data objects of chapter 6),
+<code>core/src/ara_arf.c</code> (the ARF of chapter 7), <code>core/src/ara_install.c</code> (an instance of the resident load file and its
+processData, shared by <code>core/src/pkg_app.c</code> and INSTALL in <code>core/src/sd_install.c</code>; DELETE in <code>core/src/sd_delete.c</code>).
+An ARA-C of the ISD-A is on the platform's file system. The image tools make an ARA (<code>ara</code>), its rules (<code>ararule</code>) and
+the ARF files (<code>tools/seac_arf.py --script</code>); <code>tools/upp2prov.py</code> and the card's interpreter (<code>urdos-mkimage --package</code>)
+make the same ARAs from a PE-Application.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>In the profile's image script: <code>ara kind=m|c aid= sd= [lc=] [privileges=] [pages=]</code>, <code>ararule aid= rule=</code>; in a profile
+package, a PE-Application instance of the resident ARA load file and the ARF files as generic file PEs.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A device selects the ARA-M (<code>A00000015141434C00</code>) and sends GET DATA; a server sends INSTALL [for personalization]
+and STORE DATA through the ARA's domain over SCP03, SCP80 or SCP81. An RFM update of an ARF file changes the refresh
+tag the ARA-M answers.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the ARA's own records and rule pages; no file of the profile, no command a device application sends.</p>
+<h2 id="limits">Limits</h2>
+<p>A rule is at most 512 octets; an ARA has at most eight pages of 255 octets (four for one made by a package or INSTALL);
+eight ARAs per profile, seven ARA-Cs on the ISD-A.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ara.c</code> (<code>test_codec</code>, <code>test_overwrites</code>, <code>test_deletes</code>, <code>test_store_rules</code>, <code>test_device</code>, <code>test_specific</code>,
+<code>test_remote</code>, <code>test_chains</code>, <code>test_arf</code>, <code>test_power_cuts</code>); <code>tests/test_ara_resident.c</code> (<code>test_os_ara_m</code>,
+<code>test_install</code>, <code>test_isd_a</code>, <code>test_delete</code>, <code>test_process_data</code>, <code>test_install_cut</code>, <code>test_download_cut</code>,
+<code>test_download_refusals</code>; <code>test_ara_status</code>: <code>test_status_listed</code>, <code>test_status_lock</code>, <code>test_status_receivers</code>,
+<code>test_status_isd_a</code>, <code>test_status_cut</code> on two geometries, <code>test_status_downloaded_locked</code>, <code>test_two_interfaces</code>);
+<code>tests/test_upp_ara.py</code> (a
+pySim-written package through <code>tools/upp2prov.py</code> and through the card's interpreter, GET DATA [All] and [Specific]
+from both images, every refusal on both routes); <code>tests/test_seac.py</code> through <code>urdos-mkimage</code> and <code>urdos-host --t1</code>;
+<code>tools/seac_arf.py --compare</code> holds <code>tests/data/seac_arf.inc</code> to the library's Annex C.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

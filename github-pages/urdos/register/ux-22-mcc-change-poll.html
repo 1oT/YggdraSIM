@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-22: A new mobile country code starts an eIM poll — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-22-mcc-change-poll.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-22: A new mobile country code starts an eIM poll</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-22: A new mobile country code starts an eIM poll</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: TS 102 223 v18.3 clauses 6.4.15 (PROVIDE LOCAL INFORMATION), 7.5.4 (Location status) and 8.19 (Location information); TS 24.008 v19.5 clause 10.5.1.3; SGP.32 v1.3 clauses 3.8.5 and 5.14.5.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>When the location information shows a mobile country code (MCC) other than the last one the card saw, the IPAe polls its eIM.
+The first MCC the card ever sees counts as new. The last MCC is kept on the platform and written only when it changes, so a
+power cycle in the same country writes nothing and starts no poll. SGP.32 v1.3 clause 3.8.5 names the IPAe's triggers; a new
+country as a trigger is an extension.</p>
+<p>The MCC comes from two places:</p>
+<ul>
+<li>the Location information object of a Location status event with normal service (clause 7.5.4);</li>
+<li>PROVIDE LOCAL INFORMATION (location), which the IPAe asks at the first attempt of a CAT session when no Location status
+  has given the location (clause 6.4.15).</li>
+</ul>
+<p>The location information (clause 8.19) starts with the MCC and the MNC, coded as TS 24.008 v19.5 clause 10.5.1.3. The card
+keeps the MCC's three digits and sets the MNC's nibble in octet 2 to 0. The same location gives the rPLMN that every
+GetEimPackageRequest carries (SGP.32 v1.3 clause 5.14.5) .</p>
+<h2 id="why">Why</h2>
+<p>A new MCC (mobile country code) in the location status of PROVIDE LOCAL INFORMATION triggers an eIM poll. Nothing of it is
+stored in non-volatile memory on every reading, which would consume write cycles on a real card: the MCC is kept on the
+platform, written only when it changes.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>In every build with the IPAe (<a href="ux-17-ipae-default-and-toolkit-session.html">UX-17</a>) .
+The last MCC is the platform item <code>706A</code> (IPAE_MCC), a record of 4 octets: a version octet (1), a seen octet and the two MCC
+octets  .
+An OS update's factory reset removes it, so the first country after the reset is new (<a href="ux-18-ipae-settings-in-the-image.html">UX-18</a>).</p>
+<p>An event comes in its ENVELOPE's transaction. PROVIDE LOCAL INFORMATION's answer comes outside a command, so the write takes
+a transaction of the card's own, as the toolkit's own writes do.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The flag mccPoll of the settings (<a href="ux-18-ipae-settings-in-the-image.html">UX-18</a>; <code>mcc_poll</code> in <code>urdos-build</code>, default on).
+With it off the country is still kept and no poll follows.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nobody operates it: the terminal's location information drives it. A poll by hand is <a href="ux-19-poll-now.html">UX-19</a>.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Event</th>
+<th>What the card does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Location status with a new MCC</td>
+<td>writes <code>706A</code>; with mccPoll set, owes an attempt, and the next proactive command follows</td>
+</tr>
+<tr>
+<td>PROVIDE LOCAL INFORMATION with a new MCC, inside an attempt</td>
+<td>writes <code>706A</code>; the attempt under way is the poll</td>
+</tr>
+<tr>
+<td>the same MCC</td>
+<td>writes nothing and polls nothing</td>
+</tr>
+<tr>
+<td>the store refuses the write</td>
+<td>the country is not kept; the write is the ENVELOPE's and the store refuses it at the commit, so the ENVELOPE is answered <code>64 00</code> and its transaction is lost. The attempt owed for the new country stays owed in RAM and starts at the next command that holds; the next report of the country writes it again</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>It writes <code>706A</code>, once per change of country, and owes one attempt, the one the IPAe's timer would start. It never writes the
+settings or any other item and touches no profile.</p>
+<h2 id="limits">Limits</h2>
+<p>The poll is as good as the terminal's location information: a terminal that does not offer Location status or PROVIDE LOCAL
+INFORMATION in its TERMINAL PROFILE gives the card no code. A card that moves often between two countries writes at each
+crossing.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ipae.c</code> (<code>test_country</code>: the first MCC is kept; a power cycle with the same MCC gives no write and no attempt; a
+new MCC gives a write and an attempt with <code>91 XX</code>; with mccPoll off it is kept and there is no poll; with the flash refusing,
+<code>64 00</code>, the country not kept, the attempt still owed, and the next report writes again; <code>test_chain</code>).
+<code>tests/test_ipae_settings.c</code> (<code>test_mcc</code>: the record, and the MNC's nibble dropped; <code>test_power_cuts</code>: the write cut at each
+flash operation, page and sector stores).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

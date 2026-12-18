@@ -10,15 +10,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="../tailwind.css?v=4">
-  <link rel="stylesheet" href="../ygg.css?v=4">
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="../" data-ygg-partial-path="../partials/sidebar.html" data-ygg-active-sub="internals/plugin-contract.html" data-ygg-open-sections="internals">
 <a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="../ygg-layout.js?v=4"></script>
+  <script src="../ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -59,9 +59,11 @@ absent.</p>
             <a href="#comparison-panel" class="toc-link toc-link-sub">Comparison panel</a>
             <a href="#run-forms" class="toc-link toc-link-sub">Run forms</a>
             <a href="#tab-of-a-command-center-action" class="toc-link">Tab of a Command Center action</a>
+            <a href="#command-line-from-action-specs" class="toc-link">Command line from action specs</a>
             <a href="#local-eim-delivery-route" class="toc-link">Local eIM delivery route</a>
             <a href="#terminal-output-of-a-stream-action" class="toc-link">Terminal output of a stream action</a>
             <a href="#apdu-trace-renderer" class="toc-link">APDU trace renderer</a>
+            <a href="#card-backends" class="toc-link">Card backends</a>
             <a href="#absent-plugin-behavior" class="toc-link">Absent-plugin behavior</a>
             <a href="#runtime-root-note" class="toc-link">Runtime root note</a>
             <a href="#publication-policy" class="toc-link">Publication policy</a>
@@ -576,6 +578,23 @@ own, after the page's tabs, when the action also carries
 "Other". eSIM Management groups its actions by specification instead:
 <code>tab:esim-sgp32-iot</code> places an action under <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32 IoT, and an action without
 it goes under <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22 Consumer.</p>
+<h2 id="command-line-from-action-specs">Command line from action specs</h2>
+<p>A plugin whose service is a set of Command Center actions gets its command
+line from <code>yggdrasim_common/action_cli.py</code> instead of a second
+implementation: <code>run_cli(specs, argv, prog=...)</code> behind
+<code>python -m plugins.&lt;name&gt;</code> (<code>&lt;action&gt; name=value ...</code>, <code>--name</code> for a true
+bool, <code>LIST</code>, <code>HELP &lt;action&gt;</code>), and <code>run_interactive(specs, title=...)</code> as the
+<code>run</code> of a launcher entry (<code>LauncherMenu.add_entry</code>). It runs the specs it is
+handed and no other registered action. Inputs go through <code>coerce_inputs</code>, the
+reader a reader field names is claimed through <code>reader_claims</code> for the length
+of the call (long-running for a streaming action, so a GUI or console holder
+of the same reader refuses it or is waited for, as between two routes, and
+<code>uses_reader</code> is honoured), and the context carries the stop flag as
+<code>cancel_event</code>, set by Ctrl-C. A spec with a <code>session_id</code> field is refused (a
+card session lives in the GUI server), and so is a value for an <code>internal</code>
+field, which only the page fills. A stream counts as failed on an <code>error</code>
+event, a <code>done</code> event with <code>ok: false</code> or no <code>done</code> event; the exit code is 0
+or 1. <code>tests/test_action_cli.py</code> pins it.</p>
 <h2 id="local-eim-delivery-route">Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> delivery route</h2>
 <p>The Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> page delivers a queue with the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr>'s own <abbr title="IoT Profile Assistant, device-side">IPAd</abbr> ("Deliver now
 (<abbr title="IoT Profile Assistant, device-side">IPAd</abbr>)"). A plugin that drives the card's own IPAe offers a second route by
@@ -617,6 +636,48 @@ and the setter returns the renderer it replaced. A heading's blank line
 belongs to the built-in form only. With the debug flag off nothing reaches
 the renderer, and a renderer that raises leaves the line to the built-in
 form.</p>
+<h2 id="card-backends">Card backends</h2>
+<p>A provider's <code>extend_target</code> also receives a <code>CardBackendRegistry</code>
+(<code>yggdrasim_common/card_backend.py</code>). A backend added there is chosen as
+<code>reader</code> and <code>sim</code> are: the saved setting, <code>YGGDRASIM_CARD_BACKEND</code>,
+<code>--card-backend</code>, the launcher's Card Backend menu (keys <code>P1</code>, <code>P2</code>, ...),
+the GUI's top-bar switch and the MCP <code>card_backend_select</code> tool.</p>
+<div class="code-block"><pre><code>def extend_target(self, target):
+    if type(target).__name__ == &quot;CardBackendRegistry&quot;:
+        target.add_backend(
+            name=&quot;example&quot;,            # [a-z][a-z0-9_-]{0,31}; not reader, sim or their spellings
+            label=&quot;Example card&quot;,      # the menu and switch label
+            connect=open_connection,   # connect(protocol=None, reader_name=&quot;&quot;) -&gt; connection
+            reader_name=&quot;Example Card&quot;,
+            status=one_line_status,    # optional, for the banners
+            atr=current_atr,           # optional, the ATR without a handle
+            on_select=None,            # optional
+            on_deselect=None,          # optional
+            aliases=(),
+        )
+</code></pre></div>
+<ul>
+<li>The backend is one card behind one reader name and needs no <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr>, as the
+  simulator is: <code>create_card_connection</code> hands every connection to
+  <code>connect</code>, whatever reader it names, and the transports, the reader claims
+  and the GUI reader list treat it as <code>is_virtual_card_backend()</code> with
+  <code>virtual_reader_name()</code>. <code>is_simulated_card_backend()</code> stays true for the
+  Python simulator alone.</li>
+<li>A connection has the pyscard methods the transports call: <code>transmit(apdu)</code>
+  returning <code>(data, sw1, sw2)</code>, <code>getATR()</code>, <code>disconnect()</code>, and optionally
+  <code>getProtocol()</code>. Handles share the one card: a handle opened while another
+  is live (the reader list beside a shell session) does not reset it.</li>
+<li><code>status()</code> is called on every banner redraw and state poll: it is cheap and
+  sends no <abbr title="Application Protocol Data Unit (ISO 7816-4)">APDU</abbr>. <code>atr()</code> lets the reader list show the <abbr title="Answer To Reset">ATR</abbr> without opening a
+  handle.</li>
+<li><code>on_select</code> and <code>on_deselect</code> run when the selector switches to or away
+  from the backend. A selection already saved or exported at start-up runs
+  no <code>on_select</code>, so the backend starts its card lazily in <code>connect</code>.</li>
+<li>A name or alias that is taken, built in or malformed is refused with
+  <code>ValueError</code>, recorded as the capability's extend error. With the plugin
+  absent, a saved plugin backend name reads as <code>reader</code>, as any unknown value
+  does; <code>--card-backend</code> with an unknown name is refused.</li>
+</ul>
 <h2 id="absent-plugin-behavior">Absent-plugin behavior</h2>
 <p>The contract says:</p>
 <ul>
@@ -661,9 +722,11 @@ root only.</p>
             <a href="#comparison-panel" class="toc-link toc-link-sub">Comparison panel</a>
             <a href="#run-forms" class="toc-link toc-link-sub">Run forms</a>
             <a href="#tab-of-a-command-center-action" class="toc-link">Tab of a Command Center action</a>
+            <a href="#command-line-from-action-specs" class="toc-link">Command line from action specs</a>
             <a href="#local-eim-delivery-route" class="toc-link">Local eIM delivery route</a>
             <a href="#terminal-output-of-a-stream-action" class="toc-link">Terminal output of a stream action</a>
             <a href="#apdu-trace-renderer" class="toc-link">APDU trace renderer</a>
+            <a href="#card-backends" class="toc-link">Card backends</a>
             <a href="#absent-plugin-behavior" class="toc-link">Absent-plugin behavior</a>
             <a href="#runtime-root-note" class="toc-link">Runtime root note</a>
             <a href="#publication-policy" class="toc-link">Publication policy</a>
@@ -682,13 +745,13 @@ root only.</p>
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="../ygg.js?v=4"></script>
+<script src="../ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

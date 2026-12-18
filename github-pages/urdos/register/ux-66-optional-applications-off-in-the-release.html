@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-66: The SCWS local server, the USAT Interpreter and the eCAT client: build options, off in the release — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-66-optional-applications-off-in-the-release.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-66: The SCWS local server, the USAT Interpreter and the eCAT client: build options, off in the release</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-66: The SCWS local server, the USAT Interpreter and the eCAT client: build options, off in the release</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (a build option for each of three optional applications, and the refusals around it). <strong>Decision</strong>:
+227. <strong>Clauses</strong>: OMA SCWS v1.2.1 clause 12.1; 3GPP TS 31.114 v8.0.0 clause 5.3.1; ETSI TS 102 223 v18.3 clauses 7.5.20
+and 7.9.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Three toolkit applications of the card are build options: the SCWS local server (the Smartcard Web Server's HTTP and
+HTTPS server on a BIP channel in UICC server mode, OMA SCWS v1.2.1 clause 12.1), the USAT Interpreter (3GPP TS 31.114
+v8.0.0, the TAR range of its clause 5.3.1) and the eCAT client (ETSI TS 102 223 v18.3 class "u": the Profile Container
+events of clause 7.5.20 and the Envelope Container of clause 7.9). Each standard makes its feature optional for a UICC.
+The release carries none of the three. A development build carries all three.</p>
+<p>The code of the three is the same in every build; what the option decides is whether the port lists the application and
+gives it its RAM. The card keeps a pointer to each application's RAM in the same place in every build, so the card's
+layout does not depend on the options. An application whose RAM was not given refuses to start, with a reason the card
+can name:</p>
+<ul>
+<li>The SCWS local server is not active, and no event download reaches it: it opens no channel after a TERMINAL PROFILE and issues nothing at its turns.</li>
+<li>The USAT Interpreter is not initialised by a TERMINAL PROFILE: it publishes no menu entry and no event and renders no
+  page. Its store's items are neither read nor written, so its receiver admits no packet.</li>
+<li>The eCAT client is not there for the terminal: it asks for no Profile Container event, an Envelope Container is
+  answered <code>6A81</code> as by a card without the client, and it has no client to send to, answer from or end.</li>
+</ul>
+<p>The SCWS's remote administration over SCP81 (the card administration agent, OMA SCWS v1.2.1 clause 12.1) uses none of
+the local server's RAM and is in every build.</p>
+<h2 id="why">Why</h2>
+<p>The three need 38,149 octets of RAM together on the Pico 2: 30,424 for the local server (its HTTPS state and buffers),
+6,437 for the USAT Interpreter (its items, pages, history and plug-in entries) and 1,288 for the eCAT client. A card
+built without them carries none of that RAM. So they are build options, off in the release.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Build</th>
+<th>Switch</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The workstation (<code>urdos-host</code>, <code>urdos-mkimage</code>, the tests)</td>
+<td>meson options <code>scws_local</code>, <code>usat_interpreter</code>, <code>ecat</code> (defines <code>URDOS_HAS_SCWS_LOCAL</code>, <code>URDOS_HAS_USAT_INTERPRETER</code>, <code>URDOS_HAS_ECAT</code>)</td>
+<td>on</td>
+</tr>
+<tr>
+<td>The Pico 2</td>
+<td>CMake <code>URDOS_SCWS_LOCAL</code>, <code>URDOS_USAT_INTERPRETER</code>, <code>URDOS_ECAT</code>, inside <code>URDOS_EVERY_OPTION</code> only</td>
+<td>on with <code>URDOS_EVERY_OPTION</code>, off with <code>URDOS_RELEASE</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A port gives the RAM after <code>urdos_card_init</code> with <code>urdos_scws_local_attach</code>, <code>urdos_ui_attach</code> and <code>urdos_ecat_attach</code>;
+each wipes the place it is given. <code>urdos_scws_local_refused</code>, <code>urdos_ui_refused</code> and <code>urdos_ecat_refused</code> give the
+reason when no place was given (<code>URDOS_SCWS_LOCAL_NO_MEMORY</code>, <code>URDOS_UI_NO_MEMORY</code>, <code>URDOS_ECAT_NO_MEMORY</code>), and NULL
+otherwise. On the Pico 2 the places are <code>ports/pico2/app_ram.c</code>'s, in RAM the start code does not clear; the release
+firmware has neither the places nor the applications.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p><code>urdos-build</code>: <code>board.applications</code> names the applications a card is made for, by their options' names. The Pico 2's
+release firmware carries none of them, so a Pico 2 build that names one is refused as not built. A workstation build
+hands each to <code>urdos-mkimage</code> as a script line <code>application &lt;name&gt;</code>, and <code>urdos-mkimage</code> refuses one its build does not
+carry. Its message names the application, the meson option and this decision.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>As each application's own page and standard describe it, in a build that carries it. In a build without it the card
+answers as if the application were absent: a packet to the USAT Interpreter's TARs finds no receiver, an Envelope
+Container is <code>6A81</code>, and the terminal is sent no channel, menu entry or event of the three.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>A card reset wipes the USAT Interpreter's RAM with the rest of the OTA octets and keeps it the card's. A TERMINATED card
+wipes the RAM of each of the three that was given (TLS state, keys, PIN entries) with every other secret it holds in
+RAM. The options change no file, no key, no service of a service table and no declaration: no capability of the ATR, the
+ISD-R or EUICCInfo2 names the three, and the card declares no LPAe using the SCWS.</p>
+<h2 id="limits">Limits</h2>
+<p>The options choose for the whole build, not per profile. A profile whose services expect one of the three on a card
+without it is installed. The services stay as the profile sets them and the application does not run.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_app_ram.c</code> (<code>test_app_ram</code>): each application listed, with a TERMINAL PROFILE that offers its function and
+everything else a start needs, its RAM taken away. The test checks the reason, that nothing starts or is answered (no
+OPEN CHANNEL, no initialisation, no store item, <code>6A81</code>, no client), then gives the RAM back and checks that the
+application starts. It also checks that a reset wipes and keeps the interpreter's RAM. In a build with an option off
+the same refusals hold from the card's start. <code>tests/test_terminate.c</code>: the wipe of a TERMINATED card reaches the three
+places, and a card given none of them is wiped as well. <code>tests/fuzz_apdu.c</code> runs every script on a card without the three. The suites of the three are skipped and named
+in a build without them. <code>tests/test_urdos_build.py</code>: the refusals of <code>board.applications</code> and <code>urdos-mkimage</code>'s
+<code>application</code> line, against <code>urdos-mkimage</code> and <code>urdos-mkimage-bare</code> (the same tool built without the three).
+<code>tools/check.sh</code> builds the workstation without the three (<code>build/noapps</code>), runs the refusals and the skips there and
+holds that its <code>urdos-host</code> carries none of their RAM. It also holds that the every-option Pico 2 firmware has the three
+places and that the release firmware has neither the applications nor their places.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-32: The CAT runtime&#x27;s file update events and its memory reliability monitoring — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-32-file-updates-and-memory-monitoring.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-32: The CAT runtime&#x27;s file update events and its memory reliability monitoring</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-32: The CAT runtime&#x27;s file update events and its memory reliability monitoring</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (each behaviour fills a place TS 102 241 v18.1 leaves to the implementation). <strong>Decision</strong>: none (the card's own choice). <strong>Clauses</strong>: TS 102 241 v18.1 clause 6.2 (EVENT_EXTERNAL_FILE_UPDATE, EVENT_REMOTE_FILE_UPDATE with NOTE 2 to NOTE 5, EVENT_MEMORY_FAILURE; pages 19 to 22), clause 6.7.2 (page 29), clauses 11.4.1 and 11.4.3.2 (pages 34 and 35); 3GPP TS 31.130 v19.2.0 clause 6.2 (EVENT_UNFORMATTED_SMS_PP_UPD, pages 10 to 12).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The card tells its toolkit applets of the files the terminal and the RFM command strings update, of the short messages the
+terminal stores in EF SMS, and of a failure of its persistent memory. Where the clauses leave the choice to the card:</p>
+<ol>
+<li>The events are raised after the command that made the update, when its status is made: an applet's proactive command
+   issued then turns the command's <code>90 00</code> into <code>91 XX</code>. One EVENT_EXTERNAL_FILE_UPDATE follows each successful UPDATE
+   BINARY, UPDATE RECORD, INCREASE and SET DATA of the terminal. One EVENT_REMOTE_FILE_UPDATE follows each RFM command
+   string, to each applet with the files it registered, in the order of the string, with the files of one ADF per list.</li>
+<li>The card keeps up to 8 updates that wait for their event, one for each command, and a short message stored in EF
+   SMS takes a second place for its own event (NOTE 4: "The maximum number of updated files that can be managed by the
+   CAT Runtime Environment is implementation dependent"). An update past the eighth place is not reported. A list that
+   would pass 255 octets ends with the last file that fits (NOTE 5).</li>
+<li>A SET DATA object that another tag's first block aborts is reported in the same event as the object that block
+   completes (NOTE 2 4.1 and 4.2): its tag, then the other object's tag and length; when that block leaves its own object
+   unfinished (<code>63 F1</code>), the event follows it with the aborted tag alone. Every other command of the terminal or of an RFM
+   string that ends an unfinished transfer reports the aborted tag alone, in an update of its own before the command's
+   own, whatever the command's status (TS 102 221 v18.4 clause 11.3.0, "Any interleaved command that modifies the current
+   EF or the current tag pointer shall abort an uncompleted data object transfer"): a SELECT (one that terminates the
+   application's session too), a command that names another EF by its SFI, a first block of RETRIEVE DATA, and the
+   closing of the transfer's channel, with the file and application of the closed channel. A first block of the same tag
+   aborts nothing that is reported (NOTE 2 (3)). A SELECT by the name of an applet changes the selection through the applet
+   runtime and reports nothing. A deletion of an object that is not there, and a block
+   sent again, report nothing.</li>
+<li>EVENT_UNFORMATTED_SMS_PP_UPD follows the terminal's UPDATE RECORD of EF SMS (under DF Telecom or an ADF) when the record
+   holds a message received from the network (status b3 b1 '0 1') that is an SMS-DELIVER and not a Command Packet. A
+   Command Packet stored so goes to the applet of its TAR (EVENT_FORMATTED_SMS_PP_UPD), and an SMS data download over
+   several records is linked first: <a href="ux-49-formatted-and-linked-messages.html">UX-49</a>.</li>
+<li>The memory reliability monitoring is the store's: a program or an erase the flash refuses, and a page of the store's
+   map that no longer reads as it was written, are irrecoverable failures. A page that does not take its program, which
+   the store leaves behind for the next page, and what a power cut leaves for the next start, are recovered transparently
+   and are no failure (clause 6.7.2). A single program the flash refuses counts, even when later writes succeed, and so
+   does a page whose tag no longer holds. The runtime raises EVENT_MEMORY_FAILURE after the next command to every applet
+   registered to it, once per applet in the card's life; the card has one LSE, whose runtime is triggered (clause
+   11.4.3.2).</li>
+</ol>
+<h2 id="why">Why</h2>
+<p>Clause 6.2 names the events and their lists, and leaves the number of updated files, the truncation and the monitoring
+to the implementation; clause 6.7.2 says "There is no guarantee that the aforementioned event will be sent to an
+application". Raising after the command keeps the event in the command's own turn of the applications, with the stack of
+every other turn after a command, and a command that fails undoes its notes with the rest of the toolkit's state.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The handlers note what they wrote into the card's scratch: <code>urdos_file_event_position</code> and <code>urdos_file_event_object</code> in
+<code>core/src/file_events.c</code>, called from <code>core/src/cmd_update.c</code>, <code>core/src/cmd_increase.c</code> and <code>core/src/cmd_data.c</code>. The
+terminal's dispatch and the RFM session take the scratch into the queue once the command answered <code>90 00</code>
+(<code>urdos_file_event_take</code>), or a first block of SET DATA <code>63 F1</code>; a command that ends an unfinished transfer notes the
+EF and the tag through <code>urdos_tag_pointer_end</code> (<code>core/src/cmd_data.c</code>), and <code>urdos_file_event_take_abort</code> queues it in an
+entry of its own after the command whatever it answered; a DELETE FILE of the same string drops the updates of the file and of what is under it
+(<code>urdos_file_event_drop</code>). An applet's own <code>uicc.access</code> FileView calls the same handlers and takes nothing: it is neither
+the terminal's command nor an RFM string's. <code>urdos_toolkit_raise_updates</code> in <code>core/src/toolkit.c</code> raises the queue from
+<code>urdos_toolkit_after_command</code>, one event at a time. The store reports a failure once (<code>urdos_store_failure</code>,
+<code>core/src/store.c</code>), the card keeps it for the runtime's next turn, and <code>urdos_toolkit_memory_failure</code> writes each applet's
+once-told flag in a transaction of the card's own before it triggers.</p>
+
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>. An applet registers with <code>registerFileEvent</code> and <code>setEvent</code> as TS 102 241 v18.1 clause 6.3 says.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The terminal and the RFM server update files as usual; the applets' proactive commands follow in the <code>91 XX</code> of the
+command or string that made the update.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The queue and the scratch are in RAM; the once-told flag of EVENT_MEMORY_FAILURE is in the applet's registry record. The
+events change no file. An update by an applet's FileView, by the profile package's download or by the card itself is not
+reported.</p>
+<h2 id="limits">Limits</h2>
+<p>A SET DATA transfer aborted by a reset or a power loss is not reported (NOTE 3: "the event shall be generated at next card
+session"); the RAM that knew of the transfer is gone then, and the unfinished object is only swept from the file by the
+next SET DATA there. Nor is one aborted by a first block of its own tag, by a CREATE FILE, by an ACTIVATE FILE or DEACTIVATE FILE of another EF,
+by a RESIZE FILE or DELETE FILE of its EF, by a TERMINATE command, or by the end of the RFM command string that started it.
+A command of the terminal that aborts a transfer and updates another EF by its SFI raises two events, and an applet
+registered to both files is triggered by each: <a href="ud-40-abort-and-update-in-one-command.html">UD-40</a>. A failure found while no command runs is raised after the next command. A flash that
+refuses every write takes no flag, and no event is sent then.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_cat_runtime.c</code>, with applets of the test's own behind the toolkit's applet side, raises every row of TS 102 241
+v18.1 Table 1 the card raises, EVENT_EXTERNAL_FILE_UPDATE, EVENT_REMOTE_FILE_UPDATE and EVENT_MEMORY_FAILURE among them, or
+refuses it, row by row (<code>test_table_1</code>). The applet's side through the interface (an event begun and the applet triggered) is
+held by the applet runtime's own suites (<code>subprojects/urdos-rt</code>), and that a change an applet makes through a
+file view raises no event by the same suites. <code>tests/test_store.c</code> holds the store's report on three geometries: a refusal, a
+lost page, a worn page, and no report at the start after a cut at every flash operation. <code>tests/test_cat_runtime.c</code>
+<code>test_set_data_aborts</code> (row A169), with the runtime's applets stood in by a table: a transfer aborted by a SELECT, an SFI,
+RETRIEVE DATA, another tag's first block answering <code>63 F1</code>, a SELECT that terminates the session and the closing of its channel
+from another channel raises EVENT_EXTERNAL_FILE_UPDATE once with the aborted tag and its file; UPDATE BINARY and UPDATE RECORD
+by SFI of another EF raise the abort's event, then the update's; a first block of the same tag and a STATUS raise nothing.
+<code>tests/test_rfm.c</code> <code>test_file_aborts</code>: the same in RFM command strings, queued for EVENT_REMOTE_FILE_UPDATE (a SELECT, another
+tag's first block, an SFI with the abort before the update in the one command, RETRIEVE DATA in the compact and the expanded
+format).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

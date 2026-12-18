@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Access rules for device applications — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/access-control.html" data-ygg-open-sections="urdos-operation">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Access rules for device applications</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Access rules for device applications</h1>
+        <p class="page-lead mb-8">The card's own Access Rule Application Master (ARA-M, AID <code>A00000015141434C00</code>) answers on every card (GPD_SPE_013
+v1.1.0.10). It gathers the rules of the enabled profile by itself: those of the profile's own ARA-M instance, of every
+Access Rule Application Client (ARA-C, an instance of the resident ARA load file <code>A00000015141434C</code>) in the profile and
+in the ISD-A that is not LOCKED, and of the profile's Access Rule Files (ARF) under its PKCS#15 directory, which are
+always read. A profile makes its ARA instances with a PE-Application of the resident load file, its processData
+loading their rules, or with INSTALL [for install] through its domain. The card holds the rules and answers them; the
+device applies them (<a href="../register/ux-31-seac-card-side.html">UX-31</a>).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-devices-channel" class="toc-link">The device&#x27;s channel</a>
+            <a href="#the-servers-channel" class="toc-link">The server&#x27;s channel</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-devices-channel">The device's channel</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>P1 P2</th>
+<th>What the ARA-M answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT by AID, P2 <code>00</code></td>
+<td></td>
+<td><code>6F</code> with the AID in <code>84</code>; the ARA-M always, an ARA-C <code>6A 82</code> when LOCKED or not SELECTABLE</td>
+</tr>
+<tr>
+<td>GET DATA [All]</td>
+<td><code>FF 40</code></td>
+<td>every rule of the set: the profile's ARA-M instance's, its ARA-Cs', the ISD-A's ARA-Cs', the ARF's; <code>FF 40 00</code> when there are none</td>
+</tr>
+<tr>
+<td>GET DATA [Next]</td>
+<td><code>FF 60</code></td>
+<td>the next part; <code>69 84</code> when a rule changed since [All] (<code>69 85</code> to an ACE of v1.0)</td>
+</tr>
+<tr>
+<td>GET DATA [Specific]</td>
+<td><code>FF 50</code></td>
+<td>the access rules that apply to one REF-DO, merged as clause 3.4.1 has it; <code>6A 88</code> when none apply</td>
+</tr>
+<tr>
+<td>GET DATA [Refresh tag]</td>
+<td><code>DF 20</code></td>
+<td>eight octets that change whenever a rule, an ARF file or the enabled profile changes</td>
+</tr>
+<tr>
+<td>GET DATA [Config]</td>
+<td><code>DF 21</code></td>
+<td>right after SELECT only; the card's Device Interface version 1.2.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first command after SELECT tells the card the ACE's version: [Config] with it, anything else means v1.0. An ACE
+below v1.2 is given no rule with a SHA-256 DeviceAppID and none of DODF(2)'s rules. An ARA-C answers no GET DATA.</p>
+<h2 id="the-servers-channel">The server's channel</h2>
+<p>INSTALL [for personalization] names the ARA instance; it is refused with <code>69 85</code> when the domain sending it is not the
+ARA's or lacks the Trusted Path privilege, and with <code>6A 88</code> for the ARA-M's AID when the profile has no instance of it.
+Through the ISD-A it reaches the ISD-A's own ARA-Cs only. STORE DATA sent to an ARA on the device's channel answers
+<code>69 82</code>. STORE DATA then carries one command of SEAC Table 5-1: store a rule (over several
+commands, or with Block-DO over several sessions), delete rules, update the refresh tag, get the ARA's rules, get all,
+get next, register ARA-Cs, get the registered ARA-Cs, get the device configurations. The last four are the ARA-M's.
+On SCP80 and SCP81 the class is <code>80</code>. A rule whose REF-DO is in another ARA of the set already answers <code>6A 89</code>; a rule that does
+not fit the ARA's pages, <code>6A 84</code>; unknown data objects are dropped with <code>63 82</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-devices-channel" class="toc-link">The device&#x27;s channel</a>
+            <a href="#the-servers-channel" class="toc-link">The server&#x27;s channel</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

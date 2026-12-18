@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-48: The IPAe resumes its DTLS session with an eIM: one session, a day, a ticket that fits a datagram — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-48-dtls-session-resumption.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-48: The IPAe resumes its DTLS session with an eIM: one session, a day, a ticket that fits a datagram</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-48: The IPAe resumes its DTLS session with an eIM: one session, a day, a ticket that fits a datagram</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Decision</strong>: session IDs and tickets, one session, a 24-hour window, tickets of at most 36 octets.
+<strong>Clauses</strong>: SGP.32 v1.3 clause 3.1.2.2 (page 50); RFC 5246 clauses 7.2.2, 7.3, 7.4.1.2 and Appendix F.1.4; RFC 5077
+clauses 3.2 to 3.4; RFC 6347 clauses 4.2.1, 4.2.3; RFC 7627 clause 5.3.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Clause 3.1.2.2 (page 50): "If DTLS 1.2 is used, IPA SHOULD implement both and eIM SHOULD implement at least one of the
+following session resumption methods: The Session Identifiers as defined in RFC 5246 [8], or The Session Tickets as
+defined in RFC 5077 [20]". The IPAe's DTLS client (ESipa over CoAP, retrieval
+and injection alike) does both, and the clause leaves open which session it keeps and for how long; the card's answers:</p>
+<ul>
+<li>One session is kept, the last one opened with an eIM over CoAP: its session ID or ticket, its suite and master
+  secret, and whether its master secret was an extended one (RFC 7627). It is offered by the next association with the
+  same eIM (the same port, host and TLS trust of the entry), within 24 hours of the time it was opened by the terminal's
+  clock (RFC 5246 Appendix F.1.4: "An upper limit of 24 hours is suggested for session ID lifetimes"). Without the
+  terminal's time nothing is kept or offered; after a clock that went back the session kept is not offered.</li>
+<li>Every ClientHello of the IPAe over CoAP carries the SessionTicket extension (RFC 5077 clause 3.2), empty when no ticket
+  is offered. A ticket is kept only when the ClientHello that carries it fits one datagram of 240 octets (the SEND DATA
+  of the IPAe's channel) with room for a cookie of 32 octets: a ticket of at most 36 octets. A longer ticket replaces the
+  session ID (RFC 5077 clause 3.4, as the library does), so the next association makes a full handshake.</li>
+<li>A server that takes the session answers with the abbreviated handshake (RFC 5246 clause 7.3): no Certificate comes and
+  none is checked again; the chain was held to the entry's trust when the session was made. An abbreviated ServerHello
+  whose extended_master_secret differs from the session's is refused with handshake_failure (RFC 7627 clause 5.3).</li>
+<li>The session is forgotten when an attempt ends for its TLS (a fatal alert received or sent, the certificate refused,
+  the handshake failed; RFC 5246 clause 7.2.2: "any connection terminated with a fatal alert MUST NOT be resumed"), but
+  not for a DTLS timeout, a lost link or an ESipa failure on an association closed in order; it is replaced by the next
+  session opened with any eIM.</li>
+<li>It is RAM only: kept over a warm reset and over the REFRESH and TERMINAL PROFILE of a new CAT session (the session of
+  an injected switching package resumes after its REFRESH), lost at power-off and power-on, wiped there and whenever it is
+  forgotten.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>A resumed association needs no elliptic curve work on the card: 18 steps of the client and no slice of curve work
+against 42 to 56 steps with 13 slices for a full handshake (tests/test_dtls_live.py), and three datagrams less in each
+direction over a constrained bearer. The bound on the ticket follows from servers that read a ClientHello before they
+keep any state for the client (OpenSSL's DTLSv1_listen, Mbed TLS's server): they take no ClientHello in fragments, and a
+resumption whose ClientHello is fragmented would fail every attempt without an alert, which does not forget the session.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/tls_client.c</code> (<code>urdos_tls_offer</code>, <code>urdos_tls_keep</code>, <code>urdos_tls_resumed</code>; the check of the abbreviated
+ServerHello in <code>handshake_step</code>), <code>core/crypto/urdos_mbedtls_config.h</code> (MBEDTLS_SSL_SESSION_TICKETS, the client's side of
+RFC 5077 only; the extension is turned off on every other session: HTTPS, the SM-DP+'s, SCP81, SCP82), <code>core/src/ipae.c</code>
+(<code>resume_offer</code>, <code>resume_keep</code>, <code>resume_after</code>), <code>card-&gt;ipae_resume</code> (<code>urdos/ipae.h</code>, URDOS_IPAE_RESUME_SECONDS,
+URDOS_IPAE_TICKET_MAX). In every build that has the IPAe; no switch. RAM: 332 octets for the kept session; the card's
+state grows by 352 octets on the Cortex-M33 with the 8 octets each TLS session's handle gains (the library's
+configuration).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Not configurable. The eIM decides whether a session is resumed: by keeping session IDs, or by issuing tickets of at most
+36 octets.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nothing to do: the IPAe offers the session at its next association with the eIM.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>RAM only (<code>card-&gt;ipae_resume</code>); the store is never written for it. The TLS sessions of HTTPS, of the SM-DP+ and of the
+OTA protocols offer no ticket and keep no session.</p>
+<h2 id="limits">Limits</h2>
+<p>One session for one eIM; a card with two eIMs over CoAP resumes only with the one it reached last. Tickets longer than 36
+octets are not kept, and since the ClientHello always offers a ticket, a server that issues longer ones (OpenSSL's
+s_server issues some 200 octets) replaces the session ID with its ticket: such a server is never resumed with, by session
+ID or by ticket, and makes a full handshake every time. A session is no longer than 24 hours by the terminal's clock, and
+needs it.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_tls_resume.c</code> (the calls the client refuses, the ClientHello with and without the extension, SCP81's and
+SCP82's ClientHellos without it);
+<code>tests/test_dtls_live.py</code> (against OpenSSL's s_server, its session cache and its tickets, and tests/dtls_peer.py: session
+ID, ticket, Connection ID, a session refused or unknown, extended_master_secret flipped, the abbreviated Finished wrong,
+a ticket past the room, kept forms bent field by field); <code>tests/test_ipae_coap_inject.py</code> (through urdos-host: resume-id,
+resume-ticket, resume-ticket-long, resume-23h, resume-expired, resume-back, resume-trust, resume-alert, resume-timeout,
+and notify-switch across a REFRESH).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

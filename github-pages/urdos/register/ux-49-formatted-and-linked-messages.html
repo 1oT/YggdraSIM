@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-49: Formatted and linked messages for toolkit applets: the card&#x27;s choices — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-49-formatted-and-linked-messages.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-49: Formatted and linked messages for toolkit applets: the card&#x27;s choices</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-49: Formatted and linked messages for toolkit applets: the card&#x27;s choices</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (each behaviour fills a place the clauses leave to the implementation).
+card's choices; a stored packet's REPLY_BUSY a plain return). <strong>Clauses</strong>: 3GPP TS 31.130 v19.2.0 clauses 6.1.1 and
+6.2 (EVENT_FORMATTED_SMS_PP_ENV, EVENT_FORMATTED_SMS_PP_UPD, EVENT_UNFORMATTED_SMS_PP_ENV, EVENT_UNFORMATTED_SMS_PP_UPD,
+EVENT_FORMATTED_SMS_CB, EVENT_UNFORMATTED_SMS_CB, EVENT_FORMATTED_USSD; pages 10 to 13) and Table 2 (page 16); ETSI TS 102 241
+v18.1 clause 6.1.1 (REPLY_BUSY); 3GPP TS 31.115 v19.0.0 clauses 4.3, 5 and 6 and Annex A; 3GPP TS 31.111 v19.4 clause
+7.1.1.1; ETSI TS 102 225 v19 clause 5.1.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The card hands a toolkit applet a message whole: a Command Packet to the TAR of its UICC toolkit parameters, received in
+one or several short messages (an SMS-PP download or a message the terminal stores in EF SMS), Cell Broadcast pages or
+USSD Messages, and an unformatted message of several short messages or pages. Where the clauses leave the choice to the
+card:</p>
+<ol>
+<li>The SMS TPDU of a short message whose user data passes 255 octets has TP-UDL 'FF' (clause 6.2: "with TP-UDL field
+   coded on one octet"); the length of the SMS TPDU object is the true one ('82' and two octets, ETSI TS 101 220 v19
+   Table 7.6), and getShortMessageLength gives the true length. A Command Packet for an applet is given as the clause
+   says: deciphered, with the UDH '02 70 00' of one short message, CPL and PCNTR as for the packet without its padding.</li>
+<li>The status word an applet gives a Command Packet over SMS-PP download ('6F XX' of clause 6.1.1, '93 00' of TS 102 241
+   v18.1 clause 6.1.1) is the ENVELOPE's, and no Response Packet is sent. After '6F XX' the counter of the packet stays
+   taken; after '93 00' the counter is as it was before the packet, so that the terminal's retry of the same message
+   (TS 31.111 v19.4 clause 7.1.1.1) is taken. The counter of a packet for a toolkit applet is written after the applet
+   ran, in the same command; a write the store refuses there leaves nothing of the command (the applet's writes with
+   it). An applet that ends with another exception has its Response Packet with no additional data. Over USSD the
+   applet's '93 00' is passed on the same way and its '6F XX' is not (clause 6.1.1 names EVENT_FORMATTED_SMS_PP_ENV).</li>
+<li>A Command Packet stored in EF SMS by UPDATE RECORD goes to the applet of its TAR alone: no Response Packet is sent
+   (Table 2 gives that event no EnvelopeResponseHandler, and the terminal sent no RP-ACK of it), and no other receiver of
+   the card (RFM, RAM, a domain) takes it. Its counter is taken in a transaction of the card's own after the UPDATE
+   RECORD; a power cut between the two leaves the record written and the counter where it was. The applet's REPLY_BUSY
+   is not passed on (Table 2 allows none for EVENT_FORMATTED_SMS_PP_UPD): it is a plain return, the counter is written,
+   and the same packet written again is refused, since nothing retries a stored message.</li>
+<li>A concatenated message is linked in the card's one slot of concatenated segments (up to 5 short messages or pages,
+   670 octets), keyed by the bearer (SMS-PP download, EF SMS, Cell Broadcast, USSD), its origin and its reference: the
+   short message's TP-OA and reference, a Cell Broadcast message's Message Identifier and serial number, the USSD CCF's
+   reference. A segment of another message while one is held replaces it, whatever the two messages are. An unformatted
+   message is linked only while an applet is registered to its event; otherwise its segments are dropped. An unformatted
+   Cell Broadcast message keeps its pages in a place of its own, up to 8 pages (TS 23.041 v19.4 clause 9.4.1.2.4 allows
+   15): as many as the list of an event's EnvelopeHandler holds, 742 octets, with the Device Identities, the page tag and
+   its length and the last page's header before 8 pages of 82 octets. A message of 9 to 15 pages is not taken, as a
+   message of more segments than the slot holds; a Command Packet over Cell Broadcast stays within the slot's 5 pages.</li>
+<li>A linked unformatted short message is given with the first octet of the last short message with TP-UDHI clear: no
+   element of the user data headers is kept (clause 6.2 names only the concatenation control headers). The SMS TPDU of a
+   message stored over several records gives the number and status of the last record.</li>
+<li>A linked Cell Broadcast message is one Cell Broadcast page object: the last page's header and the pages' contents in
+   the order of their numbers, the padding of each page kept. A linked USSD message is one USSD string object: the last
+   USSD Message's DCS, PFI and CCF, the CPI '03', then the whole.</li>
+</ol>
+<h2 id="why">Why</h2>
+<p>Clause 6.2 fixes what the applet reads and leaves the coding of a length past one octet, the store of the segments and
+the counter under an applet's refusal to the card. Not writing the counter after '93 00' keeps the terminal's retry from
+being refused as a replay; writing it after '6F XX' keeps a packet the applet refused from being run twice. The retry of a
+concatenated message is its last segment alone, so the others stay in the slot after '93 00'.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/ota.c</code>: <code>applet_process</code> builds the applet's list for each bearer and calls <code>urdos_usat_trigger_tar</code>; <code>act</code>
+passes an applet's '6F XX' or '93 00' on, writes an applet's counter after it ran (not after '93 00') and asks for its
+record's room before (<code>urdos_ota_counter_room</code>, <code>core/src/ota_counter.c</code>); <code>take_segment</code> links the segments and keeps
+them after '93 00' to the last,
+<code>link_whole</code> hands an unformatted message whole to <code>urdos_usat_raise_linked</code>; <code>urdos_ota_sms_upd</code> takes a stored message,
+called from <code>raise_sms</code> in <code>core/src/toolkit.c</code> in a transaction of the card's own; <code>urdos_ota_ussd</code> reads the CCF and
+<code>urdos_ota_cell_broadcast</code> the pages of several; <code>link_cb_in_place</code> writes the head of an unformatted Cell Broadcast
+message's list before its pages, which <code>take_segment</code> keeps at their numbers in <code>cb_list</code> (<code>URDOS_OTA_CB_PAGES_MAX</code>,
+<code>core/include/urdos/ota.h</code>). An event's EnvelopeHandler list holds up to 742 octets (<code>URDOS_OTA_APPLET_LIST_MAX</code>). It takes the objects of the envelope or of the linked
+message, through the applet runtime's <code>begin_event</code>.</p>
+
+<div class="code-block"><pre><code>
+</code></pre></div>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>. An applet registers to the events with <code>setEvent</code> and gives its TAR in its UICC toolkit
+parameters (ETSI TS 102 226 v19 clause 8.2.1.3.2.2.1).</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The network sends Command Packets and messages as usual; the terminal stores short messages in EF SMS as usual.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The slot of segments is in RAM: a power cut drops what it holds. The counter of a key set is the one of every Command
+Packet. A stored message changes nothing but EF SMS and the counter.</p>
+<h2 id="limits">Limits</h2>
+<p>A concatenated short message of 7-bit data is not linked (clause 6.2's minimum is 8-bit and UCS2 data): the OTA layer
+takes its short messages and drops them, and no applet is given them. The card holds one concatenated message at a time,
+of any bearer, or an unformatted Cell Broadcast message of up to 8 pages. An applet's packet whose counter finds no record in its domain (28 taken by other TARs) is "Insufficient
+memory" and the applet does not run.</p>
+<h2 id="tests">Tests</h2>
+<p>The OS's side, with applets of the tests' own behind the toolkit's applet side: <code>tests/test_usat_runtime.c</code>
+(<code>test_raising</code>: the applets' TARs and the Command Packets raised to them; <code>test_formatted</code>: formatted and concatenated
+segments), <code>tests/test_rfm_rows.c</code> (<code>test_ussd</code>, <code>test_cell_broadcast</code>: packets over USSD and over pages of Cell
+Broadcast) and <code>tests/test_cat_runtime.c</code> (<code>test_envelopes</code>), with the packets of <code>tests/ota_reference.py</code>. The applet's
+side through the interface (an event begun with its envelope, the applet triggered, its posted answer and a
+<code>URDOS_TK_REPLY_BUSY</code>) is held by the applet runtime's own suites (<code>subprojects/urdos-rt</code>). <code>tests/test_usat_runtime.c</code> <code>test_cb_pages</code>, with
+the runtime's applets stood in by a table: unformatted Cell Broadcast messages of 2 to 8 pages to two applets, in and out
+of order with a page repeated, each length's coding, 9 to 15 pages not taken with the slot untouched, a page of another
+Serial Number or Message Identifier dropping the message, a page numbered past its total, REPLY_BUSY on the last page and
+its retry, no applet registered, a Command Packet of 6 pages not taken.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

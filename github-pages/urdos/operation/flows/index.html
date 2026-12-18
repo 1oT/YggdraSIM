@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>APDU flows and processes — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/index.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">APDU flows and processes</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">APDU flows and processes</h1>
+        <p class="page-lead mb-8">Each page follows one flow from what starts it to what the card keeps afterwards: a sequence diagram with the
+terminal, the card and the application inside it, the commands as the card builds them, every status word at each step
+with its source, the clauses, and the tests that walk it. A statement the code holds cites the code; a statement a
+decision fixes cites the decision. The pages under <a href="../index.html">Operation</a> give the overview.</p>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Flow</th>
+<th>Trigger</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Power-up and reset</td>
+<td>the terminal raises VCC, clock and RST; a warm reset</td>
+<td><a href="power-up.html">Power-up and reset</a></td>
+</tr>
+<tr>
+<td>File access</td>
+<td>SELECT and the commands of TS 102 221 on files and channels</td>
+<td><a href="file-access.html">File access</a></td>
+</tr>
+<tr>
+<td>PIN</td>
+<td>VERIFY, CHANGE, DISABLE, ENABLE and UNBLOCK PIN</td>
+<td><a href="pin.html">PIN</a></td>
+</tr>
+<tr>
+<td>AUTHENTICATE and GET IDENTITY</td>
+<td>the network's challenge through the terminal; a request for the concealed identity</td>
+<td><a href="authenticate.html">AUTHENTICATE and GET IDENTITY</a></td>
+</tr>
+<tr>
+<td>The toolkit session</td>
+<td>TERMINAL PROFILE after a reset</td>
+<td><a href="toolkit-session.html">The toolkit session</a></td>
+</tr>
+<tr>
+<td>BIP and OTA</td>
+<td>an SMS-PP download ENVELOPE; a PUSH; a CAT_TP link</td>
+<td><a href="bip-ota.html">BIP and OTA</a></td>
+</tr>
+<tr>
+<td>HTTP admin and RAS polling</td>
+<td>a triggering message, or the polling applet in the profile's MNO-SD asking for a session</td>
+<td><a href="http-admin.html">HTTP admin and RAS polling</a></td>
+</tr>
+<tr>
+<td>RFM and RAM</td>
+<td>a Command Packet or HTTP request addressed to an RFM or RAM instance</td>
+<td><a href="rfm-ram.html">RFM and RAM</a></td>
+</tr>
+<tr>
+<td>GlobalPlatform secure channels</td>
+<td>INITIALIZE UPDATE, or the SCP11 authentication commands, to a security domain</td>
+<td><a href="gp-secure-channels.html">GlobalPlatform secure channels</a></td>
+</tr>
+<tr>
+<td>eUICC profile download</td>
+<td>the LPA's or IPA's GetEUICCInfo1 and GetEUICCChallenge</td>
+<td><a href="euicc-download.html">Profile download</a></td>
+</tr>
+<tr>
+<td>eUICC management</td>
+<td>ES10c commands; an eUICC Package from the IPAe or an IPAd; the IPAe's timer, "poll now", a network loss or a new mobile country code</td>
+<td><a href="euicc-management.html">Profile management and eUICC Packages</a></td>
+</tr>
+<tr>
+<td>The OS update and termination</td>
+<td>the OS Manager's SELECT; a detected fault; TERMINATE CARD USAGE</td>
+<td><a href="os-update-and-termination.html">The OS update and termination</a></td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

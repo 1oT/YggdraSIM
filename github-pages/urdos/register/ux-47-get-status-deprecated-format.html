@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-47: GET STATUS in the deprecated response format of GPCS v2.2.1 — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-47-get-status-deprecated-format.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-47: GET STATUS in the deprecated response format of GPCS v2.2.1</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-47: GET STATUS in the deprecated response format of GPCS v2.2.1</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (backward compatibility). <strong>Clauses</strong>: CIC v2.1 clause
+5.6.2.2 (page 46); GPCS v2.2.1 clauses 11.4.2.2, 11.4.2.3 and 11.4.3.1, Tables 11-33, 11-35 and 11-37 (pages 156 to
+158); GP Card Specification v2.1.1 clause 9.4.3.1, Table 9-24 (page 116).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>GET STATUS takes P2 <code>00</code> and <code>01</code> beside <code>02</code> and <code>03</code>. With b2 of P2 clear the card answers in the format GPCS v2.2.1
+Table 11-33 names "Deprecated: response data structure according to Table 11-35 and Table 11-37", the format of GP Card
+Specification v2.1.1, which GPCS v2.3.1 and v2.4 no longer table:</p>
+<ul>
+<li>the Issuer Security Domain (P1 <code>80</code>), the applications and security domains (<code>40</code>) and the load files (<code>20</code>): per
+  entry the length of the AID, the AID, the life cycle state and one octet of privileges (Table 11-35), the first octet
+  of the entry's three; a load file's is <code>00</code>;</li>
+<li>the load files with their modules (<code>10</code>): Table 11-37, the same four fields, then the number of modules and each
+  module's AID with its length.</li>
+</ul>
+<p>The entries are those of the TLV format, in the same order, for the same receiver and search criteria: the security
+domains, the applets and the instances of the resident ARA (UX-31) under <code>40</code>; several subsets of P1 at once each in its
+own table. <code>01</code> goes on after a <code>00</code> that answered <code>63 10</code> and after nothing else: <code>03</code> does not go on with a listing in
+the deprecated format, nor <code>01</code> with a TLV one, and either refusal ends the listing (<code>6A 86</code>, CIC v2.1 clause 5.6.2.2:
+"If the previously issued GET STATUS command returned a response of '6310', this value is '01' or '03' respectively").
+A tag list (<code>5C</code>) with b2 clear is refused <code>6A 80</code>: "The tag list may only be present when reference control parameter
+P2 indicates a TLV-coded response" (GPCS v2.2.1 clause 11.4.2.3, page 157). P2 with any of b8 to b3 set stays <code>6A 86</code>,
+and ends a listing too. An entry is whole or not in the answer: <code>63 10</code> after the entries that fit, <code>64 00</code> when the
+first does not.</p>
+
+<h2 id="why">Why</h2>
+<p>CIC v2.1 clause 5.6.2.2 names <code>00</code> as a value the card answers ("A value '00' for this parameter indicates requirement
+for a response in the deprecated format"); GPCS v2.4 clause 11.4.2.2 lets a card refuse it. The card keeps the format
+for off-card tools that still send <code>00</code>, the one deprecated function it keeps. GPCS v2.2.1 tables the format; its
+later versions do not, so this page records what the current release no longer defines.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/sd_status.c</code>: one switch, b2 of P2, carried into the request; every writer of an entry (the domain, the applet,
+the ARA instance, the load file) writes the flat entry when it is set. The cursor of a listing that answers <code>63 10</code> keeps
+the format beside its P1. No build switch; every port has it.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Not configured.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>An off-card entity sends GET STATUS with P2 <code>00</code> (first or all occurrences) and, after <code>63 10</code>, <code>01</code>, through any
+receiver that takes GET STATUS (SCP03, SCP80, SCP81, the ISD-A), over the same search criteria as in the TLV format.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the form of the answer; the registry, the receivers' scopes and the life cycle states are those of the TLV format.</p>
+<h2 id="limits">Limits</h2>
+<p>The privileges are one octet: "the off-card entity should assume that the second and third bytes are set to the
+default values" (GPCS v2.2.1, the Note under Table 11-35). The SCP registry data (<code>EA</code>), the implicit selection
+parameters, the load file's version and the associated domain have no field in the format and are not answered in it.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_sd_status.c</code> (<code>test_sd_status_deprecated</code>: P1 <code>80</code>, <code>40</code>, <code>20</code>, <code>10</code>, <code>C0</code> in the deprecated format, a partial
+AID, <code>63 10</code> and <code>01</code> alone and across subsets, the formats kept apart, a tag list refused, an RFU bit of P2 ending a
+listing, <code>64 00</code>; <code>test_sd_status_get_p2</code>: every P2); <code>tests/test_sd_install.c</code> (<code>test_get_status_deprecated</code>: two load
+files, each P1 kind in both formats held to each other by the test's own reading of Table 11-36 into Tables 11-35 and
+11-37, the modules of <code>10</code>, a load file paged by <code>01</code>, <code>64 00</code>, <code>F0</code>); <code>tests/test_ara_resident.c</code> (<code>test_status_listed</code>
+and <code>test_status_isd_a</code>: the resident ARA's instances in the deprecated format, paged by <code>01</code> alone and in P1 <code>60</code>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

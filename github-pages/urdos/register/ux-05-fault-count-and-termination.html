@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-05: Fault count and termination of the card — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-05-fault-count-and-termination.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-05: Fault count and termination of the card</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-05: Fault count and termination of the card</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: GPCS v2.4 clause 5.1.1.5 (TERMINATED, irreversible); TS 102 221 v18.4 clause 10.2.1.5.0 ('6E00').</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>Every fault a countermeasure detects (a doubled decision that disagrees, a broken step counter, a table or seal
+that fails its check, a store page whose tag fails) is counted in the store at the detection. At the image's limit the
+card goes to TERMINATED and wipes everything but the marker. A terminated card answers its ATR and <code>6E00</code> to every
+command on the workstation, and on the Pico 2 starts no OS and gives no ATR. GPCS lets the OPEN move the card to
+TERMINATED; the count, its limit and what a terminated card answers are UrdOS's. The <code>6E00</code> departs from GlobalPlatform's
+Common Implementation Configuration, which asks <code>6D00</code> of a TERMINATED card (<a href="ud-36-terminated-answers-6e00.html">UD-36</a>).</p>
+<p>With the applet runtime built, a detection locks the runtime's fault latch and counts once. Further detections while
+the latch is locked are not counted again: a store page whose tag stays wrong is asked after every command, and the
+locked latch already refuses applet code until the reset. A reset opens the latch, and the next detection counts.</p>
+<h2 id="why">Why</h2>
+<p>A card that reaches the fault limit destroys itself, as cards typically do; the limit is at least 10. On the Pico 2 a
+terminated card starts no OS. The default board build carries this itself, with no boot code: a card that cannot be
+talked to keeps nothing to attack through its interfaces, and a board without the OS update's boot code is the build
+most boards run. A signed terminate order is a second way (UX-07).</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built in the core (<code>core/include/urdos/lifecycle.h</code>; the count in <code>core/src/fault_count.c</code>, in a build with or without the applet runtime).   The life-cycle unit: the store area's last
+sector, <code>0x3FF000</code>, on the Pico 2; one unit after the store in a workstation flash file. A flash file made without the unit counts faults and cannot terminate.</p>
+<p>On the board the default build is silent after termination with no boot code: <code>urdos_board_silent</code> finishes the wipe to
+its record and powers the card off, and <code>ports/pico2/main.c</code> asks it at the start, after every session on the contacts
+and after every answer on the link. A card that is TERMINATED at the start starts no USB and no session on the contacts.
+A card that terminates in a command on the link sends that command's answer and then nothing more; on the contacts it
+answers <code>6E00</code> to the rest of that session, as on the workstation, and sends no ATR when the reader resets it. The
+display, when one is fitted,
+shows <code>TERMINATED</code>; the core then waits for interrupts and answers nothing, so no ATR is sent until the board is given
+new firmware. The workstation's model of the board (<code>urdos-host --flash F --serve-link</code>) asks the same function: a
+terminated card makes no link, says why on its error output and ends with 4. The reader-facing workstation card
+(<code>--vpcd</code>, <code>--stdin</code>) keeps its ATR and <code>6E00</code>.   </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p><code>urdos-build</code> <code>isd_r.fault_limit</code>, 0 to 65535, default 10, 65535 never (platform item <code>7011</code>);
+<code>identity_pack.py --fault-limit</code>.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nobody operates it: no APDU, OTA, eIM package or CAP file may cause a counted fault (the rule the decision sets,
+so that the count is no remote kill switch). The signed terminate order (UX-07) reaches the same state on purpose.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The count (platform item <code>7010</code>) never resets; eUICCMemoryReset leaves it alone. A fault in a command undoes what the
+command wrote: the platform's transaction is aborted and the count written in one of its own, an applet's command with
+no profile's file system included.  At the limit: the marker first,
+then the wipe of the whole store and the card's RAM, carried on at every start until done. Nothing brings the card back.</p>
+<h2 id="limits">Limits</h2>
+<p>A cut between the detection and its write loses at most one count (a window of one flash write). Ordinary refusals,
+timing errors and glitches that corrupt nothing the checks hold do not count. A failing entropy health test does not
+count.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_terminate.c</code> (<code>unit_states</code>, <code>unit_power_cuts</code>, <code>card_counts_once</code>, <code>card_limits</code>,
+<code>card_fault_in_command</code>, <code>card_count_room</code>, <code>card_after</code>); <code>tests/test_sems_k47.c</code> <code>f23_fault</code>; the fuzz targets and negative suites hold the count at 0.
+<code>tests/test_pico2_board.c</code> (<code>test_silent</code>): a card the guard terminates is silent, wiped and unpowered, and silent again
+after a new start. <code>tests/test_board_silent.py</code>: on the workstation's model of the board a living card answers over the
+link, and the same file marked TERMINATED gives no link, exit 4 and an erased store, while <code>--stdin</code> answers its ATR and
+<code>6E00</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

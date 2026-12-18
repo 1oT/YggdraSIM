@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-24: A build without the applet runtime: no Java Card entry in the Card Recognition Data, no load file, no applet — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-24-build-without-applet-runtime.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-24: A build without the applet runtime: no Java Card entry in the Card Recognition Data, no load file, no applet</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-24: A build without the applet runtime: no Java Card entry in the Card Recognition Data, no load file, no applet</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation.
+<strong>Clauses</strong>: GP UICC Configuration v2.0 clause 3.2.1 Table 3-3 (pages 17 and 18); CIC v2.1 clause 3.2.2 (pages 24 and
+25); GPCS v2.4 Table H-1 (page 275), Table 11-10 (page 161); CIC v2.1 clauses 5.6.2.3 (pages 46 and 47), 5.8.4.1 and
+5.8.4.2 (page 54); TCA eUICC Profile Package v2.3.1 clause 8.11 (pages 53 and 54); SGP.22 v2.7 clause 2.5.6.1 Table 4b
+(page 44).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>UrdOS builds with the applet runtime behind <code>core/include/urdos/applet_rt.h</code>, or without it: the meson option
+<code>applet_runtime</code> false puts the stub <code>core/src/applet_rt_none.c</code> behind the same header. UrdOS 1.0.0 is
+the build without it, and answers as below.</p>
+<p>UICC Configuration v2.0 Table 3-3 gives the issuer domain's Card Recognition Data a '66' Card/Chip Details whose OID
+names Java Card, "Mandatory", and a '65' Card Configuration Details naming the configuration the card implements; CIC
+v2.1 clause 3.2.2 does the same for its own configuration, and its Note 1 makes '65' "mandatory for new products". A
+build without the runtime has no Java Card and implements neither configuration, so the '73' of its issuer domain
+(GET DATA '66', and the FCI of SELECT) holds neither '65' nor '66': the recognition OID, '60', '63' and the '64' of each
+secure channel, as GPCS v2.4 Table H-1 allows ('65' and '66' "Optional"). It is the same '73' a supplementary domain
+answers.</p>
+<p>The rest of what the build answers is what a card with the runtime answers when it gives the runtime no place, and
+follows the standards:</p>
+<ul>
+<li>INSTALL [for load]: '6985' "Conditions of use not satisfied" (GPCS v2.4 Table 11-10), before anything changes;</li>
+<li>INSTALL [for install] of an applet: '6A88', since the registry holds no Executable Load File (CIC v2.1 clauses
+  5.8.4.1 and 5.8.4.2);</li>
+<li>GET STATUS of Executable Load Files: '6A88', no entry (CIC v2.1 clause 5.6.2.3);</li>
+<li>a PE-Application of a profile package: runtime-not-supported (7); an eUICC-Mandatory-AIDs of a resident library:
+  lib-not-supported (8) (Profile Package v2.3.1 clause 8.11); both reach the SM-DP+ as
+  installFailedDueToPEProcessingError (SGP.22 v2.7 Table 4b).</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>The applet runtime is a separate project (subprojects/urdos-rt); the seam lets UrdOS build, run its tests and be measured
+without it, so that what the runtime costs is known and the operating system does not depend on its internals. A '66' or
+'65' that names what the card does not hold would send a terminal or a server to load applets the card refuses.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>meson setup &lt;dir&gt; -Dapplet_runtime=false</code> (the default); the Pico 2's CMake option <code>URDOS_APPLET_RUNTIME</code> (default
+OFF) says what the firmware is meant to have, and its configuration stops when the cross build has the other value. <code>core/src/sd_cmd.c</code> (<code>recognition</code>: '65' and '66' only when <code>urdos_applet_rt_built()</code>);
+<code>core/src/applet_rt_none.c</code> (the stub: no place, no load file, no applet); <code>core/src/fault_count.c</code> (the fault count,
+the same file in both builds); <code>core/src/sd_load.c</code> and
+<code>core/src/sd_install.c</code> (the refusals of a card without a runtime place).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The build option alone; nothing in the image or in urdos-build.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nothing to operate. A profile whose package holds applets is refused with the results above; a profile without applets
+installs and runs as on any build.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>A refused INSTALL changes nothing. The card's fault count and its limit (UX-05) are kept as with the runtime, so a store
+fault still terminates the card at the image's limit.</p>
+<h2 id="limits">Limits</h2>
+<p>No applet, no toolkit applet of a profile, no SCP81 agent applet and no resident Java Card library. The build is no UICC
+Configuration v2.0 card and no CIC v2.1 card.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_applet_rt.c</code> (<code>installs</code>: INSTALL [for load] '6985' and [for install] '6A88' in both builds; <code>stub_answers</code>;
+<code>fault_count</code>: the count saturated and past an item that does not read); <code>tests/test_sd_cmd.c</code> (<code>case_6_5_7_1</code>: GET
+DATA '66', <code>GD_66_ISSUER_NO_RUNTIME</code> of <code>tools/vectors/sd_cmd.py</code>); <code>tests/test_domain.c</code> (<code>test_domain_selection</code>: the
+MNO-SD's FCI); <code>tests/test_sd_perso.c</code> (<code>test_get_data_objects</code>: GET DATA '66' of the MNO-SD); the meson test <code>isd-a</code>
+(GET STATUS of an ISD-A without a registry). <code>tools/check.sh</code> runs these in <code>build/nort</code> (<code>URDOS_TEST_ONLY=s1</code>). The
+whole unit suite of that build also runs <code>tests/test_scp81.c</code> (<code>test_long_response</code>) and <code>tests/test_scp82.c</code>
+(<code>test_blocks</code>): the R-APDUs of GET DATA '66' that fit a response string, <code>TEST_MNO_SD_GD66_WHOLE</code> of <code>tests/support.h</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

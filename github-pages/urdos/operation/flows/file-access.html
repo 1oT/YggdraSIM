@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: file access — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/file-access.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: file access</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: file access</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: the terminal, at any time after the ATR. <strong>Clauses</strong>: TS 102 221 v18.4 clauses 8.4 (selection), 8.5
+(applications), 8.7 and 8.8 (channels, exclusive access), 11.1.1 to 11.1.9 and 11.1.17 (the commands), Table 10.16
+(status words by command). Every answer is held against the column of its command in Table 10.16
+(<code>core/include/urdos/sw_by_command.h</code>) by the tests' <code>run()</code> .</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#the-commands" class="toc-link">The commands</a>
+            <a href="#case-2-and-case-4-answers" class="toc-link">Case 2 and case 4 answers</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#channels" class="toc-link">Channels</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    T-&gt;&gt;C: 00 A4 08 04 04 7FFF 6F07 (SELECT by path, FCP)
+    C--&gt;&gt;T: 61 XX
+    T-&gt;&gt;C: 00 C0 00 00 XX (GET RESPONSE)
+    C--&gt;&gt;T: FCP, 90 00
+    T-&gt;&gt;C: 00 B0 00 00 09 (READ BINARY)
+    C--&gt;&gt;T: data, 90 00 (or 6C XX for a Le past the file)
+    T-&gt;&gt;C: 00 B2 01 04 Le (READ RECORD, absolute)
+    C--&gt;&gt;T: record, 90 00 (or 6C reclen)
+    T-&gt;&gt;C: 00 D6 00 00 Lc data (UPDATE BINARY)
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 00 70 00 00 01 (MANAGE CHANNEL open)
+    C--&gt;&gt;T: channel number, 90 00
+    T-&gt;&gt;C: 01 A4 04 04 Lc AID (SELECT on channel 1)
+    C--&gt;&gt;T: 61 XX
+    T-&gt;&gt;C: 80 F2 00 0C 00 (STATUS, no data)
+    C--&gt;&gt;T: 90 00 or 91 XX</code></pre>
+<p>The example path <code>7FFF 6F07</code> is the current ADF's EF.IMSI; any path from the MF (P1 <code>08</code>) or from the current DF (P1
+<code>09</code>) is taken.</p>
+<h2 id="the-commands">The commands</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>CLA INS P1 P2</th>
+<th>Data</th>
+<th>Handler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td><code>00 A4</code> P1 <code>00</code> FID, <code>01</code> child DF, <code>03</code> parent, <code>04</code> DF name, <code>08</code> path from MF, <code>09</code> path from current DF; P2 <code>04</code> FCP or <code>0C</code> nothing, with the session and occurrence bits for P1 <code>04</code></td>
+<td>FID, path or AID (5 to 16 octets, partial allowed)</td>
+<td> <code>select_file</code></td>
+</tr>
+<tr>
+<td>STATUS</td>
+<td><code>80 F2</code> P1 <code>00</code>, <code>01</code> (application initialised), <code>02</code> (will terminate); P2 <code>00</code> FCP, <code>01</code> DF name, <code>0C</code> nothing</td>
+<td>none</td>
+<td></td>
+</tr>
+<tr>
+<td>READ BINARY</td>
+<td><code>00 B0</code> P1 b8 set: SFI in b5 to b1 and an 8-bit offset; else a 15-bit offset</td>
+<td>none, Le</td>
+<td></td>
+</tr>
+<tr>
+<td>UPDATE BINARY</td>
+<td><code>00 D6</code> as READ BINARY</td>
+<td>the octets</td>
+<td></td>
+</tr>
+<tr>
+<td>READ RECORD</td>
+<td><code>00 B2</code> P1 record number, P2 mode (next, previous, absolute) with SFI</td>
+<td>none, Le the record length</td>
+<td></td>
+</tr>
+<tr>
+<td>UPDATE RECORD</td>
+<td><code>00 DC</code> as READ RECORD</td>
+<td>the record</td>
+<td></td>
+</tr>
+<tr>
+<td>SEARCH RECORD</td>
+<td><code>00 A2</code> simple or enhanced search</td>
+<td>pattern, or indication and pattern</td>
+<td></td>
+</tr>
+<tr>
+<td>INCREASE</td>
+<td><code>80 32</code></td>
+<td>the value to add</td>
+<td></td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL</td>
+<td><code>00 70</code> P1 <code>00</code> open (P2 <code>00</code>, Le <code>01</code>) or <code>80</code> close (P2 the channel)</td>
+<td>none</td>
+<td></td>
+</tr>
+<tr>
+<td>GET RESPONSE</td>
+<td><code>00 C0 00 00</code> Le</td>
+<td>none</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>SELECT by DF name with P2 <code>00</code> or <code>02</code> goes first to the ISD-R, then the security domains, then the OS update
+application, then the Java Card applets, and only then to the ADFs </p>
+
+<p>. A command with an SFI makes that EF current without a
+SELECT . An access condition is checked in the security environment of the
+channel; in a remote file management session the instance's access domain decides instead</p>
+
+<p>(see <a href="rfm-ram.html">RFM and RAM</a>).</p>
+<h2 id="case-2-and-case-4-answers">Case 2 and case 4 answers</h2>
+<p>A SELECT with FCP is a case 4 command: the card answers <code>61 XX</code> and keeps the FCP for GET RESPONSE. The pending data is
+dropped when the next command is anything but GET RESPONSE. A case 2 command whose Le is larger than the data gets
+<code>6C XX</code>; equal, the data and the final status; smaller, Le octets and <code>61 XX</code>. GET RESPONSE with nothing pending
+answers <code>6F00</code>. Over T=1 the card resolves <code>61 XX</code> and <code>6C XX</code> itself
+(<a href="../../register/ux-26-t1-internal-get-response.html">UX-26</a>).</p>
+<h2 id="status-words">Status words</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Answer</th>
+<th>When</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td><code>6A86</code></td>
+<td>P1 outside Table 11.1, P2 neither FCP nor nothing, session bits on a non-name select</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6A87</code></td>
+<td>the data's length does not fit the P1</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6A82</code></td>
+<td>nothing found</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6900</code></td>
+<td>a file under a terminated DF</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6985</code></td>
+<td>terminate a non-active ADF, or a file held exclusively on another channel (clause 8.8)</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6283</code>, <code>6285</code></td>
+<td>the file is deactivated or terminated (selected with a warning)</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6F00</code></td>
+<td>no file system, or the FCP cannot be made</td>
+<td></td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td><code>6400</code></td>
+<td>the last application could not be written</td>
+<td></td>
+</tr>
+<tr>
+<td>STATUS</td>
+<td><code>6A86</code>, <code>6700</code>, <code>6900</code>, <code>6F00</code></td>
+<td>bad P1 or P2; no Le where data is returned; P2 <code>01</code> with no ADF; no files</td>
+<td></td>
+</tr>
+<tr>
+<td>READ/UPDATE BINARY</td>
+<td><code>6A86</code></td>
+<td>SFI bits wrong</td>
+<td></td>
+</tr>
+<tr>
+<td>READ/UPDATE BINARY</td>
+<td><code>6981</code></td>
+<td>not a transparent EF</td>
+<td></td>
+</tr>
+<tr>
+<td>READ/UPDATE BINARY</td>
+<td><code>6B00</code></td>
+<td>offset at or past the end</td>
+<td></td>
+</tr>
+<tr>
+<td>UPDATE BINARY</td>
+<td><code>6700</code></td>
+<td>no data, or data past the end</td>
+<td></td>
+</tr>
+<tr>
+<td>any file command</td>
+<td><code>6986</code></td>
+<td>no current EF</td>
+<td></td>
+</tr>
+<tr>
+<td>any file command</td>
+<td><code>6A82</code></td>
+<td>SFI not found</td>
+<td></td>
+</tr>
+<tr>
+<td>any file command</td>
+<td><code>6982</code></td>
+<td>access condition not met</td>
+<td></td>
+</tr>
+<tr>
+<td>READ commands</td>
+<td><code>6984</code></td>
+<td>the EF is deactivated and not readable when deactivated</td>
+<td></td>
+</tr>
+<tr>
+<td>READ/UPDATE RECORD</td>
+<td><code>6A83</code></td>
+<td>record not found or past the end (the pointer stays)</td>
+<td></td>
+</tr>
+<tr>
+<td>READ RECORD</td>
+<td><code>6C XX</code></td>
+<td>Le <code>00</code> or larger than the record (pointer not moved)</td>
+<td></td>
+</tr>
+<tr>
+<td>UPDATE RECORD</td>
+<td><code>6700</code></td>
+<td>data not the record length</td>
+<td></td>
+</tr>
+<tr>
+<td>UPDATE commands</td>
+<td><code>6581</code></td>
+<td>the write failed</td>
+<td></td>
+</tr>
+<tr>
+<td>SEARCH RECORD</td>
+<td><code>6A86</code>, <code>6A81</code>, <code>6700</code>, <code>6A80</code>, <code>6981</code></td>
+<td>reserved mode; proprietary mode; empty pattern; bad indication or offset; wrong structure. No match is <code>90 00</code> with no data</td>
+<td></td>
+</tr>
+<tr>
+<td>INCREASE</td>
+<td><code>9850</code></td>
+<td>the value would pass the maximum</td>
+<td></td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL</td>
+<td><code>6881</code></td>
+<td>a card with only the basic channel (GP CIC v2.1 clause 5.10.2)</td>
+<td></td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL</td>
+<td><code>6A81</code></td>
+<td>P1 other than <code>00</code> or <code>80</code> (CIC v2.1 clause 5.10.2.1); close of <code>00</code> or of a number the card does not have (clause 5.10.2.2); open with P2 other than <code>00</code> (TS 102 221 v18.4 Table 11.20 note 2, CIC v2.1 clause 5.10.1); open when every channel the terminal may have is open (clause 5.10.2.2)</td>
+<td>   </td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL</td>
+<td><code>6200</code></td>
+<td>close of a channel the card has that is not open (CIC v2.1 clause 5.10.2.2); nothing changes</td>
+<td></td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL</td>
+<td><code>6700</code>, <code>6C01</code></td>
+<td>Lc on close; open without Le, or with Le other than 1</td>
+<td></td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL</td>
+<td><code>6985</code></td>
+<td>the DF or ADF is not shareable (TS 102 221 v18.4 clause 8.7)</td>
+<td></td>
+</tr>
+<tr>
+<td>GET RESPONSE</td>
+<td><code>6F00</code></td>
+<td>nothing pending</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The words every command may get before its handler runs (<code>6E00</code>, <code>6881</code>, <code>6D00</code>, <code>6700</code>, <code>6400</code>) are on the
+<a href="power-up.html#status-words">power-up flow</a>.</p>
+<h2 id="channels">Channels</h2>
+<p>A new channel opened from the basic channel has the MF current and no application; opened from another channel it
+takes that channel's directory and application; no EF is current. Numbers 1 to 3 are given first; 4 to 19 only to a
+terminal whose TERMINAL CAPABILITY carried tag <code>81</code> . Closing a
+channel ends a security domain's secure channel session on it and deselects its applet.</p>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>the last selected application (SELECT by DF name), so it is found again in a later card session ; the file contents UPDATE, INCREASE and SET DATA write</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>the current DF, EF, ADF, record and tag pointers per channel, the open channels; all cleared at a reset</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_files.c</code> <code>test_select_by_file_id</code>, <code>test_select_by_path</code>, <code>test_select_by_name</code>, <code>test_status</code>, <code>test_read_binary</code>, <code>test_read_record</code>, <code>test_search_simple</code>, <code>test_search_enhanced</code></td>
+<td>the commands and their refusals</td>
+</tr>
+<tr>
+<td><code>tests/test_conf_commands.c</code> <code>test_select_procedure_1</code>, <code>test_status_procedure</code>, <code>test_read_binary_procedure</code>, <code>test_update_record_procedure_1</code></td>
+<td>TS 102 230-2 procedures</td>
+</tr>
+<tr>
+<td><code>tests/test_conf_files.c</code> <code>test_select_by_partial_df_name</code>, <code>test_short_file_identifier</code>, <code>test_session_activation</code>, <code>test_termination_1</code></td>
+<td>selection and application sessions</td>
+</tr>
+<tr>
+<td><code>tests/test_channels.c</code> <code>test_manage_channel</code>, <code>test_open_not_shareable</code>, <code>test_exclusive_access</code></td>
+<td>channels and clause 8.8</td>
+</tr>
+<tr>
+<td><code>tests/test_lifecycle.c</code> <code>test_increase</code>, <code>test_deactivate_activate</code></td>
+<td>INCREASE and the file life cycle</td>
+</tr>
+<tr>
+<td><code>tests/test_security.c</code> <code>test_access_on_files</code></td>
+<td>access conditions</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#the-commands" class="toc-link">The commands</a>
+            <a href="#case-2-and-case-4-answers" class="toc-link">Case 2 and case 4 answers</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#channels" class="toc-link">Channels</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

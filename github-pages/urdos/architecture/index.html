@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Architecture — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/architecture/index.html" data-ygg-open-sections="urdos-architecture">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Architecture</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Architecture</h1>
+        <p class="page-lead mb-8">UrdOS is one core library in C11 with two ports. The core is <code>core/</code>: its C sources under <code>core/src</code> and its public headers under <code>core/include/urdos</code>. The ports
+are <code>ports/host/</code> (the workstation card, <code>urdos-host</code>) and <code>ports/pico2/</code> (the board). Everything above the port is the
+same code on both. <code>ports/cross/</code> holds two size probes for the cross builds; <code>ports/buspirate6/</code> is a header kept as
+read, and no build uses it.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#urdos-in-one-picture" class="toc-link">UrdOS in one picture</a>
+            <a href="#how-this-section-is-read" class="toc-link">How this section is read</a>
+            <a href="#rules-the-code-keeps" class="toc-link">Rules the code keeps</a>
+            <a href="#design-records" class="toc-link">Design records</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="urdos-in-one-picture">UrdOS in one picture</h2>
+<pre class="mermaid"><code>flowchart TB
+    T["Terminal: modem, PC/SC reader, test tools"]
+    R["Remote servers: SM-DP+, eIM, OTA and RAS&lt;br/&gt;(reached through the terminal: BIP, SMS-PP)"]
+    subgraph PORT["Port"]
+        PH["host: urdos-host&lt;br/&gt;vpcd, stdin, flash file, USB link"]
+        PP["pico2: ISO 7816 contacts on the PIO,&lt;br/&gt;USB link, flash, OLED"]
+    end
+    subgraph TR["Transport"]
+        TRX["ATR and PPS, T=0, T=1, link frames"]
+    end
+    subgraph CORE["Card core"]
+        DISP["Dispatcher card.c: class byte, channels,&lt;br/&gt;GET RESPONSE, TS 102 221 Table 10.5"]
+    end
+    subgraph APPS["Applications and services"]
+        FS["File system&lt;br/&gt;USIM, ISIM"]
+        SEC["Security&lt;br/&gt;PIN, access rules"]
+        ALG["Network access&lt;br/&gt;AKA, Milenage, Tuak, SUCI"]
+        TK["Toolkit&lt;br/&gt;proactive, events, timers, BIP"]
+        OTA["OTA&lt;br/&gt;SCP80, SCP81, RFM, RAM"]
+        GP["GlobalPlatform&lt;br/&gt;domains, SCP03, SCP11"]
+        EU["eUICC&lt;br/&gt;ISD-R, ECASD, ES10, IPAe"]
+        OSU["OS update"]
+    end
+    JC["Java Card runtime&lt;br/&gt;loader, verifier, interpreter, firewall"]
+    PER["Persistence&lt;br/&gt;platform, slices, transactions, store"]
+    CR["Crypto&lt;br/&gt;AES, ECC, RSA, hashes, DRBG, ML-DSA, ML-KEM&lt;br/&gt;vendored Mbed TLS 3.6.8"]
+    T --- PORT
+    R -.- T
+    PORT --&gt; TR --&gt; CORE --&gt; APPS
+    APPS --&gt; JC
+    APPS --&gt; PER
+    JC --&gt; PER
+    APPS --&gt; CR
+    JC --&gt; CR
+    PER --&gt; FL["NOR flash: a file, or the Pico 2's 4 MB"]</code></pre>
+
+
+<p>The terminal speaks ISO/IEC 7816 to the card: T=0 or T=1 on the contacts, the vpcd protocol on the workstation, or the
+frames of the USB link. A remote server never reaches the card directly. Its traffic comes through the terminal: SMS-PP
+download in an ENVELOPE, or a BIP channel the card opens with a proactive command.</p>
+<h2 id="how-this-section-is-read">How this section is read</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Page</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="hardware.html">Hardware</a></td>
+<td>the two places the card runs: the workstation card behind the virtual reader, and the Pico 2 with its contacts, flash, RAM, stack, Java Card runtime and USB link</td>
+</tr>
+<tr>
+<td><a href="os-layers.html">OS layers</a></td>
+<td>the layers from the contact up, each with its directory and main files, and who calls whom</td>
+</tr>
+<tr>
+<td><a href="internals.html">Internals</a></td>
+<td>the store and its format, power-cut safety, the platform items, the RAM model, random numbers, the Java Card memory, the build switches</td>
+</tr>
+<tr>
+<td><a href="testing.html">Testing</a></td>
+<td>how the card is proven: <code>tools/check.sh</code>, the unit suite, fuzzing, the sanitizers, the replay, the planted faults, the power-cut suite, the conformance tables, the closing runs, the campaign and the board sessions</td>
+</tr>
+</tbody>
+</table></div>
+<p>The pages describe UrdOS as decided. What UrdOS does beyond a standard has its page in the <a href="../register/index.html">register of extensions and
+deviations</a>; these pages link to it instead of repeating it. The image builder's keys are on
+<a href="../configuration/urdos-build.html">urdos-build</a>. What the card does from power-up on is in <a href="../operation/index.html">Operation</a>.</p>
+<h2 id="rules-the-code-keeps">Rules the code keeps</h2>
+<ul>
+<li>
+<p>A specification table is one list in the code (an X-macro in its header) and is transcribed a second time in the
+  tests, which compare the two row by row. Table 10.5 of TS 102 221 is <code>URDOS_INS_TABLE</code> and Table 10.16 is
+  <code>URDOS_SW_BY_COMMAND</code>.
+  </p>
+</li>
+<li>
+<p>Capabilities are generated from the feature table (<code>core/src/features.c</code>), never typed.
+  </p>
+</li>
+<li>
+<p>The card writes the flash only through the store, one transaction per command. The store is changed only with its
+  power-cut suite green on all three geometries.</p>
+</li>
+<li>A random number is drawn only through <code>urdos_card_random</code>, inside a command. The crypto library allocates only in
+  its arena; the card has no other heap.
+  
+</li>
+</ul>
+<h2 id="design-records">Design records</h2>
+<p>The coverage sheet <code>design/coverage.tsv</code> (<a href="../conformance/index.html">Conformance</a>) says row by row what the card supports and
+where in the sources, and <code>design/procedures/</code> holds the procedures of the specifications step by step. The register
+(<a href="../register/index.html">Extensions and deviations</a>) has a page for every behaviour that no standard defines or that
+departs from one.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#urdos-in-one-picture" class="toc-link">UrdOS in one picture</a>
+            <a href="#how-this-section-is-read" class="toc-link">How this section is read</a>
+            <a href="#rules-the-code-keeps" class="toc-link">Rules the code keeps</a>
+            <a href="#design-records" class="toc-link">Design records</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

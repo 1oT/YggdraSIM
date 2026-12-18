@@ -158,6 +158,33 @@ const YGG_SIDEBAR_FALLBACK = `<aside id="sidebar"
         </ul>
       </div></div>
       </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos')" data-nav-section="urdos" class="nav-link" aria-expanded="false" aria-controls="sec-urdos">
+        <span class="flex-1 text-left">UrdOS</span>
+        <svg id="chev-urdos" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/index.html" class="nav-sub-link" data-nav-href="urdos/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/index.html" class="nav-sub-link" data-nav-href="urdos/getting-started/index.html">Getting started</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/install.html" class="nav-sub-link" data-nav-href="urdos/getting-started/install.html">Installation</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/workstation-card.html" class="nav-sub-link" data-nav-href="urdos/getting-started/workstation-card.html">The workstation card</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/images.html" class="nav-sub-link" data-nav-href="urdos/getting-started/images.html">Card images</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/your-own-material.html" class="nav-sub-link" data-nav-href="urdos/getting-started/your-own-material.html">Your own certificates and kit</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/pico2.html" class="nav-sub-link" data-nav-href="urdos/getting-started/pico2.html">The Pico 2</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/index.html" class="nav-sub-link" data-nav-href="urdos-tools/index.html">With YggdraSIM</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/card-backend.html" class="nav-sub-link" data-nav-href="urdos-tools/card-backend.html">Card Backend Plugin</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/virtual-reader.html" class="nav-sub-link" data-nav-href="urdos-tools/virtual-reader.html">Virtual Reader</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/download-a-profile.html" class="nav-sub-link" data-nav-href="urdos-tools/download-a-profile.html">Download a Profile</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/eim-packages.html" class="nav-sub-link" data-nav-href="urdos-tools/eim-packages.html">SGP.32 eIM Packages</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/scp80-ota.html" class="nav-sub-link" data-nav-href="urdos-tools/scp80-ota.html">SCP80 OTA</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/scp03-administration.html" class="nav-sub-link" data-nav-href="urdos-tools/scp03-administration.html">SCP03 Administration</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/hil-bridge-modem.html" class="nav-sub-link" data-nav-href="urdos-tools/hil-bridge-modem.html">HIL Bridge to a Modem</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/pico2-usb-link.html" class="nav-sub-link" data-nav-href="urdos-tools/pico2-usb-link.html">Pico 2 over the USB Link</a></li>
+        </ul>
+      </div></div>
+      </li>
       <li><a href="#" data-nav-path="architecture.html" class="nav-link" data-nav-href="architecture.html">Architecture</a></li>
       <li><a href="#" data-nav-path="build-and-packaging.html" class="nav-link" data-nav-href="build-and-packaging.html">Build &amp; Packaging</a></li>
       <li>
@@ -198,10 +225,10 @@ const YGG_SIDEBAR_FALLBACK = `<aside id="sidebar"
     </nav>
 <!-- Sidebar footer -->
     <div class="flex items-center justify-between px-4 py-3 border-t border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
-      <a href="https://github.com/1oT/YggdraSIM/releases/tag/v2.3.0" target="_blank" rel="noopener"
+      <a href="https://github.com/1oT/YggdraSIM/releases/tag/v3.0.0" target="_blank" rel="noopener"
          class="flex items-center gap-1.5 text-[0.6875rem] font-mono text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">
         <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844a9.59 9.59 0 012.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
-        v2.3.0
+        v3.0.0
       </a>
       <button type="button" onclick="toggleTheme()"
               class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-400

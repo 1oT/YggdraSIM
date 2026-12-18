@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-12: Key sets of the ISD-R — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-12-isd-r-key-sets.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-12: Key sets of the ISD-R</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-12: Key sets of the ISD-R</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: SGP.22 v2.7 clause 2.4.3; SGP.02 v4.3 clause 2.2.3, Annex C Table 233; SGP.02 v4.2 Annex H.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#reading-the-recognition-data-of-a-domain-without-key-sets" class="toc-link">Reading: the recognition data of a domain without key sets</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>SGP.22 and SGP.32 give the ISD-R no key set. An image may give it SCP03 (<code>30</code> to <code>3F</code>), SCP80 (<code>01</code> to <code>0F</code>) and SCP81
+(<code>40</code> to <code>4F</code>) key sets; the card then takes secured sessions to the ISD-R for the administration the ISD-A offers, and
+secured packets at its TAR <code>00 00 01</code>. An image without them is SGP.32's keyless ISD-R, unchanged.</p>
+<h2 id="why">Why</h2>
+<p>UrdOS's choice: the ISD-R's key sets are selectable in the image builder, and their keys can be set.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built; present only on an image with ISD-R key lines. </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p><code>urdos-build</code> <code>[[isd_r.keys]]</code>, in a PE-SecurityDomain KeyObject's fields, with <code>--isdr-keys-card-pending</code>;
+provisioning lines <code>key owner=isdr sd=0 ...</code>. The ISD-R's AID, privileges, life cycle and install parameters stay fixed
+and are refused when given.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>SELECT of the ISD-R stays the ISD-R's (ES10 unchanged); INITIALIZE UPDATE then opens SCP03 on its key sets. GET DATA
+needs no session (GPCS v2.4 clause 11.3, CIC v2.1 clause 5.5.2): with key sets the ISD-R answers it from its record as the
+ISD-A does; without them it holds no key, 'E0' is <code>E000</code>, '66' is its Card Recognition Data, '2F00' with its tag list
+'5C 00' (GPCS v2.4 clause 11.3.2.2) is <code>6A88</code>, no application being under it, and every other tag <code>6A88</code>. The ECASD
+without its EUM key set answers the same. An ISO class (<code>0X</code>, <code>4X</code>) gets the same objects, their values alone (GPCS v2.4
+clause 11.3.3.1): 'E0' without key sets is then an empty response, and 'CB' is <code>6D00</code> (CIC v2.1 clause 5.5.2.1). SCP80
+at TAR <code>00 00 01</code> runs TS 102 226 Table 8.1's commands as the ISD-R's, only on a card with an enabled profile. Without
+key sets, a case 3 INITIALIZE UPDATE to the ISD-R is <code>6D00</code>.</p>
+<h2 id="reading-the-recognition-data-of-a-domain-without-key-sets">Reading: the recognition data of a domain without key sets</h2>
+<p>GPCS v2.4 clause 11.3.2.1: "Security Domains shall support at least the following data object tags: ... Tag '66'". No
+clause gives the content of '66' at the ISD-R or the ECASD. The ISD-R without key sets and the ECASD without its EUM key
+set open no secure channel, so their '73' holds '06' {globalPlatform 1}, '60' with the card's management version
+{globalPlatform 2 2 2 3} and '63' {globalPlatform 3}, and no '64'. Table H-1 gives the '64' template no presence of its
+own, and its note 4 ties it to the domain's protocols: "For a supported Secure Channel Protocol, exactly one
+Implementation Option shall be supported". With key sets the ISD-R and the ECASD write their '64' of SCP03 and SCP80
+as the profile's domains do.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>A security domain record for the ISD-R on the platform's file system, never index 0. GET STATUS, SET STATUS and DELETE pass it over. A factory reset keeps at most two of its key sets.</p>
+<h2 id="limits">Limits</h2>
+<p>A third ISD-R key set is refused by <code>urdos-mkimage</code>. Each key's components at most 660 octets.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_isdr.c</code> (<code>test_get_data</code>, <code>parses_as_recognition</code>), <code>tests/test_isdr_keys.c</code> (<code>test_isdr_record</code>, <code>test_isdr_record_full</code>, <code>test_isdr_receiver</code>, <code>test_isdr_select</code>, <code>test_isdr_scp81_octet</code>, <code>test_isdr_scp81_keys</code>); <code>tests/test_osupdate.c</code> <code>test_isdr_reset</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#reading-the-recognition-data-of-a-domain-without-key-sets" class="toc-link">Reading: the recognition data of a domain without key sets</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-60: ES10 STORE DATA: the order of the checks, its P1, and ListNotification beside an IPAd — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-60-es10-checks-and-gate.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-60: ES10 STORE DATA: the order of the checks, its P1, and ListNotification beside an IPAd</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-60: ES10 STORE DATA: the order of the checks, its P1, and ListNotification beside an IPAd</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (choices the clauses leave to the card). <strong>Decision</strong>: the letter of the clauses for the gate; the card's own choice for the order
+of the checks and P1. <strong>Clauses</strong>: SGP.22 v2.7 clauses 5.7.2 (Table 48), 5.7.16 to 5.7.18; SGP.32 v1.3 clauses 2.11.1.2, 3.8.2.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p><strong>The order of the checks.</strong> SGP.32 v1.3 clause 3.8.2: "The eUICC SHALL only enable the ES10 functions if the IoT
+Device indicates support for IPAd". The clause does not say whether a malformed request to a function that is not
+enabled is refused for its form or for the gate. The ISD-R checks a STORE DATA in this order and answers the first
+failure:</p>
+<ol>
+<li>P1 (below), <code>6A 86</code>; no data field, <code>67 00</code>;</li>
+<li>the data field is one DER object and nothing else, <code>6A 80</code>;</li>
+<li>its tag is an ES10 function the card knows, <code>6A 88</code>, and a P1 of <code>90</code> or <code>10</code> goes with one of the three functions
+   that take it, <code>6A 86</code>;</li>
+<li>the gate: the function is enabled by what the terminal declared (TERMINAL CAPABILITY), <code>69 85</code>;</li>
+<li>the function's own checks.</li>
+</ol>
+<p>IpaeActivationRequest (SGP.32 v1.3 clause 3.8.4) and UrdOS's "poll now" (<a href="ux-19-poll-now.html">UX-19</a>) are no functions the
+gate closes; they have their own checks after step 2.</p>
+<p><strong>P1.</strong> SGP.22 v2.7 clause 5.7.2: "The data field SHALL be one of the data object command" and STORE DATA's P1 codes
+the block and its form (Table 48: <code>11</code> or <code>91</code>, a case 4 command). P1 is <code>91</code> (or <code>11</code> for a block that is not the last)
+for any function; <code>90</code> (or <code>10</code>) only for EnableProfile, DisableProfile and DeleteProfile, their alternative case 3
+command (clauses 5.7.16 to 5.7.18). The clause does not say what the card answers to another P1; any other, <code>00</code> among
+them, is <code>6A 86</code>.</p>
+<p><strong>ListNotification beside an IPAd.</strong> SGP.32 v1.3 clause 2.11.1.2: "IPA uses the following functions to obtain eUICC
+data", and the list names RetrieveNotificationsList, not ListNotification. A terminal that declares an IPAd and no LPAd
+gets <code>69 85</code> to ListNotification (the function is the LPAd's) and reads its notifications with
+RetrieveNotificationsList, which the gate opens to both.</p>
+
+<h2 id="why">Why</h2>
+<p>The card follows the letter of SGP.22 and SGP.32 on which declaration of the device opens which function. The gate's
+table is one list (<code>URDOS_ISDR_GATE</code>), each function with the declarations that open it; a function the IPAd's list does
+not name stays closed to an IPAd alone. The order of the checks and the P1 values taken are the card's own choices: a
+request the card cannot read is answered as such whoever sends it. Each place where a reference card answers otherwise
+is logged to its clause, a choice with its page here.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/isdr.c</code>: the STORE DATA handler and the dispatch of ES10 requests; <code>core/include/urdos/isdr.h</code>:
+<code>URDOS_ISDR_GATE</code>. No build switch; every port has it.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing is configured. What the terminal declares opens the functions.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By the terminal: TERMINAL CAPABILITY with its LPAd or IPAd support, SELECT of the ISD-R, STORE DATA with an ES10
+request.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>A refused request changes nothing in the ISD-R or any profile.</p>
+<h2 id="limits">Limits</h2>
+<p>A terminal that declares only an IPAd and calls ListNotification gets <code>69 85</code>; it has RetrieveNotificationsList.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_isdr.c</code>: <code>test_store_data</code> (with nothing declared: malformed requests <code>6A 80</code> and unknown tags <code>6A 88</code>
+before the gate's <code>69 85</code>; the P1 values <code>90</code>, <code>81</code>, <code>95</code>, <code>B1</code> and a second block of another form refused <code>6A 86</code>;
+with the IPAd declared, ListNotification <code>69 85</code>; with the LPAd declared, ListNotification answered).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

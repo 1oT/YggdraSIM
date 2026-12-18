@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-51: CREATE FILE, RESIZE FILE and DELETE FILE where TS 102 222 leaves the card&#x27;s answer open — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-51-file-administration-open-points.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-51: CREATE FILE, RESIZE FILE and DELETE FILE where TS 102 222 leaves the card&#x27;s answer open</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-51: CREATE FILE, RESIZE FILE and DELETE FILE where TS 102 222 leaves the card&#x27;s answer open</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (three choices TS 102 222 v17.1 leaves to the card).
+readings of rows A137, A138 and A141). <strong>Clauses</strong>: TS 102 222 v17.1 clause 6.2 (page 10), clause 6.3.1 (page 11),
+clause 6.3.2.2 Tables 3 and 4 (pages 12 and 13), clause 6.4.1 with NOTE 2 (pages 16 and 17), clause 6.10.2.1 Table 17
+(page 24); TS 101 220 v19 clause 7.1, Table 7.1 (page 14); ITU-T X.690 (02/2021) clause 8.1.2.4.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p><strong>Objects after the proprietary one (row A137).</strong> Clause 6.2: "the mandatory list of TLVs may be appended by one of the
+Tags '85' ... or 'A5'" and "Tag '85' or Tag 'A5' may be appended by other TLVs described in the present document or by
+any ISO/IEC or application dependent optional TLV object if necessary for a particular application". The clause does not
+say what a card does with such an object. In CREATE FILE and RESIZE FILE the card reads the data field as follows:</p>
+<ul>
+<li>the mandatory objects of the command's table in its order, then its optional ones in their place (<code>88</code> after <code>80</code> in
+  Table 4; <code>80</code>, then <code>81</code> in Table 17), then at most one of <code>85</code> or <code>A5</code>;</li>
+<li>after <code>85</code> or <code>A5</code>, an object of the command's table that has not come yet is taken as if it stood in its place
+  (<code>88</code> of Table 4; <code>80</code> and <code>81</code> of Table 17); an object of the table that has come already, a second <code>85</code> or <code>A5</code>, and
+  <code>84</code> (Table 3: "Tag '84' shall only be present for an ADF", in its place before <code>8A</code>) are refused <code>6A 80</code>;</li>
+<li>any other well-formed object after <code>85</code> or <code>A5</code> is skipped: an object of another table of the document (<code>C6</code> or <code>81</code>
+  in the creation of an EF, <code>88</code> in the creation of a DF), an ISO/IEC object, an application's object. Its tag is read
+  as ISO/IEC 8825-1 codes it (TS 101 220 v19 Table 7.1; X.690 clause 8.1.2.4), of one to three octets, and its length
+  as TS 101 220 v19 clause 7.1.2 codes it;</li>
+<li>a malformed object (a length past the end of the template, a missing length, a tag of more than one octet whose first
+  subsequent octet has bits 7 to 1 zero, a tag of more than three octets) is refused <code>6A 80</code>, and so is any object after
+  the table's own when no <code>85</code> or <code>A5</code> came.</li>
+</ul>
+<p>The card does not read the value of a skipped object; the file it makes or resizes is the one the table's objects
+describe.</p>
+
+<p><strong>The table of objects (row A138).</strong> Clause 6.3.1: "The memory space allocated shall be reserved for the created
+file." A file created with its own security attributes (<code>8C</code> compact or <code>AB</code> expanded, Tables 3 and 4) keeps them as an
+object of the profile, in a table whose number of entries the image gives the profile. When the table is full, CREATE
+FILE of such a file answers <code>6A 84</code> ("not enough memory space", Table 6) and no file is made: no node, no memory. A file
+whose attributes are referenced (<code>8B</code>) takes no entry and is made as long as the profile has memory and nodes. An entry
+is given back when its file is deleted.</p>
+<p><strong>A shareable DF with files current elsewhere (row A141).</strong> Clause 6.4.1: a not-shareable file that is the current file
+of one application cannot be deleted by another; a shareable one can. NOTE 2: "If a DF is shareable and an application,
+having the appropriate rights, requests to delete it, the whole DF including all EFs can be deleted whatever shareable
+status they have." DELETE FILE of a DF or ADF therefore goes by the target:</p>
+<ul>
+<li>a shareable DF or ADF: refused <code>69 00</code> only when an ADF of its tree is the application of another logical channel
+  ("the ADF is not currently selected on another logical channel"); a not-shareable EF or DF of its tree current on
+  another channel does not refuse it, and that channel finds itself in the deleted DF's parent with no EF (the MF after
+  an ADF), as for a shareable file;</li>
+<li>a not-shareable DF: refused <code>69 00</code> when it, or a not-shareable file of its tree, is current on another channel;</li>
+<li>an EF: refused <code>69 00</code> when it is not shareable and current on another channel.</li>
+</ul>
+
+
+<h2 id="why">Why</h2>
+<p>Rows A137, A138 and A141 are read this way.
+Skipping what the card does not know follows clause 6.2's permission for application objects without making the card
+refuse a terminal that sends one; refusing a table object a second time keeps "There is at most one occurrence"
+(Table 17) and the order of the mandatory objects (clause 6.2). The table of objects keeps the format of the store; the image
+maker sizes it for the profile. NOTE 2 is read as written: the shareable status of the DF decides, not the status of the
+files in it.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/cmd_admin.c</code>: <code>next_object</code> reads one object after the proprietary one; the loops at the end of the data field
+of <code>urdos_cmd_create_file</code> and <code>urdos_cmd_resize_file</code> take, refuse or skip it; <code>held_elsewhere</code> decides a deletion.
+The table of objects is <code>core/src/fs.c</code>'s (<code>urdos_fs_object_create</code>). No build switch; every port has it.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The number of entries of a profile's table of objects is part of the image (<code>urdos-mkimage</code>, the profile's shape).
+Nothing else is configured.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By the terminal or a Remote File Management session sending CREATE FILE, RESIZE FILE and DELETE FILE (TS 102 222
+v17.1 clauses 6.3, 6.4 and 6.10), under the access conditions of the files.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the answers named above and the selections a deletion clears. A skipped object is not stored; the order and
+values of the table's objects are checked all the same; <code>A5</code>'s own objects (Tables 4a and 18) are read all the
+same.</p>
+<h2 id="limits">Limits</h2>
+<p>A skipped object has no effect: an application that needs its object read by the card does not have it read. A tag of
+more than three octets is refused, though ISO/IEC 8825-1 allows it. An application deleted with a shareable DF that
+another channel was working in loses its current EF there (NOTE 1: "the processing by the application may fail").</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_admin19.c</code>: <code>test_after_proprietary</code> (<code>88</code> after <code>A5</code> taken with its SFI and the filling pattern; <code>88</code>
+without a value after <code>85</code>; ISO/IEC objects with tags of one and two octets skipped; <code>C6</code>, <code>81</code> and a private object of
+another table skipped; every object of Table 4 a second time, <code>84</code>, a second <code>85</code> or <code>A5</code>, <code>88</code> twice, five malformed
+objects and objects without <code>85</code> refused with no file made; the same for a DF; RESIZE FILE with an object after <code>A5</code>,
+<code>80</code> after <code>A5</code>, a second <code>80</code>, <code>85</code>, <code>83</code>, <code>81</code> after <code>A5</code> on an EF, and Table 17's order before <code>85</code>);
+<code>test_own_attributes</code> (the table filled, <code>6A 84</code> with no node and no memory taken, <code>8B</code> made on the full table, an
+entry given back by a deletion); <code>test_shareable_df</code> (a shareable DF with a not-shareable EF, and one with a
+not-shareable DF, current on channel 1 deleted from channel 0, channel 1 then in DFTEST with no EF; a not-shareable DF
+current on channel 1 refused, then deleted once channel 1 left it; a not-shareable DF with a not-shareable EF of its tree
+current on channel 1 refused). <code>tests/test_admin.c</code>: <code>test_holders</code> (a not-shareable EF current on channel 1 refused, a shareable one deleted) and <code>test_selections_after</code> (an ADF current on channel 1 refused, shareable or not).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

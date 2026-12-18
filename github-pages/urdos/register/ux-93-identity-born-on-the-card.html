@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-93: The identity born on the card: a key pair made in personalisation and a certificate request — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-93-identity-born-on-the-card.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-93: The identity born on the card: a key pair made in personalisation and a certificate request</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-93: The identity born on the card: a key pair made in personalisation and a certificate request</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Decision</strong>: the command runs under the ECASD's EUM key set; no GSMA key in its tests. <strong>Clauses</strong>: SGP.22 v3.1 clauses 2.4.2 (page 32 and 33) and 4.5.2.1.0.2 (Table 11, page 238); SGP.32 v1.3 clause 2.4.2 (page 18); GPCS v2.4 clauses 5.3.2.2, 5.3.2.3 (page 59) and 11.11; RFC 2986 clauses 4.1 and 4.2; RFC 5480 clause 2.1.1; RFC 5639 clause 4.1; RFC 5758 clause 3.2. No standard defines the command, its DGI, the request as the card's answer or the state it is taken in.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A card can be made without its eUICC key pairs. It makes each key pair itself, keeps the private key, and gives out
+only a PKCS#10 certification request over the public key, signed with the new private key. The EUM certifies the
+request's key and sends the certificate back. The card holds the certificate to the key it made and to its EID, and
+from then on it is personalised: it makes no request again. The private key is never answered by any command.</p>
+<p>The card has two states for this, the ECASD's life cycle states of GPCS v2.4 clause 5.3.2:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>State</th>
+<th>When</th>
+<th>What the ECASD takes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECTABLE <code>07</code> (personalisation)</td>
+<td>the card holds no SK.EUICC on either curve when its ECASD is made</td>
+<td>REQUEST; the certificates of its keys; CI keys and EUM certificates beside them</td>
+</tr>
+<tr>
+<td>PERSONALIZED <code>0F</code> (operational)</td>
+<td>a card made with its keys, or from the sequence that certifies a key it made</td>
+<td>the renewal; REQUEST is refused</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="why">Why</h2>
+<p>A private key made off the card exists, however briefly, outside it. Neither SGP.22 v3.1 nor SGP.32 v1.3 says where the
+eUICC's key pair is made. SGP.22 v3.1 clause 2.4.2 has the ECASD "installed and personalized by the EUM (eUICC
+Manufacturer) during the eUICC manufacturing", its personalisation "done in a certified 'GSMA SAS-UP environment'"
+(page 33), and lists among the functions of the EUM's key set "Generate a new Public/Private Key pair to support a new
+curve", leaving the means out of scope, provided it is "a GlobalPlatform [8] mechanism with a minimum security level
+corresponding to the security level of the key/Certificate on which the operation is performed". The card's means is
+STORE DATA in a session of the ECASD's EUM key set, at C-MAC at least and with keys of 16 octets at least, as for every
+ECASD function the card has. SGP.32 v1.3 clause 2.4.2 takes the ECASD "as defined in SGP.22".</p>
+<p>The state is the ECASD's own life cycle. SGP.22 v3.1 clause 2.4.2: "After eUICC manufacturing, the ECASD SHALL be in
+life-cycle state PERSONALIZED". GPCS v2.4 clause 5.3.2.2 has a domain in SELECTABLE "able to receive commands
+(specifically personalization commands)"; clause 5.3.2.3 leaves the condition for PERSONALIZED to the domain ("has all
+the necessary personalization data and keys") and makes the transition, "initiated by the Security Domain itself",
+irreversible. SELECTABLE is a state of manufacturing: REQUEST and the certificate's sequence are the EUM's
+personalisation, run in its SAS-UP environment, and a card leaves manufacturing PERSONALIZED, as clause 2.4.2 asks. A
+card made with <code>form = "card"</code> that left the EUM still SELECTABLE would depart from that clause; the card cannot tell, and
+the EUM's process is what keeps it from happening.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built, in every port, in <code>core/src/ecasd.c</code> (<code>urdos/ecasd.h</code>). A card whose image gives the ECASD no EUM key set
+has no ECASD session and so no request.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>urdos-build, <code>[identity]</code> with <code>form = "card"</code>: <code>number</code> (and <code>iin</code>) make the EID as for <code>form = "make"</code>; per curve
+(<code>[identity.nist]</code>, <code>[identity.brp]</code>) only <code>eum_cert</code>; <code>ci</code> as for every form; <code>[identity.ecasd]</code> is required:
+<code>key_version</code> (<code>30</code> to <code>3F</code>, default <code>30</code>) and <code>enc</code>, <code>mac</code>, <code>dek</code>, AES keys of 16, 24 or 32 octets, one length for the
+three. The image then holds the EID, the EUM and CI certificates and the ECASD's key set, and neither eUICC key nor eUICC
+certificate. <code>identity.ecasd</code> may be given with the other forms too; there it gives the ECASD its key set and the card
+is made PERSONALIZED. By hand: <code>identity_pack.py</code>'s <code>ecasd_keys</code> file, and an identity folder without <code>sk_euicc_*</code> and
+<code>cert_euicc_*</code>.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>In a session of the ECASD's EUM key set (SELECT of the ECASD, INITIALIZE UPDATE, EXTERNAL AUTHENTICATE at C-MAC at
+least), STORE DATA in the DGI format (P1 <code>08</code>, the last block <code>88</code>, or <code>89</code> for REQUEST) carries:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>DGI</th>
+<th>Value</th>
+<th>In SELECTABLE</th>
+<th>In PERSONALIZED</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0F41</code> REQUEST</td>
+<td>one octet: <code>01</code> NIST P-256, <code>02</code> brainpoolP256r1</td>
+<td>alone in its sequence, its block an ISO case 4 command (P1 <code>89</code>, b1 of GPCS v2.4 Table 11-89; with <code>88</code> it is refused <code>6A 86</code> and nothing is made, clause 11.11.3.1); the curve's key pair made when it has none pending, the request answered (Le <code>00</code>, <code>61 XX</code>)</td>
+<td><code>69 85</code></td>
+</tr>
+<tr>
+<td><code>0F11</code>, <code>0F12</code> CERT.EUICC</td>
+<td>the certificate in DER</td>
+<td>its key has to be a pending key; the sequence makes the ECASD PERSONALIZED</td>
+<td>the renewal</td>
+</tr>
+<tr>
+<td><code>0F40</code> KEY_GENERATE, <code>8F01</code>, <code>8F02</code> SK.EUICC</td>
+<td></td>
+<td><code>69 85</code></td>
+<td>the renewal</td>
+</tr>
+</tbody>
+</table></div>
+<p>The request (RFC 2986 clauses 4.1 and 4.2) is version 0; its subject is one RelativeDistinguishedName, the
+serialNumber with the EID's 32 digits as a PrintableString (SGP.22 v3.1 Table 11 has the eUICC certificate's
+serialNumber so); its subjectPKInfo is id-ecPublicKey with the curve's named OID and the uncompressed point (RFC 5480
+clause 2.1.1, RFC 5639 clause 4.1); its attributes are empty; it is signed with the new key by ecdsa-with-SHA256, the
+parameters absent (RFC 5758 clause 3.2). It is at most 235 octets and fits one response. The EUM sets the certificate's
+other subject attributes: Table 11 asks for 'organization' beside 'serialNumber', with a value the EUM certificate's
+nameConstraints allow.</p>
+<p>A REQUEST asked again while the curve's key is pending answers a request over the same key: the pair is made once. Its
+certificate comes back through the ECASD's usual sequence (DGIs <code>0F11</code>, <code>0F12</code>, and <code>0F21</code>, <code>0F22</code> with an EUM
+certificate), held as every renewal is: signed by the curve's EUM certificate, whose authority key identifier it carries,
+the EID of its subject the card's, its key a pending key's, the two certificates within their room. A sequence in
+SELECTABLE that leaves no curve with its key and chain is refused <code>69 85</code>, a certificate of another key, EID or issuer
+<code>6A 80</code>.</p>
+<p>On the workstation:</p>
+<div class="code-block"><pre><code>tools/urdos_build.py card-request &lt;store.flash&gt; --config &lt;config.toml&gt; --curve nist --out request-nist.der [--host build/host/urdos-host]
+tools/urdos_build.py card-install &lt;store.flash&gt; --config &lt;config.toml&gt; --cert euicc-nist.der [--cert euicc-brp.der] [--eum-cert &lt;der&gt;]
+</code></pre></div>
+<p>Both take the ECASD's key set from the configuration of the build, drive <code>urdos-host --flash &lt;store.flash&gt; --stdin</code> with
+the host's side of SCP03 (<code>tools/urdos_build/card_identity.py</code>), and check the request with OpenSSL before they write
+it. The library API has <code>card_request</code> and <code>card_install</code>.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>REQUEST writes the curve's pending key, an object of the platform's file system no command reads, in the command's
+transaction; the answer goes out after the transaction. The certificate's sequence writes CERT.EUICC, moves the pending
+key to SK.EUICC, removes every pending key and writes the ECASD's life cycle state, all in its last block's one
+transaction. A power cut before that commit leaves the card in personalisation with its pending key, so the same request
+can be asked for again and the same certificate sent again. The EID, the EUM and CI certificates and the ECASD's key set
+are not written. A factory reset (UX-07) keeps SK.EUICC and the certificates and not a pending key: a card reset in
+personalisation makes a new pair at its next REQUEST, a personalised card stays PERSONALIZED.</p>
+<h2 id="limits">Limits</h2>
+<p>The card makes one key pair per curve in personalisation. A curve the certificate's sequence leaves without a
+certificate has none afterwards; a key of it later is the renewal's (KEY_GENERATE and its certificate). The renewal
+can still bring in a private key under the EUM key set, as SGP.22 v3.1 clause 2.4.2 lists. The request carries no
+attributes and no proof beyond its own signature: the EUM knows the card by the session of its EUM key set.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_ecasd.c</code>: <code>test_ecasd_table</code> (the DGI <code>0F41</code> in the table transcribed twice); <code>test_ecasd_request_flow</code>
+(the requests on both curves read member by member and verified, the pending key's point, the request asked again and
+over a power cycle, the certificate taken, SK.EUICC the pending key, PERSONALIZED, no request after, the renewal after
+it); <code>test_ecasd_request_refusals</code> (PERSONALIZED, a value of another length or curve, REQUEST beside another DGI,
+KEY_GENERATE and an SK DGI in SELECTABLE, a certificate with no request, of another key, EID or issuer, a sequence that
+certifies nothing, no session, no EID, an EID that is not digits; nothing changes); <code>test_ecasd_request_cuts</code> (a cut at
+each flash operation of REQUEST and of the certificate's sequence, three ways, on the page and the sector store: the
+card as before or as made, and on to the end). <code>tests/test_card_identity.py</code> (meson test <code>card identity</code>): a test PKI
+made at each run, an image of <code>form = "card"</code> built by urdos-build, the requests through <code>card-request</code> verified by
+OpenSSL, the certificates held to Table 11 by <code>tools/euicc_identity.py</code>, the refusals, <code>card-install</code>, GetCerts of
+both chains, and the request refused after.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

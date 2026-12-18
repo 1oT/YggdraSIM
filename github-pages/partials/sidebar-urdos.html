@@ -1,0 +1,373 @@
+<aside id="sidebar"
+         class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col
+                bg-white dark:bg-[var(--bg-sidebar)]
+                border-r border-zinc-950/8 dark:border-white/[0.06]
+                -translate-x-full lg:translate-x-0
+                transition-transform duration-200 ease-out">
+
+    <!-- Brand -->
+    <div class="flex items-center gap-3 px-5 py-[1.0625rem] border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" class="size-7 shrink-0" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="g-ring" x1="18" x2="110" y1="18" y2="110" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#88c0d0"/><stop offset="1" stop-color="#a3be8c"/>
+          </linearGradient>
+          <linearGradient id="g-core" x1="64" x2="64" y1="24" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ebcb8b"/><stop offset="1" stop-color="#a3be8c"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="64" cy="64" r="57" stroke="url(#g-ring)" stroke-width="6"/>
+          <path d="M64 24v68" stroke="url(#g-core)" stroke-width="6"/>
+          <path d="M64 33c-9 10-16 14-27 19" stroke="#88c0d0" stroke-width="5"/>
+          <path d="M64 33c9 10 16 14 27 19"  stroke="#88c0d0" stroke-width="5"/>
+          <path d="M64 45c-12 7-21 12-34 14" stroke="#81a1c1" stroke-width="5"/>
+          <path d="M64 45c12 7 21 12 34 14"  stroke="#81a1c1" stroke-width="5"/>
+          <path d="M64 60c-10 7-18 10-28 13" stroke="#8fbcbb" stroke-width="5"/>
+          <path d="M64 60c10 7 18 10 28 13"  stroke="#8fbcbb" stroke-width="5"/>
+          <path d="M64 92c-7 12-13 17-24 21" stroke="#a3be8c" stroke-width="5"/>
+          <path d="M64 92c7 12 13 17 24 21"  stroke="#a3be8c" stroke-width="5"/>
+          <path d="M64 92c-1 9-4 15-10 22"   stroke="#ebcb8b" stroke-width="4"/>
+          <path d="M64 92c1 9 4 15 10 22"    stroke="#ebcb8b" stroke-width="4"/>
+          <circle cx="64" cy="22" r="4" fill="#ebcb8b" stroke="none"/>
+        </g>
+      </svg>
+      <div class="min-w-0">
+        <div class="font-sans font-semibold text-[0.9375rem] tracking-tight text-zinc-900 dark:text-zinc-100">YggdraSIM</div>
+        <div class="text-[0.6875rem] font-mono text-zinc-400">UrdOS</div>
+      </div>
+    </div>
+
+        <nav id="sidebar-nav" aria-label="Documentation" class="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
+      <ul class="ygg-nav-list">
+      <li><a href="#" data-nav-path="index.html" class="nav-link" data-nav-href="index.html">YggdraSIM</a></li>
+      <li><a href="#" data-nav-path="urdos/index.html" class="nav-link" data-nav-href="urdos/index.html">UrdOS</a></li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-getting-started')" data-nav-section="urdos-getting-started" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-getting-started">
+        <span class="flex-1 text-left">Getting started</span>
+        <svg id="chev-urdos-getting-started" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-getting-started" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/getting-started/index.html" class="nav-sub-link" data-nav-href="urdos/getting-started/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/install.html" class="nav-sub-link" data-nav-href="urdos/getting-started/install.html">Installation</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/workstation-card.html" class="nav-sub-link" data-nav-href="urdos/getting-started/workstation-card.html">The workstation card</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/images.html" class="nav-sub-link" data-nav-href="urdos/getting-started/images.html">Card images</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/your-own-material.html" class="nav-sub-link" data-nav-href="urdos/getting-started/your-own-material.html">Your own certificates and kit</a></li>
+        <li><a href="#" data-nav-path="urdos/getting-started/pico2.html" class="nav-sub-link" data-nav-href="urdos/getting-started/pico2.html">The Pico 2</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-operation')" data-nav-section="urdos-operation" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-operation">
+        <span class="flex-1 text-left">Operation</span>
+        <svg id="chev-urdos-operation" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-operation" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/operation/index.html" class="nav-sub-link" data-nav-href="urdos/operation/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/power-up.html" class="nav-sub-link" data-nav-href="urdos/operation/power-up.html">Power-up and reset</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/toolkit-session.html" class="nav-sub-link" data-nav-href="urdos/operation/toolkit-session.html">The toolkit session</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/status-words.html" class="nav-sub-link" data-nav-href="urdos/operation/status-words.html">Status words</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/remote-management.html" class="nav-sub-link" data-nav-href="urdos/operation/remote-management.html">Remote management</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/access-control.html" class="nav-sub-link" data-nav-href="urdos/operation/access-control.html" title="Access rules for device applications">Access rules for device applications</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/euicc-defaults.html" class="nav-sub-link" data-nav-href="urdos/operation/euicc-defaults.html">The eUICC&#x27;s defaults</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/workstation-and-board.html" class="nav-sub-link" data-nav-href="urdos/operation/workstation-and-board.html">Workstation and board compared</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-operation-flows')" data-nav-section="urdos-operation-flows" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-operation-flows">
+        <span class="flex-1 text-left">Operation › Flows</span>
+        <svg id="chev-urdos-operation-flows" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-operation-flows" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/operation/flows/index.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/power-up.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/power-up.html">Power-up and reset</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/file-access.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/file-access.html">File access</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/pin.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/pin.html">PIN</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/authenticate.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/authenticate.html">AUTHENTICATE and GET IDENTITY</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/toolkit-session.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/toolkit-session.html">The toolkit session</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/bip-ota.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/bip-ota.html">BIP and OTA</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/http-admin.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/http-admin.html">HTTP admin and RAS polling</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/rfm-ram.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/rfm-ram.html">RFM and RAM</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/gp-secure-channels.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/gp-secure-channels.html">GlobalPlatform secure channels</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/euicc-download.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/euicc-download.html">Profile download</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/euicc-management.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/euicc-management.html" title="Profile management and eUICC Packages">Profile management and eUICC Packages</a></li>
+        <li><a href="#" data-nav-path="urdos/operation/flows/os-update-and-termination.html" class="nav-sub-link" data-nav-href="urdos/operation/flows/os-update-and-termination.html">The OS update and termination</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-configuration')" data-nav-section="urdos-configuration" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-configuration">
+        <span class="flex-1 text-left">Configuration</span>
+        <svg id="chev-urdos-configuration" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-configuration" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/configuration/index.html" class="nav-sub-link" data-nav-href="urdos/configuration/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/configuration/build-options.html" class="nav-sub-link" data-nav-href="urdos/configuration/build-options.html">Build options</a></li>
+        <li><a href="#" data-nav-path="urdos/configuration/ports.html" class="nav-sub-link" data-nav-href="urdos/configuration/ports.html">Ports and board constants</a></li>
+        <li><a href="#" data-nav-path="urdos/configuration/image-script.html" class="nav-sub-link" data-nav-href="urdos/configuration/image-script.html">The image script</a></li>
+        <li><a href="#" data-nav-path="urdos/configuration/host-flags.html" class="nav-sub-link" data-nav-href="urdos/configuration/host-flags.html">urdos-host flags</a></li>
+        <li><a href="#" data-nav-path="urdos/configuration/runtime-settings.html" class="nav-sub-link" data-nav-href="urdos/configuration/runtime-settings.html">Run-time settings</a></li>
+        <li><a href="#" data-nav-path="urdos/configuration/urdos-build.html" class="nav-sub-link" data-nav-href="urdos/configuration/urdos-build.html">urdos-build</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-reference')" data-nav-section="urdos-reference" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-reference">
+        <span class="flex-1 text-left">Reference</span>
+        <svg id="chev-urdos-reference" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-reference" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/reference/meson-options.html" class="nav-sub-link" data-nav-href="urdos/reference/meson-options.html">meson options</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/status-words.html" class="nav-sub-link" data-nav-href="urdos/reference/status-words.html">Status words by command</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/platform-items.html" class="nav-sub-link" data-nav-href="urdos/reference/platform-items.html">Platform items</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/budget.html" class="nav-sub-link" data-nav-href="urdos/reference/budget.html">Budget</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/board-figures.html" class="nav-sub-link" data-nav-href="urdos/reference/board-figures.html">The Pico 2 in figures</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/urdos-build-keys.html" class="nav-sub-link" data-nav-href="urdos/reference/urdos-build-keys.html">urdos-build keys</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/coverage.html" class="nav-sub-link" data-nav-href="urdos/reference/coverage.html">Coverage</a></li>
+        <li><a href="#" data-nav-path="urdos/reference/card-differences.html" class="nav-sub-link" data-nav-href="urdos/reference/card-differences.html">Card differences</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-extensions-and-deviations')" data-nav-section="urdos-extensions-and-deviations" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-extensions-and-deviations">
+        <span class="flex-1 text-left">Extensions and deviations</span>
+        <svg id="chev-urdos-extensions-and-deviations" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-extensions-and-deviations" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/register/index.html" class="nav-sub-link" data-nav-href="urdos/register/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-01-usb-link.html" class="nav-sub-link" data-nav-href="urdos/register/ux-01-usb-link.html" title="UX-01: The USB link between urdos-host and the board">UX-01: The USB link between urdos-host and the board</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-02-store-cipher-and-sealing.html" class="nav-sub-link" data-nav-href="urdos/register/ux-02-store-cipher-and-sealing.html" title="UX-02: The store&#x27;s pages ciphered and tagged, and the board&#x27;s sealing">UX-02: The store&#x27;s pages ciphered and tagged, and the board&#x27;s sealing</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-03-isd-a.html" class="nav-sub-link" data-nav-href="urdos/register/ux-03-isd-a.html" title="UX-03: The ISD-A, the card&#x27;s own security domain">UX-03: The ISD-A, the card&#x27;s own security domain</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-04-ipae-timers.html" class="nav-sub-link" data-nav-href="urdos/register/ux-04-ipae-timers.html" title="UX-04: The IPAe polls on its own timers, never on STATUS">UX-04: The IPAe polls on its own timers, never on STATUS</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-05-fault-count-and-termination.html" class="nav-sub-link" data-nav-href="urdos/register/ux-05-fault-count-and-termination.html" title="UX-05: Fault count and termination of the card">UX-05: Fault count and termination of the card</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-06-os-update.html" class="nav-sub-link" data-nav-href="urdos/register/ux-06-os-update.html" title="UX-06: Signed OS images, the OS update application and the trial start">UX-06: Signed OS images, the OS update application and the trial start</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-07-os-orders-and-factory-reset.html" class="nav-sub-link" data-nav-href="urdos/register/ux-07-os-orders-and-factory-reset.html" title="UX-07: OS orders: update, keep profiles, reflash, delete, terminate; the factory reset">UX-07: OS orders: update, keep profiles, reflash, delete, terminate; the factory reset</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-08-ras-polling.html" class="nav-sub-link" data-nav-href="urdos/register/ux-08-ras-polling.html" title="UX-08: The OS&#x27;s HTTP administration service for the polling applet (SCP81)">UX-08: The OS&#x27;s HTTP administration service for the polling applet (SCP81)</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-09-elf-upgrade.html" class="nav-sub-link" data-nav-href="urdos/register/ux-09-elf-upgrade.html" title="UX-09: ELF Upgrade off by default, and taken only over SCP03">UX-09: ELF Upgrade off by default, and taken only over SCP03</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-10-urdos-build.html" class="nav-sub-link" data-nav-href="urdos/register/ux-10-urdos-build.html" title="UX-10: urdos-build, the image builder">UX-10: urdos-build, the image builder</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-11-two-tier-os-keys.html" class="nav-sub-link" data-nav-href="urdos/register/ux-11-two-tier-os-keys.html" title="UX-11: Two-tier OS keys and their rotation">UX-11: Two-tier OS keys and their rotation</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-12-isd-r-key-sets.html" class="nav-sub-link" data-nav-href="urdos/register/ux-12-isd-r-key-sets.html">UX-12: Key sets of the ISD-R</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-13-ml-dsa-os-images.html" class="nav-sub-link" data-nav-href="urdos/register/ux-13-ml-dsa-os-images.html" title="UX-13: ML-DSA beside ECDSA on OS images">UX-13: ML-DSA beside ECDSA on OS images</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-14-hybrid-suci.html" class="nav-sub-link" data-nav-href="urdos/register/ux-14-hybrid-suci.html" title="UX-14: The hybrid SUCI protection scheme 0xC">UX-14: The hybrid SUCI protection scheme 0xC</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-15-store-format-3.html" class="nav-sub-link" data-nav-href="urdos/register/ux-15-store-format-3.html" title="UX-15: Store format 3: a 64-bit page checksum">UX-15: Store format 3: a 64-bit page checksum</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-16-entropy-6f00.html" class="nav-sub-link" data-nav-href="urdos/register/ux-16-entropy-6f00.html" title="UX-16: A failed entropy test answers &#x27;6F00&#x27;">UX-16: A failed entropy test answers &#x27;6F00&#x27;</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-17-ipae-default-and-toolkit-session.html" class="nav-sub-link" data-nav-href="urdos/register/ux-17-ipae-default-and-toolkit-session.html" title="UX-17: The IPAe on by default, and the card owning the toolkit session">UX-17: The IPAe on by default, and the card owning the toolkit session</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-18-ipae-settings-in-the-image.html" class="nav-sub-link" data-nav-href="urdos/register/ux-18-ipae-settings-in-the-image.html" title="UX-18: The IPAe&#x27;s settings and the initial eIM in the image">UX-18: The IPAe&#x27;s settings and the initial eIM in the image</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-19-poll-now.html" class="nav-sub-link" data-nav-href="urdos/register/ux-19-poll-now.html" title="UX-19: &#x27;Poll now&#x27;: an unsigned command from the terminal">UX-19: &#x27;Poll now&#x27;: an unsigned command from the terminal</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-20-euicc-package-alternatives.html" class="nav-sub-link" data-nav-href="urdos/register/ux-20-euicc-package-alternatives.html" title="UX-20: UrdOS alternatives in SGP.32&#x27;s eUICC Package">UX-20: UrdOS alternatives in SGP.32&#x27;s eUICC Package</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-21-network-loss-trigger.html" class="nav-sub-link" data-nav-href="urdos/register/ux-21-network-loss-trigger.html" title="UX-21: Network loss, attempts, and the Fallback or Rollback trigger">UX-21: Network loss, attempts, and the Fallback or Rollback trigger</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-22-mcc-change-poll.html" class="nav-sub-link" data-nav-href="urdos/register/ux-22-mcc-change-poll.html" title="UX-22: A new mobile country code starts an eIM poll">UX-22: A new mobile country code starts an eIM poll</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-23-scp81-agent-applet.html" class="nav-sub-link" data-nav-href="urdos/register/ux-23-scp81-agent-applet.html" title="UX-23: The SCP81 agent as an applet in the profile">UX-23: The SCP81 agent as an applet in the profile</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-24-terminal-response-6f00.html" class="nav-sub-link" data-nav-href="urdos/register/ux-24-terminal-response-6f00.html" title="UX-24: A TERMINAL RESPONSE the card does not understand answers &#x27;6F00&#x27;">UX-24: A TERMINAL RESPONSE the card does not understand answers &#x27;6F00&#x27;</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-25-proactive-patience.html" class="nav-sub-link" data-nav-href="urdos/register/ux-25-proactive-patience.html" title="UX-25: A fetched proactive command is dropped after 32 other commands">UX-25: A fetched proactive command is dropped after 32 other commands</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-26-t1-internal-get-response.html" class="nav-sub-link" data-nav-href="urdos/register/ux-26-t1-internal-get-response.html" title="UX-26: T=1: the card resolves &#x27;61 XX&#x27; and &#x27;6C XX&#x27; itself">UX-26: T=1: the card resolves &#x27;61 XX&#x27; and &#x27;6C XX&#x27; itself</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-27-bip-agent-and-event-list.html" class="nav-sub-link" data-nav-href="urdos/register/ux-27-bip-agent-and-event-list.html" title="UX-27: The BIP agent in every default build, and the session events asked after TERMINAL PROFILE">UX-27: The BIP agent in every default build, and the session events asked after TERMINAL PROFILE</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-28-applet-scaffolding.html" class="nav-sub-link" data-nav-href="urdos/register/ux-28-applet-scaffolding.html" title="UX-28: The services the polling applet calls on: the OS lends them, the applet is the profile owner&#x27;s">UX-28: The services the polling applet calls on: the OS lends them, the applet is the profile owner&#x27;s</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-29-hpsim-poll-interval.html" class="nav-sub-link" data-nav-href="urdos/register/ux-29-hpsim-poll-interval.html" title="UX-29: The HPSIM&#x27;s poll interval, an item of the image">UX-29: The HPSIM&#x27;s poll interval, an item of the image</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-30-pe-application-without-processdata.html" class="nav-sub-link" data-nav-href="urdos/register/ux-30-pe-application-without-processdata.html" title="UX-30: An application without processData, given a processData string, answers feature-not-supported">UX-30: An application without processData, given a processData string, answers feature-not-supported</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-31-seac-card-side.html" class="nav-sub-link" data-nav-href="urdos/register/ux-31-seac-card-side.html" title="UX-31: Secure Element Access Control: what the card holds, answers and refuses">UX-31: Secure Element Access Control: what the card holds, answers and refuses</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-32-file-updates-and-memory-monitoring.html" class="nav-sub-link" data-nav-href="urdos/register/ux-32-file-updates-and-memory-monitoring.html" title="UX-32: The CAT runtime&#x27;s file update events and its memory reliability monitoring">UX-32: The CAT runtime&#x27;s file update events and its memory reliability monitoring</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-33-upgrade-api-elements.html" class="nav-sub-link" data-nav-href="urdos/register/ux-33-upgrade-api-elements.html" title="UX-33: The Upgrade API&#x27;s Elements, and the objects an ELF Upgrade Session keeps">UX-33: The Upgrade API&#x27;s Elements, and the objects an ELF Upgrade Session keeps</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-34-sems-card-choices.html" class="nav-sub-link" data-nav-href="urdos/register/ux-34-sems-card-choices.html" title="UX-34: The SEMS Application&#x27;s provisioning, and its readings where GP Amendment I is silent">UX-34: The SEMS Application&#x27;s provisioning, and its readings where GP Amendment I is silent</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-35-masked-aes-and-keccak.html" class="nav-sub-link" data-nav-href="urdos/register/ux-35-masked-aes-and-keccak.html" title="UX-35: Masked AES and Keccak for the long-term keys, on by default">UX-35: Masked AES and Keccak for the long-term keys, on by default</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-36-scp82-on-bip.html" class="nav-sub-link" data-nav-href="urdos/register/ux-36-scp82-on-bip.html" title="UX-36: SCP82 on the terminal&#x27;s UDP channel and timers, and the card&#x27;s readings where Amendment M is silent">UX-36: SCP82 on the terminal&#x27;s UDP channel and timers, and the card&#x27;s readings where Amendment M is silent</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-37-sems-virtual-io.html" class="nav-sub-link" data-nav-href="urdos/register/ux-37-sems-virtual-io.html" title="UX-37: The SEMS Application&#x27;s virtual I/O: what it answers where GP Amendment I is silent">UX-37: The SEMS Application&#x27;s virtual I/O: what it answers where GP Amendment I is silent</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-38-triple-des-backward-compatibility.html" class="nav-sub-link" data-nav-href="urdos/register/ux-38-triple-des-backward-compatibility.html" title="UX-38: Triple DES for SCP80 and the DAPs, backward compatibility with TS 102 225 before v18.1.0">UX-38: Triple DES for SCP80 and the DAPs, backward compatibility with TS 102 225 before v18.1.0</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-39-pkcs15-directory-and-package-aras.html" class="nav-sub-link" data-nav-href="urdos/register/ux-39-pkcs15-directory-and-package-aras.html" title="UX-39: The PKCS#15 directory around the ARF, and a profile package&#x27;s access rule applications">UX-39: The PKCS#15 directory around the ARF, and a profile package&#x27;s access rule applications</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-41-scp11-s16-follows-scp03.html" class="nav-sub-link" data-nav-href="urdos/register/ux-41-scp11-s16-follows-scp03.html" title="UX-41: A domain has one secure messaging mode: SCP11 takes S16 from the SCP03 &quot;i&quot;">UX-41: A domain has one secure messaging mode: SCP11 takes S16 from the SCP03 &quot;i&quot;</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-43-coap-injection.html" class="nav-sub-link" data-nav-href="urdos/register/ux-43-coap-injection.html" title="UX-43: eIM Package Injection over CoAP: the IPAe opens the association and serves the eIM&#x27;s requests">UX-43: eIM Package Injection over CoAP: the IPAe opens the association and serves the eIM&#x27;s requests</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-44-sems-keys-binding-elf-update.html" class="nav-sub-link" data-nav-href="urdos/register/ux-44-sems-keys-binding-elf-update.html" title="UX-44: SEMS keys, binding and ELF updates by a script: the readings where GP Amendment I is silent">UX-44: SEMS keys, binding and ELF updates by a script: the readings where GP Amendment I is silent</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-46-ed25519-in-the-eim-tls.html" class="nav-sub-link" data-nav-href="urdos/register/ux-46-ed25519-in-the-eim-tls.html" title="UX-46: Ed25519 in the eIM&#x27;s TLS: the card reads it, the handshake refuses it">UX-46: Ed25519 in the eIM&#x27;s TLS: the card reads it, the handshake refuses it</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-47-get-status-deprecated-format.html" class="nav-sub-link" data-nav-href="urdos/register/ux-47-get-status-deprecated-format.html" title="UX-47: GET STATUS in the deprecated response format of GPCS v2.2.1">UX-47: GET STATUS in the deprecated response format of GPCS v2.2.1</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-48-dtls-session-resumption.html" class="nav-sub-link" data-nav-href="urdos/register/ux-48-dtls-session-resumption.html" title="UX-48: The IPAe resumes its DTLS session with an eIM: one session, a day, a ticket that fits a datagram">UX-48: The IPAe resumes its DTLS session with an eIM: one session, a day, a ticket that fits a datagram</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-49-formatted-and-linked-messages.html" class="nav-sub-link" data-nav-href="urdos/register/ux-49-formatted-and-linked-messages.html" title="UX-49: Formatted and linked messages for toolkit applets: the card&#x27;s choices">UX-49: Formatted and linked messages for toolkit applets: the card&#x27;s choices</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-50-sems-supplementary-domains.html" class="nav-sub-link" data-nav-href="urdos/register/ux-50-sems-supplementary-domains.html" title="UX-50: Supplementary Security Domains made by a SEMS script under the ISD-A">UX-50: Supplementary Security Domains made by a SEMS script under the ISD-A</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-51-file-administration-open-points.html" class="nav-sub-link" data-nav-href="urdos/register/ux-51-file-administration-open-points.html" title="UX-51: CREATE FILE, RESIZE FILE and DELETE FILE where TS 102 222 leaves the card&#x27;s answer open">UX-51: CREATE FILE, RESIZE FILE and DELETE FILE where TS 102 222 leaves the card&#x27;s answer open</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-52-cattp-retries-setting.html" class="nav-sub-link" data-nav-href="urdos/register/ux-52-cattp-retries-setting.html" title="UX-52: The BIP agent&#x27;s maximum of CAT_TP retries, a build setting, and the identification data whole">UX-52: The BIP agent&#x27;s maximum of CAT_TP retries, a build setting, and the identification data whole</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-56-usat-interpreter-in-the-toolkit-runtime.html" class="nav-sub-link" data-nav-href="urdos/register/ux-56-usat-interpreter-in-the-toolkit-runtime.html" title="UX-56: The USAT Interpreter in the toolkit runtime: its reset, menu entries, events and commands">UX-56: The USAT Interpreter in the toolkit runtime: its reset, menu entries, events and commands</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-57-power-bench-command.html" class="nav-sub-link" data-nav-href="urdos/register/ux-57-power-bench-command.html" title="UX-57: The power bench command, a build option for a bench on the reader&#x27;s VCC">UX-57: The power bench command, a build option for a bench on the reader&#x27;s VCC</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-66-optional-applications-off-in-the-release.html" class="nav-sub-link" data-nav-href="urdos/register/ux-66-optional-applications-off-in-the-release.html" title="UX-66: The SCWS local server, the USAT Interpreter and the eCAT client: build options, off in the release">UX-66: The SCWS local server, the USAT Interpreter and the eCAT client: build options, off in the release</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-64-sc484-crc32-checksum-and-ecat-padding.html" class="nav-sub-link" data-nav-href="urdos/register/ux-64-sc484-crc32-checksum-and-ecat-padding.html" title="UX-64: The 8-octet checksum with CRC 32, and the padding of an Encrypted TLV list">UX-64: The 8-octet checksum with CRC 32, and the padding of an Encrypted TLV list</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-65-gba-ks-kept-until-the-next-bootstrapping.html" class="nav-sub-link" data-nav-href="urdos/register/ux-65-gba-ks-kept-until-the-next-bootstrapping.html" title="UX-65: The GBA_U key Ks is kept until the next bootstrapping; the ME judges its lifetime">UX-65: The GBA_U key Ks is kept until the next bootstrapping; the ME judges its lifetime</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-70-get-data-menu-and-card-resources.html" class="nav-sub-link" data-nav-href="urdos/register/ux-70-get-data-menu-and-card-resources.html" title="UX-70: GET DATA &#x27;FF 1F&#x27; and &#x27;FF 20&#x27; of TS 123 048 at a security domain">UX-70: GET DATA &#x27;FF 1F&#x27; and &#x27;FF 20&#x27; of TS 123 048 at a security domain</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-90-no-extended-length.html" class="nav-sub-link" data-nav-href="urdos/register/ux-90-no-extended-length.html" title="UX-90: The card declares no extended length, so its applets get none">UX-90: The card declares no extended length, so its applets get none</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-58-status-words-left-to-the-card.html" class="nav-sub-link" data-nav-href="urdos/register/ux-58-status-words-left-to-the-card.html" title="UX-58: Status words where the tables leave the answer to the card">UX-58: Status words where the tables leave the answer to the card</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-59-select-open-answers.html" class="nav-sub-link" data-nav-href="urdos/register/ux-59-select-open-answers.html" title="UX-59: SELECT where TS 102 221 clauses 8.4 and 8.5 leave the answer open">UX-59: SELECT where TS 102 221 clauses 8.4 and 8.5 leave the answer open</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-60-es10-checks-and-gate.html" class="nav-sub-link" data-nav-href="urdos/register/ux-60-es10-checks-and-gate.html" title="UX-60: ES10 STORE DATA: the order of the checks, its P1, and ListNotification beside an IPAd">UX-60: ES10 STORE DATA: the order of the checks, its P1, and ListNotification beside an IPAd</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-61-get-data-ff20-and-d3.html" class="nav-sub-link" data-nav-href="urdos/register/ux-61-get-data-ff20-and-d3.html" title="UX-61: GET DATA at the edge of its lists: &#x27;FF1F&#x27; and &#x27;FF20&#x27; refused, &#x27;D3&#x27; answered">UX-61: GET DATA at the edge of its lists: &#x27;FF1F&#x27; and &#x27;FF20&#x27; refused, &#x27;D3&#x27; answered</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-62-eim-channel-dns-servers.html" class="nav-sub-link" data-nav-href="urdos/register/ux-62-eim-channel-dns-servers.html" title="UX-62: The eIM&#x27;s channel: the DNS servers asked of the terminal, and kept for one card session">UX-62: The eIM&#x27;s channel: the DNS servers asked of the terminal, and kept for one card session</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-63-pestatus-offset-on-abort.html" class="nav-sub-link" data-nav-href="urdos/register/ux-63-pestatus-offset-on-abort.html" title="UX-63: The offset in PEStatus when an installation stops">UX-63: The offset in PEStatus when an installation stops</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-91-device-change-encrypted-data.html" class="nav-sub-link" data-nav-href="urdos/register/ux-91-device-change-encrypted-data.html" title="UX-91: The encrypted Device Change data: what its plaintext is, and the Delete Notification made last">UX-91: The encrypted Device Change data: what its plaintext is, and the Delete Notification made last</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-92-self-test.html" class="nav-sub-link" data-nav-href="urdos/register/ux-92-self-test.html" title="UX-92: The card&#x27;s self-test, known answers on its own CPU">UX-92: The card&#x27;s self-test, known answers on its own CPU</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-93-identity-born-on-the-card.html" class="nav-sub-link" data-nav-href="urdos/register/ux-93-identity-born-on-the-card.html" title="UX-93: The identity born on the card: a key pair made in personalisation and a certificate request">UX-93: The identity born on the card: a key pair made in personalisation and a certificate request</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-94-df-links-of-a-profile-package.html" class="nav-sub-link" data-nav-href="urdos/register/ux-94-df-links-of-a-profile-package.html" title="UX-94: DF links and shared PINs of a profile package: what a link names, and the PIN context">UX-94: DF links and shared PINs of a profile package: what a link names, and the PIN context</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-95-multiple-enabled-profiles.html" class="nav-sub-link" data-nav-href="urdos/register/ux-95-multiple-enabled-profiles.html" title="UX-95: Multiple Enabled Profiles on an IoT eUICC: two eSIM Ports, MEP-B of SGP.22 v3.1">UX-95: Multiple Enabled Profiles on an IoT eUICC: two eSIM Ports, MEP-B of SGP.22 v3.1</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ux-97-packages-of-the-field.html" class="nav-sub-link" data-nav-href="urdos/register/ux-97-packages-of-the-field.html" title="UX-97: What the card takes of a profile package beyond the format&#x27;s rules">UX-97: What the card takes of a profile package beyond the format&#x27;s rules</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-01-board-electrical.html" class="nav-sub-link" data-nav-href="urdos/register/ud-01-board-electrical.html" title="UD-01: The board&#x27;s electrical description: no clock stop, class B alone">UD-01: The board&#x27;s electrical description: no clock stop, class B alone</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-02-transmission-factor.html" class="nav-sub-link" data-nav-href="urdos/register/ud-02-transmission-factor.html" title="UD-02: The transmission factor (512,32) is not offered by default">UD-02: The transmission factor (512,32) is not offered by default</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-03-ota-counters-per-tar.html" class="nav-sub-link" data-nav-href="urdos/register/ud-03-ota-counters-per-tar.html" title="UD-03: OTA counters per security domain, key version and TAR">UD-03: OTA counters per security domain, key version and TAR</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-04-scws-tls-12.html" class="nav-sub-link" data-nav-href="urdos/register/ud-04-scws-tls-12.html" title="UD-04: The Smartcard Web Server&#x27;s agent runs TLS 1.2 alone">UD-04: The Smartcard Web Server&#x27;s agent runs TLS 1.2 alone</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-05-rsp-one-session.html" class="nav-sub-link" data-nav-href="urdos/register/ud-05-rsp-one-session.html" title="UD-05: One RSP session at a time: the terminal&#x27;s and the IPAe&#x27;s hold each other">UD-05: One RSP session at a time: the terminal&#x27;s and the IPAe&#x27;s hold each other</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-06-upgrade-api-answers.html" class="nav-sub-link" data-nav-href="urdos/register/ud-06-upgrade-api-answers.html" title="UD-06: The Upgrade API&#x27;s answers where its texts give none, or two">UD-06: The Upgrade API&#x27;s answers where its texts give none, or two</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-07-sems-pull-key-scp03.html" class="nav-sub-link" data-nav-href="urdos/register/ud-07-sems-pull-key-scp03.html" title="UD-07: The SEMS Application makes SCP03 key sets alone, and bounds a script&#x27;s certificate chain">UD-07: The SEMS Application makes SCP03 key sets alone, and bounds a script&#x27;s certificate chain</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-09-scp82-handshake-timeout-and-params.html" class="nav-sub-link" data-nav-href="urdos/register/ud-09-scp82-handshake-timeout-and-params.html" title="UD-09: SCP82: a DTLS handshake no server answers is a connection failure, and a response without SCP82-Params is read">UD-09: SCP82: a DTLS handshake no server answers is a connection failure, and a response without SCP82-Params is read</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-10-sems-targets.html" class="nav-sub-link" data-nav-href="urdos/register/ud-10-sems-targets.html" title="UD-10: No applet is a Target on the SEMS virtual I/O">UD-10: No applet is a Target on the SEMS virtual I/O</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-11-triple-des-counter-and-cc.html" class="nav-sub-link" data-nav-href="urdos/register/ud-11-triple-des-counter-and-cc.html" title="UD-11: Triple DES packets ask for a counter and a CC of 8; PUT KEY reads &#x27;82&#x27; as DES">UD-11: Triple DES packets ask for a counter and a CC of 8; PUT KEY reads &#x27;82&#x27; as DES</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-13-mbms-security-context.html" class="nav-sub-link" data-nav-href="urdos/register/ud-13-mbms-security-context.html" title="UD-13: The MBMS security context: replay held by the card, the answers its clauses leave open">UD-13: The MBMS security context: replay held by the card, the answers its clauses leave open</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-15-coap-injection-direct-trigger.html" class="nav-sub-link" data-nav-href="urdos/register/ud-15-coap-injection-direct-trigger.html" title="UD-15: Over CoAP injection a direct profile download trigger is answered undefinedError">UD-15: Over CoAP injection a direct profile download trigger is answered undefinedError</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-16-sems-key-types-and-listener.html" class="nav-sub-link" data-nav-href="urdos/register/ud-16-sems-key-types-and-listener.html" title="UD-16: SEMS key commands without SCP02, scenario #3 in AES, and no OnUpgradeListener check">UD-16: SEMS key commands without SCP02, scenario #3 in AES, and no OnUpgradeListener check</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-17-elf-module-aid-uniqueness.html" class="nav-sub-link" data-nav-href="urdos/register/ud-17-elf-module-aid-uniqueness.html" title="UD-17: A new ELF version under another AID may carry the old version&#x27;s module AIDs">UD-17: A new ELF version under another AID may carry the old version&#x27;s module AIDs</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-20-concealed-supi-msin-order.html" class="nav-sub-link" data-nav-href="urdos/register/ud-20-concealed-supi-msin-order.html" title="UD-20: The TCA test specification&#x27;s Concealed SUPI MSIN order">UD-20: The TCA test specification&#x27;s Concealed SUPI MSIN order</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-21-notifications-past-the-body.html" class="nav-sub-link" data-nav-href="urdos/register/ud-21-notifications-past-the-body.html" title="UD-21: A list of Notifications longer than the ISD-R&#x27;s response goes in part, the oldest first">UD-21: A list of Notifications longer than the ISD-R&#x27;s response goes in part, the oldest first</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-22-ota-messages-not-linked-or-answered.html" class="nav-sub-link" data-nav-href="urdos/register/ud-22-ota-messages-not-linked-or-answered.html" title="UD-22: No Response Packet in a SEND USSD, and stored short messages of other protocols not linked">UD-22: No Response Packet in a SEND USSD, and stored short messages of other protocols not linked</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-23-sems-domain-privileges.html" class="nav-sub-link" data-nav-href="urdos/register/ud-23-sems-domain-privileges.html" title="UD-23: A Security Domain a SEMS script makes: no Authorized or Delegated Management, Card Reset or interface parameters; the card&#x27;s key versions">UD-23: A Security Domain a SEMS script makes: no Authorized or Delegated Management, Card Reset or interface parameters; the card&#x27;s key versions</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-24-build-without-applet-runtime.html" class="nav-sub-link" data-nav-href="urdos/register/ud-24-build-without-applet-runtime.html" title="UD-24: A build without the applet runtime: no Java Card entry in the Card Recognition Data, no load file, no applet">UD-24: A build without the applet runtime: no Java Card entry in the Card Recognition Data, no load file, no applet</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-25-own-numbering-of-the-resident-api.html" class="nav-sub-link" data-nav-href="urdos/register/ud-25-own-numbering-of-the-resident-api.html" title="UD-25: The resident Java Card packages carry UrdOS&#x27;s own AIDs and tokens; load files of other toolchains link only on a compat build">UD-25: The resident Java Card packages carry UrdOS&#x27;s own AIDs and tokens; load files of other toolchains link only on a compat build</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-27-cattp-figures-and-text.html" class="nav-sub-link" data-nav-href="urdos/register/ud-27-cattp-figures-and-text.html" title="UD-27: CAT_TP where the figures of TS 102 127 and its text disagree">UD-27: CAT_TP where the figures of TS 102 127 and its text disagree</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-30-lsi-nad-offered-under-t1.html" class="nav-sub-link" data-nav-href="urdos/register/ud-30-lsi-nad-offered-under-t1.html" title="UD-30: Under T=1 the configuration of LSIs offers the NAD, also to a terminal that asked without the LSI options">UD-30: Under T=1 the configuration of LSIs offers the NAD, also to a terminal that asked without the LSI options</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-31-push-answered-only-by-its-page.html" class="nav-sub-link" data-nav-href="urdos/register/ud-31-push-answered-only-by-its-page.html" title="UD-31: A pushed page is answered only by what it submits, under the linked Pull TAR">UD-31: A pushed page is answered only by what it submits, under the linked Pull TAR</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-32-board-supply-current.html" class="nav-sub-link" data-nav-href="urdos/register/ud-32-board-supply-current.html" title="UD-32: The board is powered from USB and declares more than 10 mA">UD-32: The board is powered from USB and declares more than 10 mA</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-33-atr-before-the-store.html" class="nav-sub-link" data-nav-href="urdos/register/ud-33-atr-before-the-store.html" title="UD-33: The board answers a cold reset with its description&#x27;s ATR, before its store is mounted">UD-33: The board answers a cold reset with its description&#x27;s ATR, before its store is mounted</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-35-lwm2m-smartcard-end-point.html" class="nav-sub-link" data-nav-href="urdos/register/ud-35-lwm2m-smartcard-end-point.html" title="UD-35: The LwM2M end-point at TAR &#x27;B2 02 03&#x27;: silent on a security error, and its command interface">UD-35: The LwM2M end-point at TAR &#x27;B2 02 03&#x27;: silent on a security error, and its command interface</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-36-terminated-answers-6e00.html" class="nav-sub-link" data-nav-href="urdos/register/ud-36-terminated-answers-6e00.html" title="UD-36: A TERMINATED card answers &#x27;6E 00&#x27;, not GlobalPlatform&#x27;s &#x27;6D00&#x27;">UD-36: A TERMINATED card answers &#x27;6E 00&#x27;, not GlobalPlatform&#x27;s &#x27;6D00&#x27;</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-40-abort-and-update-in-one-command.html" class="nav-sub-link" data-nav-href="urdos/register/ud-40-abort-and-update-in-one-command.html" title="UD-40: A command that aborts a SET DATA transfer and updates another EF raises two file update events">UD-40: A command that aborts a SET DATA transfer and updates another EF raises two file update events</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-34-sas-accreditation-number.html" class="nav-sub-link" data-nav-href="urdos/register/ud-34-sas-accreditation-number.html" title="UD-34: sasAcreditationNumber is empty on a card made without an accreditation number">UD-34: sasAcreditationNumber is empty on a card made without an accreditation number</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-41-cumulative-delete-without-logical-deletion.html" class="nav-sub-link" data-nav-href="urdos/register/ud-41-cumulative-delete-without-logical-deletion.html" title="UD-41: Cumulative Delete refuses a hierarchy whose load file another hierarchy imports">UD-41: Cumulative Delete refuses a hierarchy whose load file another hierarchy imports</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-42-load-file-provider-not-kept.html" class="nav-sub-link" data-nav-href="urdos/register/ud-42-load-file-provider-not-kept.html" title="UD-42: A load file&#x27;s Application Provider Identifier is read and not kept">UD-42: A load file&#x27;s Application Provider Identifier is read and not kept</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-43-no-scp80-securechannel-for-applets.html" class="nav-sub-link" data-nav-href="urdos/register/ud-43-no-scp80-securechannel-for-applets.html" title="UD-43: An applet personalized through an SCP &#x27;80&#x27; secured packet gets no SCP &#x27;80&#x27; SecureChannel">UD-43: An applet personalized through an SCP &#x27;80&#x27; secured packet gets no SCP &#x27;80&#x27; SecureChannel</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-44-imsi-update-not-held.html" class="nav-sub-link" data-nav-href="urdos/register/ud-44-imsi-update-not-held.html" title="UD-44: A remote update of EF IMSI or EF SUPI_NAI is written at once, not held for the 3G session&#x27;s end">UD-44: A remote update of EF IMSI or EF SUPI_NAI is written at once, not held for the 3G session&#x27;s end</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-45-service-table-warnings-off.html" class="nav-sub-link" data-nav-href="urdos/register/ud-45-service-table-warnings-off.html" title="UD-45: A service the build lacks is cleared from EF UST and EF IST without a feature-not-supported warning">UD-45: A service the build lacks is cleared from EF UST and EF IST without a feature-not-supported warning</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-46-isd-initial-privileges.html" class="nav-sub-link" data-nav-href="urdos/register/ud-46-isd-initial-privileges.html" title="UD-46: The profile&#x27;s Issuer Security Domain does not hold UICC Configuration&#x27;s initial privileges">UD-46: The profile&#x27;s Issuer Security Domain does not hold UICC Configuration&#x27;s initial privileges</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-47-ci-keys-without-ci-info.html" class="nav-sub-link" data-nav-href="urdos/register/ud-47-ci-keys-without-ci-info.html" title="UD-47: The image tool takes CI keys without their certificate&#x27;s information, for the recorded download&#x27;s card">UD-47: The image tool takes CI keys without their certificate&#x27;s information, for the recorded download&#x27;s card</a></li>
+        <li><a href="#" data-nav-path="urdos/register/ud-48-refused-memory-reset.html" class="nav-sub-link" data-nav-href="urdos/register/ud-48-refused-memory-reset.html" title="UD-48: A memory reset the storage refuses stays pending until a later change or the next start">UD-48: A memory reset the storage refuses stays pending until a later change or the next start</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-limitations')" data-nav-section="urdos-limitations" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-limitations">
+        <span class="flex-1 text-left">Limitations</span>
+        <svg id="chev-urdos-limitations" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-limitations" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/limitations/index.html" class="nav-sub-link" data-nav-href="urdos/limitations/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/transport-and-file-system.html" class="nav-sub-link" data-nav-href="urdos/limitations/transport-and-file-system.html" title="Transport, file system and applications">Transport, file system and applications</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/security-and-algorithms.html" class="nav-sub-link" data-nav-href="urdos/limitations/security-and-algorithms.html">Security and algorithms</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/toolkit-and-bip.html" class="nav-sub-link" data-nav-href="urdos/limitations/toolkit-and-bip.html">Toolkit and BIP</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/ota-and-remote-management.html" class="nav-sub-link" data-nav-href="urdos/limitations/ota-and-remote-management.html">OTA and remote management</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/globalplatform.html" class="nav-sub-link" data-nav-href="urdos/limitations/globalplatform.html">GlobalPlatform</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/euicc.html" class="nav-sub-link" data-nav-href="urdos/limitations/euicc.html">eUICC (SGP.22, SGP.32)</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/java-card.html" class="nav-sub-link" data-nav-href="urdos/limitations/java-card.html">Applet runtime</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/board-and-os-update.html" class="nav-sub-link" data-nav-href="urdos/limitations/board-and-os-update.html">The board and the OS update</a></li>
+        <li><a href="#" data-nav-path="urdos/limitations/known-limits.html" class="nav-sub-link" data-nav-href="urdos/limitations/known-limits.html">Known limits</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-eim-integration')" data-nav-section="urdos-eim-integration" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-eim-integration">
+        <span class="flex-1 text-left">eIM integration</span>
+        <svg id="chev-urdos-eim-integration" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-eim-integration" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/eim-integration/index.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/asn1-module.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/asn1-module.html">ASN.1 module</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/operations.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/operations.html">Operations</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/signing-and-counters.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/signing-and-counters.html">Signing and counters</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/delivery-paths.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/delivery-paths.html">Delivery paths</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/discovery.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/discovery.html">Discovery</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/test-vectors.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/test-vectors.html">Test vectors</a></li>
+        <li><a href="#" data-nav-path="urdos/eim-integration/worked-example.html" class="nav-sub-link" data-nav-href="urdos/eim-integration/worked-example.html">Worked example</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-architecture')" data-nav-section="urdos-architecture" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-architecture">
+        <span class="flex-1 text-left">Architecture</span>
+        <svg id="chev-urdos-architecture" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-architecture" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/architecture/index.html" class="nav-sub-link" data-nav-href="urdos/architecture/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/architecture/hardware.html" class="nav-sub-link" data-nav-href="urdos/architecture/hardware.html">Hardware</a></li>
+        <li><a href="#" data-nav-path="urdos/architecture/os-layers.html" class="nav-sub-link" data-nav-href="urdos/architecture/os-layers.html">OS layers</a></li>
+        <li><a href="#" data-nav-path="urdos/architecture/internals.html" class="nav-sub-link" data-nav-href="urdos/architecture/internals.html">Internals</a></li>
+        <li><a href="#" data-nav-path="urdos/architecture/testing.html" class="nav-sub-link" data-nav-href="urdos/architecture/testing.html">Testing</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-conformance')" data-nav-section="urdos-conformance" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-conformance">
+        <span class="flex-1 text-left">Conformance</span>
+        <svg id="chev-urdos-conformance" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-conformance" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos/conformance/index.html" class="nav-sub-link" data-nav-href="urdos/conformance/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos/conformance/implementation-status.html" class="nav-sub-link" data-nav-href="urdos/conformance/implementation-status.html">Implementation status</a></li>
+        </ul>
+      </div></div>
+      </li>
+      <li>
+      <button type="button" onclick="toggleSection('urdos-with-yggdrasim')" data-nav-section="urdos-with-yggdrasim" class="nav-link" aria-expanded="false" aria-controls="sec-urdos-with-yggdrasim">
+        <span class="flex-1 text-left">With YggdraSIM</span>
+        <svg id="chev-urdos-with-yggdrasim" class="nav-chevron size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div id="sec-urdos-with-yggdrasim" class="nav-section-content">
+      <div class="nav-section-inner">
+        <ul class="ygg-nav-sublist">
+        <li><a href="#" data-nav-path="urdos-tools/index.html" class="nav-sub-link" data-nav-href="urdos-tools/index.html">Overview</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/card-backend.html" class="nav-sub-link" data-nav-href="urdos-tools/card-backend.html">Card Backend Plugin</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/virtual-reader.html" class="nav-sub-link" data-nav-href="urdos-tools/virtual-reader.html">Virtual Reader</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/download-a-profile.html" class="nav-sub-link" data-nav-href="urdos-tools/download-a-profile.html">Download a Profile</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/eim-packages.html" class="nav-sub-link" data-nav-href="urdos-tools/eim-packages.html">SGP.32 eIM Packages</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/scp80-ota.html" class="nav-sub-link" data-nav-href="urdos-tools/scp80-ota.html">SCP80 OTA</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/scp03-administration.html" class="nav-sub-link" data-nav-href="urdos-tools/scp03-administration.html">SCP03 Administration</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/hil-bridge-modem.html" class="nav-sub-link" data-nav-href="urdos-tools/hil-bridge-modem.html">HIL Bridge to a Modem</a></li>
+        <li><a href="#" data-nav-path="urdos-tools/pico2-usb-link.html" class="nav-sub-link" data-nav-href="urdos-tools/pico2-usb-link.html">Pico 2 over the USB Link</a></li>
+        </ul>
+      </div></div>
+      </li>
+      </ul>
+    </nav>
+<!-- Sidebar footer -->
+    <div class="flex items-center justify-between px-4 py-3 border-t border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <a href="https://github.com/1oT/YggdraSIM/releases/tag/v3.0.0" target="_blank" rel="noopener"
+         class="flex items-center gap-1.5 text-[0.6875rem] font-mono text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844a9.59 9.59 0 012.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        v3.0.0
+      </a>
+      <button type="button" onclick="toggleTheme()"
+              class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-400
+                     hover:text-zinc-600 hover:bg-zinc-100
+                     dark:hover:text-zinc-300 dark:hover:bg-white/[0.08]
+                     transition-colors"
+              aria-label="Switch to dark theme" aria-pressed="false">
+        <!-- Sun (shown in dark mode) -->
+        <svg class="icon-sun size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <!-- Moon (shown in light mode) -->
+        <svg class="icon-moon size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </aside>

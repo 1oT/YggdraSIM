@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-36: A TERMINATED card answers &#x27;6E 00&#x27;, not GlobalPlatform&#x27;s &#x27;6D00&#x27; — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-36-terminated-answers-6e00.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-36: A TERMINATED card answers &#x27;6E 00&#x27;, not GlobalPlatform&#x27;s &#x27;6D00&#x27;</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-36: A TERMINATED card answers &#x27;6E 00&#x27;, not GlobalPlatform&#x27;s &#x27;6D00&#x27;</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Clauses</strong>: GP Common Implementation Configuration
+v2.1 clauses 5.3.2, 5.4.2, 5.5.2, 5.6.2, 5.7.2, 5.8.2, 5.9.2, 5.10.2, 5.11.2, 5.12.2, 5.13.2, 5.14.2; GPCS v2.4
+clause 5.1.1.5; TS 102 221 v18.4 clause 10.2.1.5.0 and Table 10.16.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The Common Implementation Configuration v2.1 gives every command of its chapter 5 the same line: "If the card Life
+Cycle State is TERMINATED, a response of '6D00' shall be returned", and it keeps one command working there: GET DATA
+"is the only command that can be processed by a Security Domain (having the Final Application privilege) when the
+card is in the TERMINATED Life Cycle State". A TERMINATED UrdOS card answers '6E 00' to every command, GET DATA
+included, and serves no Final Application.</p>
+<h2 id="why">Why</h2>
+<p>What a TERMINATED card answers is the card's policy, and the card is a UICC first: TS 102 221 v18.4 Table 10.16 is the
+list of words each command may answer, and '6E 00' ("Class not supported", clause 10.2.1.5.0) is in the column of
+every command, where '6D00' is in none (<code>core/include/urdos/sw_by_command.h</code>). CIC's '6D00' and its Final Application
+are not taken, with Table 10.16 as the reason. A card that terminates keeps nothing to read (UX-05), so a GET DATA
+would have nothing to give.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built.  The check comes before any command is dispatched, so no
+handler sees a command of a TERMINATED card, and again after each command, so that a card the command terminated sends
+'6E 00' in place of that command's answer. On the Pico 2 the default build starts no OS on a TERMINATED card and
+gives no ATR (UX-05); the words on this page are those of the workstation card and of the rest of the session in which
+the card terminated.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing to configure.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nothing to operate: the card is TERMINATED by its fault count or by the signed terminate order (UX-05, UX-07), and
+then answers '6E 00'.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the status word of a command on a TERMINATED card. The ATR is UX-05's: it no longer offers the eUICC's
+functions, which the card no longer has.</p>
+<h2 id="limits">Limits</h2>
+<p>A terminal that reads '6D00' as the sign of a TERMINATED GlobalPlatform card does not find it here; '6E 00' to a
+command of the basic class is that sign on this card. The MANAGE CHANNEL words of CIC v2.1 clause 5.10.2 for a card
+that is not TERMINATED ('6A81', '6200') are not part of this page.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_terminate.c</code> <code>card_after</code> (eight commands of the classes '00', '80', 'A0' and 'FF', among them SELECT, STATUS,
+GET RESPONSE, a STORE DATA for the ISD-R and AUTHENTICATE, each answered '6E 00' alone; the same after a new start) and <code>card_fault_in_command</code> (the
+command that terminates the card answers '6E 00'); every answer held against Table 10.16 by the tests' <code>run()</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

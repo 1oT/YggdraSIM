@@ -10,15 +10,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="../tailwind.css?v=4">
-  <link rel="stylesheet" href="../ygg.css?v=4">
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="../" data-ygg-partial-path="../partials/sidebar.html" data-ygg-active-sub="reference/env-flags.html" data-ygg-open-sections="reference">
 <a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="../ygg-layout.js?v=4"></script>
+  <script src="../ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -142,7 +142,7 @@ registered flag names are read back.</p>
 <h2 id="the-flags">The flags</h2>
 
 
-<p>83 flags in 13 categories, generated from <code>yggdrasim_common/env_flags.py</code>.</p>
+<p>91 flags in 13 categories, generated from <code>yggdrasim_common/env_flags.py</code>.</p>
 <h3 id="build-runtime">Build / runtime</h3>
 <div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
 <thead>
@@ -212,6 +212,14 @@ registered flag names are read back.</p>
 <td>Remote <abbr title="Hardware-In-The-Loop">HIL</abbr> card-relay URL</td>
 </tr>
 <tr>
+<td><code>YGGDRASIM_READER</code></td>
+<td>text</td>
+<td>unset -&gt; reader index 0, or the reader the command names</td>
+<td>immediately</td>
+<td>session only</td>
+<td>Reader of a shell started from the GUI terminal</td>
+</tr>
+<tr>
 <td><code>YGGDRASIM_CARD_RELAY_TOKEN_FILE</code></td>
 <td>path</td>
 <td>unset -&gt; the relay marker's token, else no token</td>
@@ -226,6 +234,14 @@ registered flag names are read back.</p>
 <td>immediately</td>
 <td>runtime root</td>
 <td>Override the simulated-<abbr title="Subscriber Identity Module">SIM</abbr> quirks file</td>
+</tr>
+<tr>
+<td><code>YGGDRASIM_SIM_BEHAVIOUR_PROFILE</code></td>
+<td>path</td>
+<td>Workspace/SIMCARD/behaviour_profiles/card_behaviour_profile.json when present</td>
+<td>next launch</td>
+<td>runtime root</td>
+<td>Override the simulated card's behaviour profile</td>
 </tr>
 <tr>
 <td><code>YGGDRASIM_SIM_ISDR_CONFIG</code></td>
@@ -305,6 +321,46 @@ registered flag names are read back.</p>
 <td>immediately</td>
 <td>runtime root</td>
 <td>Enable <abbr title="3GPP TUAK authentication algorithm set">TUAK</abbr> auth algorithm in the simulator</td>
+</tr>
+<tr>
+<td><code>YGGDRASIM_SIM_HISTORY_CAP</code></td>
+<td>integer</td>
+<td>unset -&gt; 256</td>
+<td>next launch</td>
+<td>runtime root</td>
+<td>Simulated card: entries kept per history list</td>
+</tr>
+<tr>
+<td><code>YGGDRASIM_SIMCARD_ALLOW_LIVE_BIP</code></td>
+<td><code>1</code> / unset</td>
+<td>unset -&gt; offline, no channel opened</td>
+<td>immediately</td>
+<td>runtime root</td>
+<td>(sensitive) Simulated card: let its BIP bootstrap reach the network</td>
+</tr>
+<tr>
+<td><code>YGGDRASIM_SIMCARD_BIP_DNS_RESOLVER</code></td>
+<td>text</td>
+<td>unset -&gt; 192.0.2.53</td>
+<td>immediately</td>
+<td>runtime root</td>
+<td>Simulated card: DNS resolver of the live BIP bootstrap</td>
+</tr>
+<tr>
+<td><code>YGGDRASIM_SIM_OTA_LOW_COUNTER_06</code></td>
+<td><code>1</code> / unset</td>
+<td>unset -&gt; '02' (CNTR low, Table 5)</td>
+<td>immediately</td>
+<td>runtime root</td>
+<td>Simulated card: answer a low <abbr title="Over-The-Air">OTA</abbr> counter with an unsecured '06'</td>
+</tr>
+<tr>
+<td><code>YGGDRASIM_SIM_EXTENDED_LOGICAL_CHANNELS</code></td>
+<td><code>1</code> / unset</td>
+<td>unset -&gt; channels 1 to 3</td>
+<td>immediately</td>
+<td>runtime root</td>
+<td>Simulated card: open logical channels 4 to 19</td>
 </tr>
 </tbody>
 </table></div>
@@ -692,6 +748,14 @@ registered flag names are read back.</p>
 <td>Finished Local <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> operations kept before the oldest are pruned</td>
 </tr>
 <tr>
+<td><code>YGGDRASIM_LOCAL_OTA_STORE</code></td>
+<td>path</td>
+<td>~/.yggdrasim/local_ota/</td>
+<td>immediately</td>
+<td>runtime root</td>
+<td>Store of the Local <abbr title="Over-The-Air">OTA</abbr> platform: cards, key sets, operation queues and SCP81 sessions</td>
+</tr>
+<tr>
 <td><code>YGGDRASIM_SAIP_UNIVERSAL_DEFAULTS</code></td>
 <td><code>1</code> / unset</td>
 <td>unset → templates are seeded from the list</td>
@@ -1048,13 +1112,13 @@ registered flag names are read back.</p>
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="../ygg.js?v=4"></script>
+<script src="../ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

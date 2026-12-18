@@ -10,8 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="tailwind.css?v=4">
-  <link rel="stylesheet" href="ygg.css?v=4">
+  <link rel="stylesheet" href="tailwind.css?v=5">
+  <link rel="stylesheet" href="ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="" data-ygg-partial-path="partials/sidebar.html" data-ygg-active-link="user-manual.html">
@@ -20,7 +20,7 @@
 
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="ygg-layout.js?v=4"></script>
+  <script src="ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -288,9 +288,13 @@ disabled today is still disabled tomorrow.</p>
 <li>On the CLI, <code>yggdrasim-scp03</code>, <code>yggdrasim-scp11-live</code> and
   <code>yggdrasim-scp11-local-access</code> take <code>--reader "&lt;reader name&gt;"</code> with the
   exact <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> reader name. Without it they open the first reader the system
-  lists. <code>yggdrasim-scp11-eim-local</code> has no reader option and always uses
-  the first reader; <code>yggdrasim-scp80</code> uses the reader of its configuration
-  (<code>show</code> lists <code>reader_idx</code> and <code>reader_name</code>).</li>
+  lists. <code>yggdrasim-scp11-eim-local</code> and <code>yggdrasim-scp80</code> take
+  <code>--reader "&lt;reader name&gt;"</code> as well, and a <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> index only when it is
+  given (<code>--reader-index &lt;n&gt;</code>; in the <abbr title="Over-The-Air">OTA</abbr> shell also <code>set reader_idx &lt;n&gt;</code>,
+  for that run only). Without a name or an index their card verbs open no
+  reader, because the first index is whichever reader a driver lists first;
+  started from the GUI terminal, they take the top-bar reader.
+  The <abbr title="Over-The-Air">OTA</abbr> shell keeps <code>reader_name</code> in its configuration (<code>show</code> lists it).</li>
 <li>In the GUI, the reader pill in the top bar binds the reader the modules
   work on. Binding a reader starts nothing; a module that needs a reader
   asks for one first (GUI section 2.4).</li>
@@ -644,13 +648,13 @@ card's own Notifications name <code>rsp.example.com</code>, which no server answ
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="ygg.js?v=4"></script>
+<script src="ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

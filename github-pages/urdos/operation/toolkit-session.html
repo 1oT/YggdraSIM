@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The toolkit session — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/toolkit-session.html" data-ygg-open-sections="urdos-operation">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">The toolkit session</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">The toolkit session</h1>
+        <p class="page-lead mb-8">TS 102 223 v18.3 and TS 102 221 v18.4 clause 14.6. The card owns the toolkit session: after TERMINAL PROFILE it
+issues what it needs without waiting for the terminal
+(<a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>,
+<a href="../register/ux-27-bip-agent-and-event-list.html">UX-27</a>).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#terminal-profile" class="toc-link">TERMINAL PROFILE</a>
+            <a href="#the-events-the-card-asks" class="toc-link">The events the card asks</a>
+            <a href="#what-the-card-issues" class="toc-link">What the card issues</a>
+            <a href="#the-applets" class="toc-link">The applets</a>
+            <a href="#91-xx" class="toc-link">91 XX</a>
+            <a href="#fetch-and-terminal-response" class="toc-link">FETCH and TERMINAL RESPONSE</a>
+            <a href="#envelope" class="toc-link">ENVELOPE</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="terminal-profile">TERMINAL PROFILE</h2>
+<p><code>core/src/terminal.c</code>: P1 and P2 must be 0 (<code>6A86</code>), the data not empty (<code>6700</code>); nothing about the content is checked.
+The profile is kept in RAM (at most 64 octets) for the card session and voided by a reset or a performed REFRESH
+"eUICC Profile State Change". Every proactive command the card issues is gated on its bit in the profile
+(<code>urdos_terminal_offers</code>). On receipt the card computes the events it asks, owes a SET UP EVENT LIST when there are any
+and byte 5 b1 is offered, and runs every application's <code>on_profile</code> hook. The answer is <code>91 xx</code> when a command is now
+pending, else <code>90 00</code>; a default card owes its SET UP EVENT LIST, so <code>91 xx</code> is the default answer</p>
+
+<p>.</p>
+<h2 id="the-events-the-card-asks">The events the card asks</h2>
+<p>The first SET UP EVENT LIST after TERMINAL PROFILE asks :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Event</th>
+<th>Asked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data available <code>09</code>, Channel status <code>0A</code></td>
+<td>always, as the OS's own session events, the IPAe active or not</td>
+</tr>
+<tr>
+<td>Local connection <code>0D</code></td>
+<td>by the BIP agent</td>
+</tr>
+<tr>
+<td>Location status <code>03</code> and Network Rejection <code>12</code></td>
+<td>while the IPAe is active </td>
+</tr>
+<tr>
+<td>the events of registered applets</td>
+<td>while the applet's profile is enabled</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each event is asked only when the TERMINAL PROFILE offers it (TS 102 223 v18.3 clause 6.4.16). Each event goes to the
+owner of its channel, or to the application that asked it, and an event only the OS asked for is answered <code>90 00</code> and dropped</p>
+
+<p>.</p>
+<h2 id="what-the-card-issues">What the card issues</h2>
+<p>The default application list of both ports is the IPAe, the SCP81 session engine and the BIP agent, in that order, and <code>urdos-host</code> has the
+USAT Interpreter after the IPAe (<a href="../register/ux-56-usat-interpreter-in-the-toolkit-runtime.html">UX-56</a>)</p>
+
+<p>. The IPAe is inactive for a card session whose TERMINAL CAPABILITY
+declares IPAd support (tag <code>84</code> b1); the card then issues only what its other active applications and its own session
+events ask. With the IPAe active the card issues, on its own, the IPAe's TIMER MANAGEMENT, PROVIDE LOCAL INFORMATION and
+the channels of its polls.</p>
+<p>The service tables follow what the card does. <code>URDOS_HAS_TOOLKIT</code> is split by function, and a service of EF.UST or
+EF.IST is kept at installation where the card does what it names: among them UST service 29 (SMS-CB data download, whose
+ENVELOPE the card handles) and UST service 80 (the connectivity parameters its own BIP channels use)</p>
+
+<p>.</p>
+<p>After every command whose transaction held, the runtime issues at most one command, in this order, while the slot is
+idle and a profile was received (<code>core/src/toolkit.c</code> <code>urdos_toolkit_after_command</code>): a REFRESH of the ISD-R that found
+the slot taken; SET UP EVENT LIST; SET UP MENU; POLL INTERVAL or POLLING OFF (only when an applet asked); a Proof of
+Receipt by SEND SHORT MESSAGE; one turn for each registered application, round robin; the applets registered for the
+proactive handler.</p>
+<p>Other sources: REFRESH after an enable or disable with the refresh flag (mode <code>09</code> when byte 34 b6 is offered, else <code>04</code>) and after a memory reset that deleted the enabled profile
+(mode <code>04</code> always); the Immediate and Error Actions of a remote management script (DISPLAY TEXT, PLAY TONE, REFRESH in any mode; the build's default issues all of them,
+<code>urdos_rfm_actions_issued</code>); the channels of a PUSH (the BIP agent) and of an HTTP Administration Session (the SCP81 session engine).</p>
+<h2 id="the-applets">The applets</h2>
+<p>The CAT runtime of TS 102 241 v18.1 clause 6 triggers the toolkit applets installed on the card: those of the ISD-A's
+space and those of the enabled profile, made by INSTALL [for install] or by a PE-Application's <code>instanceList</code> (decision
+125). An instance's registrations (menu items, events, timers, TAR
+values) are kept in the store with it. They are live while the instance is selectable and not LOCKED (clause 6.1.0,
+page 14) and its profile is enabled; a profile that is being installed
+or is disabled triggers none of its applets. A change of the enabled profile makes the old profile's registrations
+dormant and the new one's live, and the card issues SET UP MENU and SET UP EVENT LIST again for what changed.</p>
+<p>ENVELOPE (menu selection <code>D3</code>, event download <code>D6</code>, timer expiration <code>D7</code>, SMS-PP download <code>D1</code> as an unformatted
+message or a Command Packet to an applet's TAR) and the
+turns after a command reach the instance's <code>processToolkit</code> through its <code>ToolkitInterface</code> object, which the runtime
+asks for with <code>getShareableInterfaceObject(null, 1)</code> (clause 6.7.0). A turn that the terminal's command starts is part
+of that command's transaction. A turn after a command, and the resumption after a TERMINAL RESPONSE, run in a
+transaction of the card's own, committed when the applet returns or waits.
+When the store refuses that transaction, nothing of the turn is kept and the terminal's answer stays what it was (clause
+6.1.0: the terminal is not adversely affected by a failure of an applet).</p>
+<p>An applet that waits in <code>ProactiveHandler.send()</code> keeps its frames and what it made before it waited (the arrays of
+<code>makeGlobalArray</code>, the global arena, its OneShot objects) through every other invocation meanwhile: another applet's
+turn, or the <code>install()</code> and <code>processData</code> of a download. It is
+active (JCRE 3.1 clause 11.3.4.1): a DELETE of it is answered <code>69 85</code>, and a requested object deletion waits until no
+applet is suspended. While its command is pending, EnableProfile
+answers catBusy (SGP.22 v2.7 clause 5.7.16, page 218). The TERMINAL RESPONSE resumes it with <code>send()</code>'s result. A
+reset or a change of the enabled profile ends its invocation without resuming it ,
+and so does a failed transaction of the command it waited in ;
+what it held is given back.</p>
+<p>After a command that held, the applets hear of what it changed (TS 102 241 v18.1 clause 6.2;
+<a href="../register/ux-32-file-updates-and-memory-monitoring.html">UX-32</a>). Each UPDATE BINARY, UPDATE RECORD, INCREASE and SET
+DATA of the terminal raises EVENT_EXTERNAL_FILE_UPDATE to the applets that registered the file or a directory above it:
+Device Identities terminal to UICC, the AID of an ADF, the File List with the file's path from the MF (an SFI turned
+into its identifier, <code>3F00 7FFF</code> for an ADF), and the File Update Information: the offset or the absolute record and
+the octets updated, or a BER-TLV object's tag and length (the tag alone when deleted or aborted)</p>
+
+<p>. An RFM command string raises EVENT_REMOTE_FILE_UPDATE once, after the string, to each applet with
+the files it registered in the string's order; a file the string deleted is left out  .
+An applet's own <code>uicc.access</code> FileView raises neither. An UPDATE RECORD of EF SMS that stores a received SMS-DELIVER
+raises EVENT_UNFORMATTED_SMS_PP_UPD (TS 31.130 v19.2.0 clause 6.2) with the record's number and status, its address and
+its TPDU ; one that stores a Command Packet raises EVENT_FORMATTED_SMS_PP_UPD to
+the applet of its TAR, the packet deciphered and its counter taken, and an SMS data download over several records is
+linked first (<a href="../register/ux-49-formatted-and-linked-messages.html">UX-49</a>). A program or erase the flash refuses, or a page of the store found lost, raises
+EVENT_MEMORY_FAILURE after the next command, once per applet in the card's life .</p>
+<h2 id="91-xx"><code>91 XX</code></h2>
+<p><code>core/src/proactive.c</code> <code>urdos_proactive_status</code>: only when a command is pending (issued, not fetched) and a TERMINAL
+PROFILE was received, <code>90 00</code> becomes <code>91 LL</code> with LL the length of the <code>D0</code> object; <code>62 F1</code> becomes <code>62 F2</code> and
+<code>63 F1</code> becomes <code>63 F2</code>. Not applied to <code>61 xx</code>, to an R-MAC-protected answer, or after SUSPEND UICC.</p>
+<h2 id="fetch-and-terminal-response">FETCH and TERMINAL RESPONSE</h2>
+<p>FETCH: nothing issued <code>6900</code>; a Le larger than the command <code>6C LL</code>; equal, the command and <code>90 00</code>; smaller, Le octets
+and <code>61 xx</code>. A command fetched and not answered is handed out again.</p>
+<p>TERMINAL RESPONSE: nothing fetched <code>6900</code>; Command details and Result are required; Command details must name the
+command or be number <code>00</code>; a general result outside clause 8.12 is not understood. Understood: <code>90 00</code>. Not understood:
+<code>6F00</code> (<a href="../register/ux-24-terminal-response-6f00.html">UX-24</a>). A fetched command not answered within 32 other commands
+is abandoned (<a href="../register/ux-25-proactive-patience.html">UX-25</a>). A command never fetched stays pending for the card
+session and its <code>91 xx</code> follows every <code>90 00</code>.</p>
+<h2 id="envelope">ENVELOPE</h2>
+<p><code>core/src/terminal.c</code> <code>urdos_cmd_envelope</code>, TS 101 220 v19 Table 7.17 whole: <code>D1</code> SMS-PP download to the secured
+packet layer; <code>D2</code> Cell Broadcast and <code>D9</code> USSD to the same when formatted, else to the applets of their unformatted events;
+<code>D3</code> menu selection, <code>D4</code> call control and <code>D5</code> MO SMS control to the applet that registered, its posted data the
+answer, else <code>90 00</code>; <code>DB</code> MMS notification to the applets of EVENT_UNRECOGNIZED_ENVELOPE; <code>D6</code> event download only for an event the card registered; <code>D7</code>
+timer expiration to the application or applet that owns the timer; <code>DA</code>, <code>DC</code>, <code>DD</code>, <code>DF</code> and <code>E0</code>, reports, <code>90 00</code>;
+<code>DB</code> that no applet takes <code>6F00</code>; tags the card does not take or outside the table <code>6A81</code>; <code>9300</code> when the toolkit is busy. STATUS never starts the IPAe (<a href="../register/ux-04-ipae-timers.html">UX-04</a>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#terminal-profile" class="toc-link">TERMINAL PROFILE</a>
+            <a href="#the-events-the-card-asks" class="toc-link">The events the card asks</a>
+            <a href="#what-the-card-issues" class="toc-link">What the card issues</a>
+            <a href="#the-applets" class="toc-link">The applets</a>
+            <a href="#91-xx" class="toc-link">91 XX</a>
+            <a href="#fetch-and-terminal-response" class="toc-link">FETCH and TERMINAL RESPONSE</a>
+            <a href="#envelope" class="toc-link">ENVELOPE</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

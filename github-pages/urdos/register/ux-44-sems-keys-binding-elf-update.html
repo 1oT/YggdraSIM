@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-44: SEMS keys, binding and ELF updates by a script: the readings where GP Amendment I is silent — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-44-sems-keys-binding-elf-update.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-44: SEMS keys, binding and ELF updates by a script: the readings where GP Amendment I is silent</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-44: SEMS keys, binding and ELF updates by a script: the readings where GP Amendment I is silent</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension.
+<strong>Clauses</strong>: GP Amendment I v1.2 clauses 4.8.2.2 and 4.8.2.3 (pages 54, 55), 6.2.1 (page 66), 6.3.6 Table 6-12 (page
+72), 7.4.2 (page 78), 7.7 (page 82), 7.12 to 7.14 (pages 94 to 101), 7.17 to 7.20 (pages 105 to 110), Annex A.1 (pages
+111, 112); GP Amendment A v1.2 clause 3.5 Table 3-20; GPCS v2.4 clauses B.3.2.1, B.3.2.2, Table 11-16; GP Amendment H
+v1.1 Tables 4-2 to 4-4 and 4-8. A step of the ELF Upgrade that MANAGE ELF UPGRADE carries for a script is taken over
+the SEMS Application's virtual I/O (UX-09).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The SEMS Application executes SEMS_BINDING_SE, SEMS_KEY_ROTATION, SEMS_STORE_KEY, SEMS_PULL_KEY_GP (scenarios #1
+and #3), SEMS_BEGIN_MANAGE_ELF_UPGRADE and SEMS_END_MANAGE_ELF_UPGRADE, and updates an ELF a script loaded when a script
+loads a higher version of it. Where the document does not say what the card does, it does this:</p>
+<ul>
+<li>The SE's Serial Number (clause 7.17.2) is CERT.CASD.ECDSA's '42' followed by its '93'. SEMS_BINDING_SE with an empty
+  Serial Number ('58' '00') names no SE and binds nothing; one that differs in a value or in its length makes every later
+  command of the script '6985'.</li>
+<li>SEMS_KEY_ROTATION takes each key with the identifiers that name it and only with them: SK.CA-SEMS.ENC with its
+  identifier, PK.CA-SEMS.AUT with the CA-SEMS ID and the key ID. A key without them, or an identifier without its key,
+  is '6A80'; a key off its curve is '6A88'. The old keys stay until the new ones are whole.</li>
+<li>SEMS_STORE_KEY mode '02' diversifies with the last 16 octets of the Serial Number (row A480 (5)): AES(K)[SN] for an
+  AES base key, and for a triple DES one the two halves of SN each enciphered with TDEA in ECB. AES keys are of 16, 24 or
+  32 octets, as GPCS v2.4 Table 11-16 has them (row A480 (9): Table 7-19 writes 16). With P1 other than '00' the key set
+  of P1 is replaced and C-DATA's KVN is P1's; no key set moves to another version.</li>
+<li>SEMS_PULL_KEY_GP scenario #1: '95' '5C' is one base key, the RGK of 16 octets, kept as key '82' (default '01') of the
+  key set '83' (default '01'), type '80' (triple DES); a key set of that version is replaced (page 95). The RGK is
+  enciphered under PK.SP.ENC.S1 by RSAES-OAEP with SHA-256 (GPCS v2.4 B.3.2.2); the whole of Amd A Table 3-20 (the SD's
+  AID, the content of 'A6', the enciphered RGK) is the Remainder Data of Table 7-28, signed with SK.CASD.AUT of 2048 bits
+  by RSASSA-PSS with SHA-256 and a salt of 32 (B.3.2.1), which recovers no part of it. The response is returned 245
+  octets at a time by the SEMS_PULL_KEY_GP of length 0.</li>
+<li>SEMS_PULL_KEY_GP scenario #3 takes b1 of '90' set (Table 7-30, row A480 (4)); a key set of the version given is then
+  replaced, as page 95 says. The rest of 'A6' is read as Amd A Table 3-17 by the CASD, which answers '85' and '86'.</li>
+<li>An ELF update by SEMS_INSTALL_FOR_LOAD at a higher version (clause 7.7.1, Annex A.1) is MANAGE ELF UPGRADE [start] of
+  GP Amendment H with one request for the ELF and the options '84' ("including all options set": the Restore Phase at
+  the last LOAD, and a session a cut interrupted resumed at power-up), then INSTALL [for load]. While the ELF waits for
+  its new version, the next SEMS_INSTALL_FOR_LOAD of it is the further attempt of step 4, and SEMS_DELETE of it is MANAGE
+  ELF UPGRADE [abort]. The same script replayed after a cut finishes the update: a Saving Phase the cut interrupted is
+  resumed, a session that waits has the ELF loaded, and at the version on the card a session the cut interrupted is
+  resumed and the owner record takes that version. The holder's SEMS_DELETE of an ELF that is neither on the card nor
+  in a session removes the owner record it left, and answers '9000' as for any absent object.</li>
+<li>An ELF that no script loaded may be updated, and named in the List of SEMS_BEGIN_MANAGE_ELF_UPGRADE, when the script's
+  '4D' for it has b3 set (Table 7-45 read with its third sub-bullet).</li>
+<li>In a SEMS_BEGIN_MANAGE_ELF_UPGRADE block the requests of one session come in several MANAGE ELF UPGRADE [start]s
+  (P1 b5); each [start] after the first follows the one before it.</li>
+<li>Clause 6.2.1 names Table 5-2 (the Signature Format) for a secured SEMS command; the card follows Table 5-3, the
+  Secured SEMS Command Format of page 62, as UX-34 says (row A480 (7)).
+  Table 6-12's two rows '6999' and '6A82' are one row with two status words (row A480 (8)); the card answers '6A82' when
+  the SEMS Application is not on it and has no life cycle state that rejects its selection.</li>
+<li>A STORE DATA sequence of several blocks sent through SEMS_APDU in several PROCESS SCRIPT COMMANDs is one sequence:
+  the card does not end the Target's sequence at a PROCESS SCRIPT COMMAND to the SEMS Application.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>SEMS and the ELF Upgrade Process are built, that process off by default, triple DES built, and the card takes the
+readings below; each reading is the one the document's tables and figures support where its prose is silent or differs.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/sems_keys.c</code> (<code>urdos_sems_cmd_binding_se</code>, <code>urdos_sems_cmd_key_rotation</code>, <code>urdos_sems_cmd_store_key</code>,
+<code>diversify</code>, <code>urdos_sems_cmd_pull_key_gp</code>, <code>scenario1</code>, <code>scenario3</code>); <code>core/src/sems_elf.c</code>
+(<code>urdos_sems_cmd_begin_elf_upgrade</code>, <code>urdos_sems_cmd_end_elf_upgrade</code>, <code>urdos_sems_elf_apdu</code>, <code>urdos_sems_elf_update</code>,
+<code>urdos_sems_elf_replay</code>, <code>urdos_sems_elf_abort</code>); <code>core/src/sems_ccm.c</code> (<code>urdos_sems_cmd_install_for_load</code>,
+<code>urdos_sems_cmd_delete</code>); <code>core/src/sems.c</code> (<code>urdos_sems_keeps_sequence</code>); <code>core/src/card.c</code>;
+<code>core/include/urdos/sems.h</code> (<code>URDOS_SEMS_GP_CRT_ROWS</code>, <code>URDOS_SEMS_GP_MAX</code>).</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>SK.CASD.AUT and SK.CASD.ECKA are the CASD's, put in when the card is made; the ELF update needs the ELF Upgrade Process (UX-09), off by
+default in every build and on with <code>-Delf_upgrade=true</code>. Without it SEMS_BEGIN_MANAGE_ELF_UPGRADE and
+SEMS_END_MANAGE_ELF_UPGRADE answer '6F12' and an update '6985'.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A Service Provider's script; the SEMS Device Agent replays a script a cut stopped.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The key sets of the Security Domain the script installed; the SEMS Application's own keys; an ELF of the script's
+holder (or one its '4D' names) and its instances' data through the ELF Upgrade. It never touches another holder's ELF
+or a key set of another domain.</p>
+<h2 id="limits">Limits</h2>
+<p>SEMS_PULL_KEY_GP's data and its response are each at most 666 octets (<code>URDOS_SEMS_GP_MAX</code>: scenario #1's response with a
+key of 2048 bits and an 'A6' of 127 octets); scenario #1 takes a modulus of 2048 bits.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_sems_k47.c</code> (<code>test_k47_binding</code>, <code>test_k47_rotation</code>, <code>test_k47_store_key</code>, <code>test_k47_pull_key_gp1</code>,
+<code>test_k47_pull_key_gp3</code>, <code>test_k47_elf_block</code>, <code>test_k47_elf_update</code>, <code>test_k47_store_data_blocks</code>,
+<code>test_k47_power_cuts</code>); <code>tests/sems_reference.py</code> (the script's responses, the signature and the RGK of scenario #1,
+the diversification).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

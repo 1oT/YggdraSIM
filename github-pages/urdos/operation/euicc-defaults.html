@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The eUICC&#x27;s defaults — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/euicc-defaults.html" data-ygg-open-sections="urdos-operation">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">The eUICC&#x27;s defaults</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">The eUICC&#x27;s defaults</h1>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-isd-r" class="toc-link">The ISD-R</a>
+            <a href="#profiles" class="toc-link">Profiles</a>
+            <a href="#notifications" class="toc-link">Notifications</a>
+            <a href="#what-euiccinfo2-declares" class="toc-link">What EUICCInfo2 declares</a>
+            <a href="#the-ipae-and-the-ipad" class="toc-link">The IPAe and the IPAd</a>
+            <a href="#eim-configuration" class="toc-link">eIM configuration</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-isd-r">The ISD-R</h2>
+<p>AID <code>A0 00 00 05 59 10 10 FF FF FF FF 89 00 00 01 00</code>; the ECASD's ends <code>02 00</code> (<code>core/include/urdos/isdr.h</code>). It is
+selected by name (P1 <code>04</code>, P2 <code>00</code> or <code>02</code>); a card without a platform (an <code>--image</code> card) answers <code>6A82</code>. Its functions
+arrive in STORE DATA (<code>80 E2</code>, the ES10 transport of SGP.22 v2.7 clause 5.7.2), a request at most 1536 octets.</p>
+<p>Which functions are open depends on what this card session's TERMINAL CAPABILITY declared (<code>URDOS_ISDR_GATE</code>,
+<code>core/src/isdr.c</code>): tag <code>83</code> b1 (LUId), b2 (LPDd), b3 (LDSd), tag <code>84</code> b1 (IPAd); IpaeActivationRequest (<code>BF42</code>) is
+always open. A tag inside the gate that the card does not take answers <code>6A88</code>.</p>
+<h2 id="profiles">Profiles</h2>
+<p>A flash image's profile is slot 0, enabled, operational class, no policy rules (<code>ports/host/slot.c</code>). The platform has
+16 profile slots unless the image says otherwise (<code>urdos-mkimage --slots</code>, 2 to 64). An enable or disable with the
+refresh flag issues REFRESH (mode <code>09</code> when the terminal offers it, else <code>04</code>); without the flag the switch is carried
+out when the command commits. A memory reset always uses mode <code>04</code>. After a switch the PIN states are reset, channels
+on applications are closed and the MF is selected; the terminal sends TERMINAL PROFILE again.</p>
+<p>With no profile enabled the card runs on the platform's default file system: the MF and EF.UMPC under it. The MF
+carries its own access rule in the expanded format, <code>AB 05 80 01 7F 97 00</code>: every access mode of a DF is NEVer, since
+this file system has no ADM, and its FCP has the one security attribute TS 102 221 v18.4 Table 11.3 asks of an MF</p>
+
+<p>. EF.UMPC is read ALWays and changed NEVer.</p>
+<p>A profile whose package carries an applet is installed whatever profile is enabled. What the applet's instance
+registers (the Toolkit Registry, its menu entries, events and timers, its selectability) takes effect only while its
+profile is enabled.</p>
+<h2 id="notifications">Notifications</h2>
+<p>Notifications follow the profile's notificationConfigurationInfo; a profile with none makes none. With a server that
+showed SGP.22 v3, no enable or disable notification is made for a Test Profile; the Emergency Profile makes none.</p>
+<h2 id="what-euiccinfo2-declares">What EUICCInfo2 declares</h2>
+<p>EUICCInfo2 declares what the build has: in uiccCapability each capability the build carries (SGP.22 v2.7 clause 5.7.8), the EAP
+client, the IoT Minimal Profile, the SSIM with EAP-AKA', DF links, GBA, EF eAKA, SUCI NSWO and the NID among
+them; globalplatformVersion 2.4.0, since the card follows GPCS v2.4 and not the v2.3 the clause names; rspCapability with the bit of
+each function the card runs; treProperties isDiscrete; and in iotSpecificInfo ecallSupported, fallbackSupported and
+fallbackAllowedUpdateSupported (SGP.32 v1.3 clause 5.9.2): the Emergency Mechanism (EnableEmergencyProfile and
+DisableEmergencyProfile, clauses 5.9.22 and 5.9.23) and the Fallback Mechanism are in every card with an ISD-R. ts102241Version is
+present only in a build whose uiccCapability declares the applet runtime. The meson options <code>euiccinfo2_uicc_capability_bits</code> and
+<code>euiccinfo2_more_claims</code> turn the declarations off and give the EUICCInfo2 of the card the recorded download was made with.</p>
+
+
+<h2 id="the-ipae-and-the-ipad">The IPAe and the IPAd</h2>
+<p>The IPAe and its ESipa client are in every default build, the Pico 2 firmware and <code>urdos-host</code> alike, and the ISD-R
+declares ipaeSupported. The IPAe is active for a card session unless its TERMINAL CAPABILITY declares IPAd support
+(tag <code>84</code> b1); an IpaeActivationRequest from the IPAd keeps its meaning of SGP.32 v1.3 clause 3.8.4. STATUS never
+starts the IPAe; it polls on its own timers (<a href="../register/ux-04-ipae-timers.html">UX-04</a>,
+<a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>).</p>
+<p><strong>One RSP session at a time.</strong> Beside a Device whose LPA is in the Device, an LPAd (tag <code>83</code> LPDd) or an IPAd that
+activated the IPAe, the IPAe is active too, and both reach the same ISD-R. Whichever of the terminal's RSP session and the
+IPAe's own began first runs to its end; the card holds the other until it has. The terminal's functions that would open or
+join an RSP session, or change the profiles or the notifications, are answered <code>69 85</code> while the IPAe's session is open;
+the IPAe starts no session of its own while the terminal's is open, and its owed poll runs at the first turn after
+(<a href="../register/ud-05-rsp-one-session.html">UD-05</a>).</p>
+<p>The IPAe's settings come from the image (<code>urdos-build</code>, <a href="../register/ux-18-ipae-settings-in-the-image.html">UX-18</a>),
+each checked against its range :</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the first attempt after the card session starts</td>
+<td>30 s </td>
+</tr>
+<tr>
+<td>the poll interval</td>
+<td>3600 s </td>
+</tr>
+<tr>
+<td>the wait after a failed attempt</td>
+<td>60 s </td>
+</tr>
+<tr>
+<td>the watchdog of a wait for data</td>
+<td>30 s </td>
+</tr>
+<tr>
+<td>the poll while the network is lost</td>
+<td>60 s</td>
+</tr>
+<tr>
+<td>the attempts in a row that did not reach the eIM, while a granted rollback waits, before the Profile Rollback</td>
+<td>5 </td>
+</tr>
+<tr>
+<td>the failed attempts after a network loss before the Profile Rollback or the Fallback Mechanism</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div>
+<p>The settings are kept on the platform and survive a reset; a profile switch does not change them. The image builder's
+keys and ranges are on the <a href="../configuration/urdos-build.html">urdos-build</a> page.</p>
+<p><strong>Poll now.</strong> A STORE DATA to the ISD-R from the terminal starts an eIM poll at once. It is the one setting command
+taken unsigned (<a href="../register/ux-19-poll-now.html">UX-19</a>); its private tag, <code>FF60</code>, is defined there.</p>
+<p><strong>Signed commands.</strong> Reading and setting the IPAe's settings and those of the Fallback Mechanism and the Profile
+Rollback, and starting either by hand, are UrdOS alternatives inside SGP.32's eUICC Package: signed by an eIM of the
+card's eIM Configuration Data, counted against replay and verified as every eUICC Package is, and answered in a
+EuiccPackageResult signed by the eUICC  (<a href="../register/ux-20-euicc-package-alternatives.html">UX-20</a>,
+<a href="../eim-integration/index.html">eIM integration</a>).</p>
+<p><strong>Network loss.</strong> The IPAe asks Location status and Network Rejection, and reads PROVIDE LOCAL INFORMATION's location
+information; no service, limited service and a Network Rejection are a network loss. On it the IPAe starts the lost poll's
+timer, 60 s by default, and counts each expiry as an attempt that fails for lack of service. After the set number of them it
+triggers the Profile Rollback where one is armed, else the Fallback Mechanism where a Fallback Profile is allowed. The
+count is RAM only: kept over a warm reset, lost at a power cycle 
+(<a href="../register/ux-21-network-loss-trigger.html">UX-21</a>).</p>
+<p><strong>A new country.</strong> A mobile country code in the location information that differs from the last one seen starts an eIM
+poll. The last code is kept on the platform, written only when it changes, so a power cycle does not start a poll</p>
+
+<p>(<a href="../register/ux-22-mcc-change-poll.html">UX-22</a>).</p>
+<h2 id="eim-configuration">eIM configuration</h2>
+<p>The image may carry the initial eIM configuration the IPAe polls, under <code>urdos-build</code>'s <code>eim</code> key
+; an image without it starts with no eIM Configuration Data. AddInitialEim is taken when no eIM
+is there and refused with associatedEimAlreadyExists otherwise (SGP.32 v1.3 clause 5.9.4); up to 4 eIMs
+(<code>URDOS_EIM_CONFIGS_MAX</code>). An eUICC Package for an unknown eimId gets an unsigned error carrying the eimId; every other
+answer is signed.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-isd-r" class="toc-link">The ISD-R</a>
+            <a href="#profiles" class="toc-link">Profiles</a>
+            <a href="#notifications" class="toc-link">Notifications</a>
+            <a href="#what-euiccinfo2-declares" class="toc-link">What EUICCInfo2 declares</a>
+            <a href="#the-ipae-and-the-ipad" class="toc-link">The IPAe and the IPAd</a>
+            <a href="#eim-configuration" class="toc-link">eIM configuration</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

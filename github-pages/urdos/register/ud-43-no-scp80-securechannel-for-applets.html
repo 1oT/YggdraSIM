@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-43: An applet personalized through an SCP &#x27;80&#x27; secured packet gets no SCP &#x27;80&#x27; SecureChannel — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-43-no-scp80-securechannel-for-applets.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-43: An applet personalized through an SCP &#x27;80&#x27; secured packet gets no SCP &#x27;80&#x27; SecureChannel</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-43: An applet personalized through an SCP &#x27;80&#x27; secured packet gets no SCP &#x27;80&#x27; SecureChannel</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Clauses</strong>: GP UICC Configuration v2.0 clause 3.1.2.1.4; GP Java
+Card API 1.7 (org.globalplatform.SecureChannel); GPCS v2.4 clause 11.11.1 and Annex A.1.11 (page 242).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>When a command reaches a Security Domain in an SCP '80' secured packet, "the secure messaging has already been processed
+before forwarding the APDU command string to the Security Domain" (UICC Configuration v2.0 clause 3.1.2.1.4), and the
+clause defines what the SecureChannel interface does then: getSecurityLevel reflects the packet's SPI, processSecurity
+throws SW_INS_NOT_SUPPORTED, unwrap and wrap pass the data, encryptData and decryptData use key '03' of the packet's key
+set in AES CBC with a null ICV, resetSecurity throws SW_CONDITION_OF_USE_NOT_SATISFIED.</p>
+<p>The one place where UrdOS hands an applet a command of a Security Domain is a STORE DATA of a personalization session
+whose Target Application is the applet (GPCS v2.4 clause 11.11.1, Annex A.1.11): the domain unwraps it and forwards
+header and data to the applet's processData. The card gives the applet runtime the command alone. The packet's SPI, its
+key set and its keys are not passed across the seam, so the SecureChannel an applet holds during that processData cannot
+report the packet's security level or cipher with the packet's key '03' as the clause asks.</p>
+<h2 id="why">Why</h2>
+<p>A mandatory requirement the card does not meet has its page here. The Java Card runtime is a dependency in its own
+repository, and the rows of the seam are UrdOS's: the behaviour of the SecureChannel interface is the runtime's, what
+the seam carries is UrdOS's. The seam has no field for a secure channel that UrdOS ended before the applet runs.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built.  The forwarded command is the unwrapped command message
+(its class without the secure messaging indication); <code>urdos_applet_rt_process_data</code> (urdos/applet_rt.h) takes the card,
+the owner, the instance and the command.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing to configure.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>An applet personalized over SCP '80' reads its STORE DATA in clear, as the domain unwrapped it. An applet that needs to
+know the packet's protection, or to decipher with the packet's keys, is personalized over SCP03 instead, where its
+domain's session is the applet's SecureChannel by GPCS v2.4 Annex A.1.11.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Nothing of the secured packet's own processing (TS 102 225, TS 102 226): its counter, its checks, its Proof of Receipt.
+A Security Domain's own commands in the packet are as their clauses have them.</p>
+<h2 id="limits">Limits</h2>
+<p>The same holds for a STORE DATA in an SCP '81' session (GP Amendment B clause 3.3.3.1).</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pkg_app_cuts.c</code> <code>test_store_data_cut</code> holds the forwarding of STORE DATA to an applet's processData (the
+unwrapped command, its writes in the command's transaction, a power cut at each flash operation). No test holds an SCP
+'80' SecureChannel, which the card does not give.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

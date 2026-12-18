@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Build options — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/configuration/build-options.html" data-ygg-open-sections="urdos-configuration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Configuration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Build options</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Build options</h1>
+        <p class="page-lead mb-8">A setting made at build time is fixed in the binary. UrdOS has two builds that take such settings: the meson build,
+which makes the workstation card, the image tools and the tests and, cross-compiled, the core for each MCU, and the
+Pico 2 firmware, which is a CMake build on the Pico SDK that links the core of the meson cross build. This page says
+what the options do together. The meson options are listed one by one on <a href="../reference/meson-options.html">meson options</a>
+and the Pico 2's switches on <a href="ports.html">Ports</a>.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#where-to-give-an-option" class="toc-link">Where to give an option</a>
+            <a href="#the-options" class="toc-link">The options</a>
+            <a href="#what-each-option-does-in-the-build" class="toc-link">What each option does in the build</a>
+            <a href="#the-applet-runtime" class="toc-link">The applet runtime</a>
+            <a href="#the-toolchain" class="toc-link">The toolchain</a>
+            <a href="#what-an-option-changes-on-the-card" class="toc-link">What an option changes on the card</a>
+            <a href="#the-ipae-in-the-default-build" class="toc-link">The IPAe in the default build</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="where-to-give-an-option">Where to give an option</h2>
+<div class="code-block"><pre><code>meson setup build/host -Dipae=true
+meson configure build/host -Dipae=false
+</code></pre></div>
+<p>An option is read at <code>meson setup</code> and can be changed later with <code>meson configure</code>, which rebuilds what depends on it.
+Each build lives in its own folder: <code>build/host</code> for the workstation, <code>build/m33</code> and <code>build/m3</code> for the cross builds,
+<code>build/pico2</code> for the firmware. Nothing is set by an environment variable except where the page <a href="index.html">Configuration</a>
+says so.</p>
+
+
+<p>The project's own defaults are C11, warning level 3, warnings as errors and <code>debugoptimized</code>. The two cross files
+(<code>cross/cortex-m33.ini</code>, <code>cross/cortex-m3.ini</code>) set <code>minsize</code>, the CPU, picolibc and the link addresses of the probe.</p>
+
+
+<h2 id="the-options">The options</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>What it changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ipae</code></td>
+<td>true</td>
+<td>the workstation card lists the IPAe with its ESipa client as a toolkit application; the ISD-R declares <code>ipaeSupported</code> and answers IpaeActivationRequest with ok. A build with <code>bip_echo</code> is made with <code>-Dipae=false</code>.</td>
+</tr>
+<tr>
+<td><code>bip_echo</code></td>
+<td>false</td>
+<td>the workstation card lists the BIP echo test application, which opens a TCP channel through the terminal, in the place of the IPAe. Not given together with <code>ipae</code>.</td>
+</tr>
+<tr>
+<td><code>elf_upgrade</code></td>
+<td>false</td>
+<td>GP Amendment H v1.1 ELF Upgrade in a cross build. The code is always in the workstation's builds. Every default build leaves it out.</td>
+</tr>
+<tr>
+<td><code>euiccinfo2_uicc_capability_bits</code></td>
+<td>true</td>
+<td>five <code>uiccCapability</code> bits in EUICCInfo2 (EAP client, IoT Minimal Profile, SSIM EAP-AKA', mbmsAuthen-usim, dfLinkSupport), each where the build has it. Off, EUICCInfo2 does not declare them, as the card of the recorded download did.</td>
+</tr>
+<tr>
+<td><code>euiccinfo2_more_claims</code></td>
+<td>true</td>
+<td>further EUICCInfo2 declarations: the GBA, eAKA, SUCI NSWO and NID capabilities the build has, globalplatformVersion 2.4.0, the rspCapability of what is built, treProperties isDiscrete, the fallback flags and ecallSupported. Off, EUICCInfo2 does not declare them, as the card of the recorded download did.</td>
+</tr>
+<tr>
+<td><code>scws_tls_legacy</code></td>
+<td>false</td>
+<td>TLS 1.0 and 1.1 for the Smartcard Web Server and its administration agent. Off, TLS 1.2 alone.</td>
+</tr>
+<tr>
+<td><code>masking</code></td>
+<td>true</td>
+<td>first-order masks, drawn in each command, for the long-term AES keys (K and OPc in Milenage and Tuak, SCP80, SCP03, the DEKs and the others of <a href="../register/ux-35-masked-aes-and-keccak.html">UX-35</a>). Off, they run unmasked. The Pico 2's CMake switch <code>URDOS_MASKING</code> has to match it.</td>
+</tr>
+<tr>
+<td><code>suci_hybrid</code></td>
+<td>auto</td>
+<td>the hybrid SUCI scheme <code>0xC</code>. <code>true</code> is on, <code>false</code> is off, <code>auto</code> is on for the workstation and off for cross builds.</td>
+</tr>
+<tr>
+<td><code>urdos_spec_library</code></td>
+<td>empty</td>
+<td>where the tests find specification documents and the TS.48 test profile. Empty, each test takes the environment variable <code>URDOS_SPEC_LIBRARY</code> of its run; a test that needs the library and finds neither skips itself and names both.</td>
+</tr>
+<tr>
+<td><code>urdos_package_samples</code></td>
+<td>empty</td>
+<td>more profile package files for the package tests. Empty, the tests take the environment variable <code>URDOS_PACKAGE_SAMPLES</code>; neither is no error.</td>
+</tr>
+<tr>
+<td><code>applet_runtime</code></td>
+<td>false</td>
+<td>the applet runtime behind <code>core/include/urdos/applet_rt.h</code>; false puts the stub <code>core/src/applet_rt_none.c</code> there (<a href="../register/ud-24-build-without-applet-runtime.html">UD-24</a>). See <a href="#the-applet-runtime">The applet runtime</a>.</td>
+</tr>
+<tr>
+<td><code>cattp_retries</code></td>
+<td>3</td>
+<td>the BIP agent's maximum of CAT_TP retries, 1 to 255: a SYN, NUL or data PDU is sent again this many times before the link is reset with reason <code>05</code> (<a href="../register/ux-52-cattp-retries-setting.html">UX-52</a>).</td>
+</tr>
+<tr>
+<td><code>bench_power</code></td>
+<td>false</td>
+<td>the power bench command, a report of the supply the board sees and a load on demand, for a bench of the Pico 2 on the reader's VCC alone (<a href="../register/ux-57-power-bench-command.html">UX-57</a>). Never on in a release build.</td>
+</tr>
+<tr>
+<td><code>scws_local</code>, <code>usat_interpreter</code>, <code>ecat</code></td>
+<td>true</td>
+<td>the SCWS local server, the USAT Interpreter and the eCAT client in <code>urdos-host</code>: the port gives each its RAM (and lists the interpreter and its receiver), <code>urdos-mkimage</code> takes a script line <code>application</code> that names it, and its tests run. Off, none of these: the application refuses to start and the script is refused. The Pico 2's CMake switches <code>URDOS_SCWS_LOCAL</code>, <code>URDOS_USAT_INTERPRETER</code> and <code>URDOS_ECAT</code> are off in the release (<a href="../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>).</td>
+</tr>
+<tr>
+<td><code>applet_rt_work</code></td>
+<td>114688</td>
+<td>the octets of the applet runtime's work room, at least 36864 (meson stops below). Read only when the runtime is the subproject <code>subprojects/urdos-rt</code>. See <a href="#the-applet-runtime">The applet runtime</a>.</td>
+</tr>
+<tr>
+<td><code>applet_rt_rest</code></td>
+<td>65536</td>
+<td>the octets of the rest of the applet runtime's static RAM. Read only when the runtime is the subproject.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h2 id="what-each-option-does-in-the-build">What each option does in the build</h2>
+<p>An option reaches the code as a C define. The project passes these to every C file of the build:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Define</th>
+<th>From</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>URDOS_EUICCINFO2_UICC_CAPABILITY_BITS</code></td>
+<td><code>euiccinfo2_uicc_capability_bits</code></td>
+<td>1 or 0</td>
+</tr>
+<tr>
+<td><code>URDOS_ELF_UPGRADE</code></td>
+<td><code>elf_upgrade</code></td>
+<td>1 or 0</td>
+</tr>
+<tr>
+<td><code>URDOS_HAS_ELF_UPGRADE</code></td>
+<td><code>elf_upgrade</code> and the kind of build</td>
+<td>1 when the option is on or the build is not a cross build, else 0</td>
+</tr>
+<tr>
+<td><code>URDOS_EUICCINFO2_MORE_CLAIMS</code></td>
+<td><code>euiccinfo2_more_claims</code></td>
+<td>1 or 0</td>
+</tr>
+<tr>
+<td><code>URDOS_CRYPTO_MASKING</code></td>
+<td><code>masking</code></td>
+<td>1 or 0</td>
+</tr>
+<tr>
+<td><code>URDOS_SCWS_TLS_LEGACY</code></td>
+<td><code>scws_tls_legacy</code></td>
+<td>1 or 0</td>
+</tr>
+<tr>
+<td><code>URDOS_HAS_SUCI_HYBRID</code></td>
+<td><code>suci_hybrid</code> and the kind of build</td>
+<td>1 for <code>true</code>, or for <code>auto</code> outside a cross build, else 0</td>
+</tr>
+<tr>
+<td><code>URDOS_BIP_CATTP_RETRIES</code></td>
+<td><code>cattp_retries</code></td>
+<td>its value, 1 to 255</td>
+</tr>
+<tr>
+<td><code>URDOS_BENCH_POWER</code></td>
+<td><code>bench_power</code></td>
+<td>1 or 0</td>
+</tr>
+<tr>
+<td><code>URDOS_HAS_SCWS_LOCAL</code>, <code>URDOS_HAS_USAT_INTERPRETER</code>, <code>URDOS_HAS_ECAT</code></td>
+<td><code>scws_local</code>, <code>usat_interpreter</code>, <code>ecat</code></td>
+<td>1 or 0</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p><code>ipae</code> and <code>bip_echo</code> set <code>URDOS_IPAE</code> and <code>URDOS_BIP_ECHO</code> (1 or 0) for <code>urdos-host</code> and
+<code>urdos-host-hybrid</code> (a second <code>urdos-host</code> that only the tests run), and nothing else. The two options each give <code>urdos-host</code> its own list of toolkit applications, so meson stops
+with an error when both are on. The echo's source is added to <code>urdos-host</code> only with <code>bip_echo</code>; the test programs always have it.</p>
+
+
+<p><code>bench_power</code> adds <code>core/src/bench_power.c</code> to the card's library and <code>ports/host/bench.c</code> to <code>urdos-host</code>, whose option
+<code>--bench</code> then sets the model of a board the workstation answers with. The test program compiles the bench's logic in
+every build and runs it through the card only with the option. The Pico 2's build has the same option, <code>URDOS_BENCH_POWER</code>,
+and stops when it differs from its cross build's, or when the OS update is on: the bench's scratch area lies in the second
+firmware slot.</p>
+
+
+<p>Two builds are not options but follow from how meson is called:</p>
+<ul>
+<li>With <code>-Db_sanitize=...</code> the crypto library allocates from the C library, where an overrun and a leak can be seen. In every
+  other build it allocates from the card's fixed arena in <code>core/src/crypto_random.c</code>. The define is
+  <code>URDOS_CRYPTO_LIBC_HEAP</code>.</li>
+<li>A cross build adds <code>urdos-tls-size.elf</code> and <code>urdos-probe.elf</code> and no host program. The M33 probe takes the Pico 2's
+  constants and the define <code>URDOS_BOARD</code>; the M3 probe is reported only, because its RAM overflows (<code>budget.json</code>).</li>
+</ul>
+
+
+<h2 id="the-applet-runtime">The applet runtime</h2>
+<p><code>applet_runtime</code> (off by default) puts the applet runtime behind <code>core/include/urdos/applet_rt.h</code>; off, the stub
+<code>core/src/applet_rt_none.c</code> stands there (<a href="../register/ud-24-build-without-applet-runtime.html">UD-24</a>). The runtime is a
+meson subproject in <code>subprojects/urdos-rt</code>, a folder that holds a <code>meson.build</code>. Exactly one implementation is linked. With the option on, meson stops when <code>subprojects/urdos-rt</code> is not in the tree or
+is there without its <code>meson.build</code>.</p>
+<p>UrdOS ships no Java Card development kit, and no file or table made from one. Whoever builds UrdOS brings their own kit,
+under that kit's licence, and the build pulls it in: the build setting <code>URDOS_JC_TABLES</code> set to <code>kit</code> reads the nine
+resident packages' tables from the export files of the kit in the folder <code>URDOS_JC_KIT</code>, and <code>compat</code> reads ready tables
+of the same format from the folder <code>URDOS_COMPAT_TABLES</code>. The default, <code>urdos</code>, and a build with <code>applet_runtime</code> off
+read no kit (<a href="../register/ud-25-own-numbering-of-the-resident-api.html">UD-25</a>).</p>
+<p>Meson keeps a subproject inside its folder and gives it none of the project's own arguments. Before it calls the
+subproject, UrdOS declares two dependencies for it by name:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Dependency</th>
+<th>What it gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>urdos-seam</code></td>
+<td>the include folders of UrdOS (<code>core/include</code>, and <code>core/src</code> for <code>internal.h</code>) and of the crypto library, with the C arguments of UrdOS's own files: the defines of the options above, the warnings, the crypto library's configuration; and, for the runtime alone, <code>URDOS_APPLET_RT_WORK</code> and <code>URDOS_APPLET_RT_REST</code>, the values of <code>applet_rt_work</code> and <code>applet_rt_rest</code>, which UrdOS's own files do not get. Nothing to link: the runtime's calls into UrdOS are resolved where the card is linked, and they are the rows of <code>URDOS_APPLET_RT_CALLS</code>.</td>
+</tr>
+<tr>
+<td><code>urdos-test</code></td>
+<td>in the workstation's build only: <code>urdos-seam</code> with the folders <code>tests/</code> and <code>ports/host/</code>, and a library that holds the card fixture of <code>tests/support.h</code>, the flash model, the counters of <code>tests/check.h</code> and UrdOS without a runtime.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The subproject is built with C11, warning level 3 and warnings as errors, and gives back one variable, <code>urdos_rt_lib</code>: a
+static library that holds the whole runtime. Its objects go whole into the card's library <code>urdos-core</code>, so <code>urdos-host</code>,
+the tests, the cross probes and the Pico 2 firmware (which links <code>build/m33/liburdos-core.a</code>) link the runtime with the
+card. The subproject registers its own tests with meson's <code>test()</code>, built against <code>urdos-test</code>, in the workstation's
+build only; <code>meson test</code> runs them with UrdOS's, named <code>urdos-rt / &lt;name&gt;</code>. A test program of the subproject gives only
+its <code>main()</code>. The size report of the cross build counts the runtime's objects in a line of their own.</p>
+<p>The subproject may bring its part of the gate in <code>subprojects/urdos-rt/check.sh</code>, which <code>tools/check.sh</code> reads when it
+is there. It defines two shell functions, and <code>tools/check.sh</code> runs both
+as reports, which print a line on a status other than 0 and never stop the gate: <code>rt_ram</code>, on the runtime's static
+library in the Pico 2's cross build <code>build/m33</code> with <code>NM</code> and <code>SIZE</code> set to the cross tools, after that build's size
+report; and <code>rt_stack</code>, after each Pico 2 firmware's stack gate, on the same command without <code>--gate</code>, written to
+<code>build/&lt;folder&gt;-rtstack.log</code>, whose added items (each from <code>main</code>) are printed. <code>URDOS_APPLET_RT_WORK</code> and
+<code>URDOS_APPLET_RT_REST</code> are not set in the gate's environment; <code>rt_ram</code> holds a work room's figures only when both are.
+Without the file, the two do nothing more than run what they are given.</p>
+
+
+<p><code>tools/applet_rt_seam.py</code> holds the seam: every file under <code>subprojects/urdos-rt</code> is the runtime's; no file of UrdOS
+includes one of its headers or names a function it defines; what the runtime's library calls of UrdOS's libraries and
+of the crypto library, read from the compiled library, is the table, and every row of the table is one of its calls;
+the card's library defines each function of the header once. Its flags are <code>--runtime-lib</code>, <code>--urdos-lib</code> (once per
+library of UrdOS), <code>--card-lib</code> and <code>--partial</code>: with <code>--partial</code>, the mode of a runtime built package by package, a
+row the runtime does not use yet is reported and does not fail. The test "applet runtime seam" holds the whole runtime,
+without <code>--partial</code>.</p>
+
+
+<h2 id="the-toolchain">The toolchain</h2>
+<p>The toolchain that makes what applet code needs before it reaches the card (the table writer, the stub writer, the
+converter and the programs of their tests) is C11 programs built by the meson build for the workstation. It has no
+option of its own: it is built in a workstation build whose applet runtime is the subproject <code>subprojects/urdos-rt</code>,
+whose shared model of the toolchain (<code>urt/urt_tool.h</code>, and the table of the instruction set <code>urt/urt_opcodes.inc</code> with
+the functions of <code>urt/urt_opcode.h</code>) it builds against. A cross build never builds it, and neither does a build with
+<code>applet_runtime</code> off. Its files hold the project's C11, warning level 3, warnings and warnings as errors, and the
+build's sanitizers, as UrdOS's own files do.</p>
+<p>Its place is the folder <code>toolchain/</code>. <code>toolchain/meson.build</code> reads the folder at setup with <code>tools/toolchain_scan.py</code>,
+so a package joins by its folder alone and nothing lists it by hand:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>In the folder</th>
+<th>What the build makes of it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>toolchain/&lt;ID&gt;/</code></td>
+<td>a package: every <code>.c</code> in it and its sub-folders is compiled into one static library of the toolchain, <code>urdos-tool</code>, and every <code>.o</code> (a package kept as its objects) is put into that library as it is</td>
+</tr>
+<tr>
+<td><code>toolchain/&lt;ID&gt;/.../main_&lt;NAME&gt;.c</code> (or <code>.o</code>)</td>
+<td>a program named <code>&lt;NAME&gt;</code>, built in the build's folder <code>toolchain/</code>, linking <code>urdos-tool</code> and the runtime's library</td>
+</tr>
+<tr>
+<td><code>toolchain/tests/&lt;ID&gt;/</code>, <code>toolchain/tests/&lt;ID&gt;-unit/</code></td>
+<td>a package's tests: every <code>test_&lt;NAME&gt;.c</code> is one test program, the folder's other <code>.c</code> files are linked into each; registered as <code>&lt;folder&gt;.&lt;NAME&gt;</code> in the suite <code>toolchain</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every file of the toolchain and its tests is compiled with <code>URT_HAS_&lt;SYM&gt;</code> defined for each package present (<code>&lt;SYM&gt;</code>
+the id in upper case, <code>-</code> as <code>_</code>), the form the runtime's test bench uses for a package's names. A test program links
+<code>urdos-tool</code>, the runtime's library, the bench with its stand-ins and <code>urdos-test</code>, as the runtime's package tests do,
+and prints the bench's count of checks. It runs in a working folder of its own (<code>toolchain/work/&lt;folder&gt;.&lt;NAME&gt;</code> of the
+build) with <code>URDOS_TOOL_BIN</code> (the programs' folder), <code>URDOS_TOOL_SRC</code> (<code>toolchain/</code>) and <code>URDOS_TOOL_TESTS</code> (its own
+test folder) set. With no package and no test folder there, the build says "toolchain: no package" and compiles nothing
+of the folder.</p>
+
+
+<h2 id="what-an-option-changes-on-the-card">What an option changes on the card</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Option</th>
+<th>On the card</th>
+<th>Where it is described</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ipae</code></td>
+<td>the IPAe, the USAT Interpreter, SCP81 and the BIP agent are the card's applications. With it off, the build has no IPAe and the others remain.</td>
+<td><a href="../register/ux-04-ipae-timers.html">IPAe timers, UX-04</a>, <a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a></td>
+</tr>
+<tr>
+<td><code>bip_echo</code></td>
+<td>the echo test application and SCP81.</td>
+<td>the toolkit session, <a href="../operation/toolkit-session.html">Operation</a></td>
+</tr>
+<tr>
+<td><code>elf_upgrade</code></td>
+<td>MANAGE ELF UPGRADE (INS <code>EA</code>) is answered. Off, <code>6D00</code>, and the Card Capability Information has no tag <code>89</code>.</td>
+<td><a href="../register/ux-09-elf-upgrade.html">UX-09</a></td>
+</tr>
+<tr>
+<td><code>scws_tls_legacy</code></td>
+<td>the SCWS accepts TLS 1.0 and 1.1 in addition to 1.2.</td>
+<td><a href="../register/ud-04-scws-tls-12.html">UD-04</a></td>
+</tr>
+<tr>
+<td><code>suci_hybrid</code></td>
+<td>the SUCI scheme <code>0xC</code> is offered.</td>
+<td><a href="../register/ux-14-hybrid-suci.html">UX-14</a></td>
+</tr>
+<tr>
+<td><code>euiccinfo2_uicc_capability_bits</code>, <code>euiccinfo2_more_claims</code></td>
+<td>EUICCInfo2 declares more.</td>
+<td><a href="../operation/euicc-defaults.html">The eUICC's defaults</a></td>
+</tr>
+<tr>
+<td><code>bench_power</code></td>
+<td>the class <code>BE</code> with INS <code>BE</code> and P1 <code>B5</code> is answered: a report of VSYS, C1 and the board's resets, and a load. Off, <code>6E00</code>.</td>
+<td><a href="../register/ux-57-power-bench-command.html">UX-57</a></td>
+</tr>
+<tr>
+<td><code>scws_local</code>, <code>usat_interpreter</code>, <code>ecat</code></td>
+<td>the SCWS local server opens its channel in UICC server mode after a TERMINAL PROFILE; the USAT Interpreter takes the TARs <code>B2 00 00</code> to <code>B2 00 FF</code> and publishes its menu entries and events; the eCAT client answers the Profile Container events and takes the Envelope Containers. Off, none of them: a packet to those TARs finds no receiver, an Envelope Container is answered <code>6A81</code>. The SCWS's remote administration over SCP81 is in every build.</td>
+<td><a href="../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>, <a href="../register/ux-56-usat-interpreter-in-the-toolkit-runtime.html">UX-56</a></td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h2 id="the-ipae-in-the-default-build">The IPAe in the default build</h2>
+<p>The IPAe is in every default build, the Pico 2 firmware and <code>urdos-host</code> alike, and the ISD-R declares <code>ipaeSupported</code>.
+It is inactive for a card session whose terminal declares IPAd support. The BIP agent is in the default lists of both
+ports beside it and SCP81's application, and <code>urdos-host</code> lists the USAT Interpreter after the IPAe. <code>-Dipae=false</code>
+builds a card without the IPAe.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#where-to-give-an-option" class="toc-link">Where to give an option</a>
+            <a href="#the-options" class="toc-link">The options</a>
+            <a href="#what-each-option-does-in-the-build" class="toc-link">What each option does in the build</a>
+            <a href="#the-applet-runtime" class="toc-link">The applet runtime</a>
+            <a href="#the-toolchain" class="toc-link">The toolchain</a>
+            <a href="#what-an-option-changes-on-the-card" class="toc-link">What an option changes on the card</a>
+            <a href="#the-ipae-in-the-default-build" class="toc-link">The IPAe in the default build</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-32: The board is powered from USB and declares more than 10 mA — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-32-board-supply-current.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-32: The board is powered from USB and declares more than 10 mA</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-32: The board is powered from USB and declares more than 10 mA</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Decision</strong>: coverage row X10. <strong>Clauses</strong>: TS 102 221 v18.4 clauses 5.2.1 (page
+29), 6.2.2 and 6.2.3 (page 34), Table 6.3 (page 35), 11.1.1.4.6.2 (page 93), 13.6 and Table 13.8 (pages 154, 155).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The Pico 2 takes its power from USB, not from the terminal. The terminal's supply contact C1 reaches VSYS through a 1N5819,
+so whatever USB does not supply is drawn from it. Running, the board draws more than a card may before the terminal grants
+more: clause 6.2.2 holds the
+card during the ATR to the terminal's minimum of clause 6.2.3, 10 mA by Table 6.4, and clause 5.2.1 holds it to 200 uA
+idle at 1 MHz. The board draws about 17 to 34 mA in class B, more during a store write, and more than 200 uA idle. This
+page is that departure.</p>
+<p>The card says what it draws. EF UMPC's byte 1 (clause 13.6, Table 13.8: "Maximum power consumption of the UICC during the
+UICC session") and every ADF's application power consumption (clause 11.1.1.4.6.2, tag <code>81</code>: class B <code>02</code>, the
+current, no reference frequency <code>FF</code>) carry the board's figure, 35 mA (<code>23</code>), within the 50 mA Table 6.3 gives class B.</p>
+
+<p>The figure is the expected maximum for class B (34.3 mA at 2.7 V, from 47
+to 81 mW of the board over VSYS) rounded up, marked expected in <code>ports/pico2/board.h</code>. It has not been measured.</p>
+<h2 id="why">Why</h2>
+<p>USB supplies the board because a cold start on C1 alone fails in most activations: charging the board's capacitors trips
+the reader's current limit. A card that declares <code>0A</code> while it draws three times that understates its draw to a terminal that believes it; 10 mA is out
+of reach of any store write (the flash alone draws 8 mA typical). The board's physical
+layer, clauses 4, 5 and 6.2.2, is excluded (X10) on a development board that is a microcontroller board and no card.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Pico 2 only: <code>pico2_features</code> in <code>ports/pico2/board.h</code> sets <code>max_power_ma</code> to <code>PICO2_SUPPLY_MA</code>, never the build's
+default (<code>core/src/features.c</code>: <code>0A</code>, the workstation card's, which draws nothing from the terminal). The ADFs' <code>81</code> is
+built from the card's description at every SELECT (<code>core/src/fcp.c</code>, <code>application_power</code>). EF UMPC is a file: the image
+tool and an installation write it with the build's description, and a card whose description declares another current
+settles the EF UMPC of the file system it starts on, byte 1 and byte 3 the card's, T_OP the profile's, in a transaction of
+its start (<code>core/src/card.c</code>, <code>start_platform</code>; <code>urdos_umpc_declares</code>, <code>urdos_umpc_settle</code>). A profile installed
+on the board is settled with the card's description as it is installed (<code>core/src/rsp_session.c</code>). The file is written
+once; no later start writes it.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing: the figure is the board's description, with no switch.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A terminal reads EF UMPC (SFI <code>08</code>) or the ADF's FCP and grants the current in TERMINAL CAPABILITY (clause 14.5.5).</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>EF UMPC's byte 1 and byte 3 and the FCP's <code>81</code>. The workstation card's figures and files never change.</p>
+<h2 id="limits">Limits</h2>
+<p>On C1 alone, with the USB cable out, a board that has just run answers with its ATR, and one that starts cold mostly does
+not; that use is not supported.</p>
+<p>A terminal that grants less than the figure still gets the board's draw: the board has no mode that draws less. The board's
+idle current, its current during the ATR and its inrush at activation stay outside clauses 5 and 6.2.2 (X10). Classes A and
+C are not claimed (<a href="ud-01-board-electrical.html">UD-01</a>).</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pico2_board.c</code>: <code>pico2_features</code> declares <code>23</code>, within 10 to 50 mA and other than the build's; an ADF's
+FCP carries <code>81 03 02 23 FF</code>; a card with the board's description on a platform, on both geometries, reads <code>3C</code> in EF
+UMPC before its first start with that description and <code>23</code> after, with T_OP kept, writes no page at the start after, and
+settles the default file system too. <code>ports/pico2/board.h</code> holds the figure inside Table 6.3 at compile time.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

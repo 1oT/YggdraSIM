@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: the HTTP administration session (SCP81) and RAS polling — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/http-admin.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: the HTTP administration session (SCP81) and RAS polling</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: the HTTP administration session (SCP81) and RAS polling</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: a triggering message (a secured packet to a security domain whose secured data begins <code>81</code>), or the
+polling applet in the profile's MNO-SD asking for a session. <strong>Clauses</strong>: GP Amendment B v1.2 clauses 3.2 to 3.12 (the
+session, its parameters, the triggering parameters of Table 3-3, retry policies, DNS, defaults); the GP Java Card API's
+HTTPAdministration and HTTPReportListener; TS 102 223 v18.3 (OPEN CHANNEL, SEND DATA, RECEIVE DATA, CLOSE CHANNEL,
+TIMER MANAGEMENT, the Data available and Channel status events); TS 102 226 v19 (the scripts carried in HTTP).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#ras-polling" class="toc-link">RAS polling</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>The OS holds the session engine, <code>urdos_scp81_application</code>, as the security domain's service: BIP, TLS-PSK with the
+domain's keys, HTTP, DNS, retries and the APDU strings. It is in the default list of both ports
+. The RAS polling is not the OS's: it is an applet in the profile's ISD-P under the MNO-SD,
+the profile owner's, which holds its timer and its settings and asks the OS for each session
+(<a href="../../register/ux-23-scp81-agent-applet.html">UX-23</a>,
+<a href="../../register/ux-28-applet-scaffolding.html">UX-28</a>).</p>
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS, session engine)
+    participant A as Polling applet (in the MNO-SD)
+    participant D as Security domain (MNO-SD)
+    alt a triggering message
+        T-&gt;&gt;C: ENVELOPE D1 (secured packet to the MNO-SD, data 81 ..)
+        C-&gt;&gt;D: trigger
+    else the applet's poll falls due
+        T-&gt;&gt;C: ENVELOPE D7 (the applet's timer)
+        C-&gt;&gt;A: timer expiration
+        A-&gt;&gt;C: requestHTTPAdministrationSession (the parameters from its CAP)
+    end
+    Note over C: parameters: the request's, then the domain's, then the ISD's, then the defaults of clause 3.12
+    opt no cached RAS address, an FQDN given
+        C--&gt;&gt;T: OPEN CHANNEL asking DNS servers, CLOSE CHANNEL (when the request gave none)
+        C--&gt;&gt;T: OPEN CHANNEL UDP to the DNS server, SEND DATA query
+        T-&gt;&gt;C: ENVELOPE D6 Data available
+        C--&gt;&gt;T: RECEIVE DATA, CLOSE CHANNEL
+    end
+    C--&gt;&gt;T: OPEN CHANNEL TCP to the RAS
+    Note over C,T: TLS with PSK (key type 85, KVN 40 to 4F) by SEND DATA and RECEIVE DATA
+    C--&gt;&gt;T: SEND DATA, POST agent URI, X-Admin-Protocol globalplatform-remote-admin/1.0
+    T-&gt;&gt;C: ENVELOPE D6 Data available
+    C--&gt;&gt;T: RECEIVE DATA, HTTP 200 with a RAM or RFM script
+    C-&gt;&gt;D: run the script
+    C--&gt;&gt;T: SEND DATA, POST with the response
+    T-&gt;&gt;C: ENVELOPE D6 Data available
+    C--&gt;&gt;T: RECEIVE DATA, HTTP 204 (session over)
+    C--&gt;&gt;T: CLOSE CHANNEL
+    C-&gt;&gt;A: httpAdministationSessionReport (when the applet asked the session)</code></pre>
+<p>Each line from the card to the terminal is a proactive command announced by <code>91 LL</code> and taken with FETCH and TERMINAL
+RESPONSE, one per terminal command; the diagram leaves those exchanges out. Data available and Channel status need no
+new SET UP EVENT LIST: the card asks them in the first one of every card session.</p>
+<h2 id="steps">Steps</h2>
+<ol>
+<li><strong>Trigger.</strong> A script to a domain's receiver whose first octet is <code>81</code> is the Administration Session Triggering
+   Parameters, not a command; taken, it answers nothing, refused it answers <code>6A80</code> in the script's response
+   </li>
+</ol>
+<p>.
+2. <strong>The applet's request.</strong> The polling applet calls <code>requestHTTPAdministrationSession</code>
+   with the triggering parameters of clause 3.7
+   built into its load file: the RAS host's FQDN in QNAME format (Table 3-19), the DNS servers, the agent ID and URI, the
+   connection and retry parameters. The engine runs the session with them first, as clause 3.7's order says
+   . The PSK keys are not in the load file: they are the MNO-SD's key set from the profile.
+3. <strong>Completion.</strong> The parameters missing from the trigger or the request come from the domain's own, then the ISD's,
+   then the defaults of clause 3.12 .
+4. <strong>Address.</strong> Cached RAS addresses first unless "Force DNS Resolution" is set; else the FQDN is resolved: with the
+   DNS servers in the parameters alone, else by asking the terminal for its DNS servers when TERMINAL PROFILE byte 33 b1
+   offers it . The query goes to the servers given and asks for the FQDN given.
+   The steps are the enum of <code>urdos_scp81_step</code> .
+5. <strong>TLS.</strong> TCP to the RAS, then TLS with the domain's PSK key (key type <code>85</code>, key versions <code>40</code> to <code>4F</code>)
+   </p>
+<p>. A TLS failure ends the
+   session with no retry.
+6. <strong>HTTP.</strong> The card POSTs to the agent's URI with <code>Host</code>, <code>X-Admin-Protocol: globalplatform-remote-admin/1.0</code>
+   and <code>X-Admin-From</code>; the first POST has no body 
+   </p>
+<p>. A <code>200</code> carries a RAM script
+   (<code>application/vnd.globalplatform.card-content-mgt;version=1.0</code>) or an RFM script
+   (<code>application/vnd.etsi.scp.command-data;version=1.0</code>) ;
+   its response goes in the next POST. A <code>204</code> ends the session; another status, or headers that do not agree, end it
+   as an HTTP failure.
+7. <strong>Retries and timers.</strong> A failed connection follows the retry policies of clause 3.8.3 on TIMER MANAGEMENT <code>07</code>;
+   <code>08</code> is the inactivity timeout. When retries are spent the card reports the failure where the parameters ask for a
+   report, and the applet that asked the session gets the report through HTTPReportListener. A failed poll waits for the applet's next interval.</p>
+<h2 id="ras-polling">RAS polling</h2>
+<p>The polling applet comes in the profile package, a PE-Application with its CAP and instance, one instance per polled
+domain. It holds its own poll timer (a toolkit timer, its expiry an ENVELOPE <code>D7</code> to the applet) and its settings.
+Its poll interval and its own "poll now" are reached only by STORE DATA to the applet under its domain's secure
+channel, with the profile's keys; its install parameters (<code>C9</code>) give the first values; nothing reaches them
+unauthenticated from the terminal. That applet's commands are the profile owner's; the eIM's "poll now" of the ISD-R
+is another command (<a href="../../register/ux-19-poll-now.html">UX-19</a>).</p>
+<p>The applet is installed whatever profile is enabled; its registrations (its timer, its events) take effect only while
+its profile is enabled, and it is deleted with the profile. The HPSIM's poll of TS 31.104 stays in the OS.</p>
+<h2 id="status-words">Status words</h2>
+<p>The session runs on proactive commands and ENVELOPEs; their status words are those of the
+<a href="toolkit-session.html#status-words">toolkit session</a>. The trigger's own answer is inside the PoR of its secured packet:
+nothing when taken, <code>6A80</code> when refused. What STORE DATA to the polling applet answers is the applet's.</p>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>the domain's Administration Session Parameters, the PSK keys in the domain's key sets, the polling applet's instance and its data; what the scripts change</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>the session's step, the TLS session in the crypto arena, the retry counts; ended by a reset</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_scp81.c</code> <code>test_nominal</code>, <code>test_http</code>, <code>test_dns</code>, <code>test_resolution</code>, <code>test_retries</code>, <code>test_failures</code>, <code>test_failure_report</code>, <code>test_scp81_isdr</code></td>
+<td>the session from trigger to end</td>
+</tr>
+<tr>
+<td><code>tests/scp81_ras.py</code> with <code>tests/scp81_probe.c</code></td>
+<td>the session against a RAS on the workstation</td>
+</tr>
+<tr>
+<td>the test applet under <code>tests/</code></td>
+<td>the API the polling applet calls; its poll, its parameters, the DNS query to the servers given for the FQDN given</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#ras-polling" class="toc-link">RAS polling</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

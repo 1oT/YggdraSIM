@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-46: Ed25519 in the eIM&#x27;s TLS: the card reads it, the handshake refuses it — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-46-ed25519-in-the-eim-tls.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-46: Ed25519 in the eIM&#x27;s TLS: the card reads it, the handshake refuses it</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-46: Ed25519 in the eIM&#x27;s TLS: the card reads it, the handshake refuses it</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Decision</strong>: no signing. <strong>Clauses</strong>: SGP.32 v1.3 clause 2.6.3.2 (page 21);
+RFC 8410 clauses 3 to 6; RFC 8032 clauses 5.1.3, 5.1.7; RFC 8446 clauses 4.2.3, 4.4.2.2, 4.4.3.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>SGP.32 v1.3 clause 2.6.3.2 lists "Ed25519 as defined in RFC 8410 [18], and x25519" among the curves the eIM's TLS MAY
+support. The card verifies Ed25519 signatures and reads RFC 8410's certificates with its own code (RFC 8032 clause
+5.1.7, cofactored; RFC 8410 clauses 3 to 6). Its TLS client takes no Ed25519 in a handshake: a server whose chain holds
+an Ed25519 key or signature, or whose CertificateVerify is under ed25519 (0x0807), is refused, and an eIM entry whose
+pinned key, pinned certificate or CA certificate is Ed25519 can never accept a server, so it is "no trust" before any
+connection is made.</p>
+
+<h2 id="why">Why</h2>
+<p>The handshake is the crypto library's (Mbed TLS 3.6.8, vendored and not edited), and the library has the names of
+Ed25519 and none of its code: the public-key reader has no id-Ed25519, so a certificate with such a key ends the
+handshake with bad_certificate; the certificate reader stops at an Ed25519 signature algorithm, and its TLS 1.3 reader
+then leaves that certificate out of the chain it hands on, so the policy never sees it; CertificateVerify has no case for
+0x0807, and the writer of signature_algorithms leaves out what the library cannot verify. A policy that accepted an
+Ed25519 chain would never be reached by a handshake, and offering 0x0807 would let a server pick what the library then
+refuses. The clause makes the curve a MAY; P-256, which it makes a SHALL, is what the card offers.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Nothing to configure. The TLS client offers ecdsa_secp256r1_sha256 alone (core/src/tls_client.c, signature_algorithms).
+The policy judges an entry before a connection (urdos_tls_policy_check, urdos_tls_policy_certificate_trust) with the
+library's readers, which refuse Ed25519 material, and maps "a kind of key or signature algorithm the build does not have"
+to unsupported_certificate for a certificate of the server's chain.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>It is not. An eIM configured with an Ed25519 trust entry is stored as given and gives no trust.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>An eIM that presents Ed25519 to the card is not reached: the IPAe's connection to it fails, as for any server the card
+cannot authenticate.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Nothing is signed with Ed25519 and no Ed25519 key is held. The card's own Ed25519 verification is not on the
+handshake's path.</p>
+<h2 id="limits">Limits</h2>
+<p>A library release with EdDSA in its public-key and TLS 1.3 code, or a patch decided under the vendor rule, is what the
+handshake needs; the card's reader and verifier are then the policy's for the chain, and 0x0807 joins the offer with the
+verifier wired in.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_tls_ed25519.c</code>, through the policy: RFC 8410 clause 10.2's certificate and five certificates of an Ed25519
+CA, each as the server's leaf under an entry that can accept (a pinned P-256 key), unsupported_certificate with alert 43;
+an Ed25519 CA, pinned key and pinned certificate each "no trust", and no kind
+of trust read from an Ed25519 certificate; the same CA and leaf read by the card's own reader and the leaf verified under
+the CA. <code>tests/test_tls_policy.c</code>: an Ed25519 leaf under a P-256 CA, unsupported_certificate.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

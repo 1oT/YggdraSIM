@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-41: Cumulative Delete refuses a hierarchy whose load file another hierarchy imports — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-41-cumulative-delete-without-logical-deletion.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-41: Cumulative Delete refuses a hierarchy whose load file another hierarchy imports</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-41: Cumulative Delete refuses a hierarchy whose load file another hierarchy imports</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Clauses</strong>: GPCS v2.4 clauses 9.5.4 (pages 136 and 137), 9.5.4.1 (page
+138), 11.2.2.3 and 11.4.2.1 (pages 183 and 184); GP CIC v2.1 clauses 5.6.2.1 and 5.6.2.3 (page 46).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The card supports Cumulative Delete: DELETE with P2 '40' removes a Security Domain hierarchy, its applications and its
+Executable Load Files (GPCS v2.4 clause 9.5.4). Where a load file of the hierarchy is imported by a load file of another
+hierarchy, the clause has the OPEN "mark this Executable Load File as Logically Deleted with References (see section
+9.5.4.1)", keep it in the registry and remove it once its last reference is gone. The card keeps no such mark. It
+refuses the whole deletion instead: DELETE answers '69 85' and nothing of the hierarchy is deleted.</p>
+<p>Because no load file is ever marked, the list the card gives for GET STATUS P1 '08' ("Executable Load Files that are
+marked as Logically Deleted with References", which CIC v2.1 clause 5.6.2.1 requires of a card with Cumulative Delete)
+is always empty: '6A 88' to a domain with Global Registry or Global Delete.</p>
+<h2 id="why">Why</h2>
+<p>A mandatory requirement the card does not meet has its page here. Clause 9.5.4.1 needs a registry state that is neither
+LOADED nor gone, kept with the load file until a reference to it is released, and checked by every later load, install
+and deletion. The registry of load files belongs to the applet runtime; the runtime keeps a load file LOADED or not at
+all. The refusal keeps the registry whole: no load file is left that another one still links to.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>Always built.  Before any write, the hierarchy's load files are asked for
+their importers (<code>urdos_applet_rt_load_file_importers</code>); an importer that is not itself a load file of the hierarchy
+refuses the deletion with '69 85'. GET STATUS P1 '08'  is answered
+to a domain with Global Registry or Global Delete (GPCS v2.4 clause 11.4.2.3, page 184), '6A 86' to any other as P1 '80'
+is; the search criteria are read as for P1 '20' ('6A 80' when they do not read); the answer is '6A 88'. No listing of
+P1 '08' answers '63 10', so its next occurrence is '6A 86'.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing to configure.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>To delete such a hierarchy, the importing load file is deleted first (DELETE P2 '00' or '80' of it, by a domain allowed
+to), then the hierarchy (P2 '40').</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the answer to a DELETE P2 '40' whose hierarchy has a load file imported from outside it, and the answer to GET
+STATUS P1 '08'. A hierarchy with no such import is deleted whole, as clause 9.5.4 has it. Deletions of a single load
+file (P2 '00') already refuse a load file that is still imported ('69 85', CIC v2.1 page 41).</p>
+<h2 id="limits">Limits</h2>
+<p>No load file is ever Logically Deleted with References, so the clause's rules about such load files (no loading of a
+load file that references one, no reuse of its AID) have nothing to act on.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_sd_install.c</code> <code>test_delete_hierarchy</code> (a library of the hierarchy imported by a load file associated with
+the MNO-SD: '69 85', every domain and load file kept; the importer deleted, the hierarchy deleted whole);
+<code>tests/test_sd_status.c</code> <code>test_sd_status_deleted_with_references</code> (P1 '08' to the MNO-SD in both formats '6A 88', to a
+domain without either privilege '6A 86', with Global Delete or Global Registry '6A 88', the data field read, the next
+occurrence and every combination with another bit '6A 86') and <code>test_sd_status_get_p1</code> (every P1).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

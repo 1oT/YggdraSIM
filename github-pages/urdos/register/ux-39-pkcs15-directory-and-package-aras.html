@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-39: The PKCS#15 directory around the ARF, and a profile package&#x27;s access rule applications — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-39-pkcs15-directory-and-package-aras.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-39: The PKCS#15 directory around the ARF, and a profile package&#x27;s access rule applications</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-39: The PKCS#15 directory around the ARF, and a profile package&#x27;s access rule applications</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension and deviation.
+(5) and (6); 226. <strong>Clauses</strong>: PKCS #15 v1.1 clauses 5.4.1, 5.6, 5.8.2, 6.1.5, 6.1.15, 6.7.1 and Annex A; GPD_SPE_013
+v1.1.0.10 ("SEAC") clauses 2.1, 5.1, 7.1.1, 7.1.2, 7.3, 7.4; OMA LightweightM2M Core V1.2.2 Appendix G.3.3; TCA eUICC
+Profile Package v3.4.1 clause 8.7.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>SEAC stores the Access Rule Files "in a PKCS#15 file structure" (clause 7.1) and leaves PKCS#15 itself to PKCS #15 v1.1.
+Where the two documents meet, the card and the image tools read them as follows.</p>
+<ul>
+<li>The ODF is the file EF DIR's record names in its DDO. A DIRRecord ('61') with the PKCS#15 AID may carry a DDO ('73',
+  PKCS #15 clause 5.4.1: <code>DDO ::= SEQUENCE { oid, odfPath Path OPTIONAL, tokenInfoPath [0], unusedPath [1] }</code>). Its
+  odfPath names the ODF, from the PKCS#15 directory or, when it starts with <code>3F00</code>, from the MF (clause 6.1.5: "an
+  absolute or relative path"). Without an odfPath the ODF is <code>5031</code> (clause 5.6 Table 1, "by default"). A PKCS#15
+  application found by its AID (SEAC clause 7.1.2, Step 1) is read without EF DIR, so its ODF is <code>5031</code>.</li>
+<li>A DDO that does not parse, or an odfPath that leads to no transparent EF, denies the whole SE: GET DATA [All] and
+  [Specific] answer <code>69 85</code>. EF DIR references the PKCS#15 structure, so this is none of the cases clause 7.3 counts as
+  "no access rules", and its "all other cases" are parsing errors.</li>
+<li>An entry erased as PKCS #15 clause 5.8.2 erases it is read over in the ODF and in a DODF: its tag replaced by <code>00</code> and
+  its length kept. The ODF and the DODFs are PKCS#15's own directory files (clauses 6.2 and 6.7.1). In the ACMF, the ACRF
+  and the ACCF, which are SEAC's structures (clauses 7.1.4 to 7.1.6), a <code>00</code> tag is content that is invalid (clause 7.4).
+  SEAC clause 7.1.1 allows <code>FF</code> as padding, and only <code>FF</code>.</li>
+<li>Octets in the ODF that are neither an entry nor <code>FF</code> to the end deny the whole SE (clause 7.3), for example a single
+  <code>00</code> left where a three-octet entry was overwritten with zeros. In a DODF the same octets after the access control
+  oidDO deny the whole SE. Before that oidDO they leave no valid DODF that names it, so the ARF gives no rules (clause 7.3).</li>
+<li>A Path with index and length names a segment of a transparent EF (clause 6.1.5: the offset and the length). The card
+  reads ACMF, ACRF and ACCF from such segments. A segment past the file's end cannot be read (clause 7.4). A Path with
+  only one of the two does not parse. <code>tools/seac_arf.py</code> writes index and length in 0 to 65535 only.</li>
+<li><code>tools/lwm2m_pkcs15.py</code> writes a DODF entry's CommonDataObjectAttributes with applicationName or applicationOID, and
+  refuses to write it with neither. LwM2M G.3.3 lets both be omitted; PKCS #15 clause 6.1.15 requires one of them
+  (<code>WITH COMPONENTS {..., applicationName PRESENT} | WITH COMPONENTS {..., applicationOID PRESENT}</code>), and the file is a
+  PKCS #15 file. This narrows LwM2M.</li>
+<li><code>tools/upp2prov.py</code> maps the access rule applications of a profile package to the image script. Each ApplicationInstance
+  of a PE-Application whose instance AID is the ARA-M's (<code>A00000015141434C00</code>, SEAC clause 2.1) becomes <code>ara kind=m</code>. An
+  instance of the ARA's load file <code>A00000015141434C</code> with another instance AID becomes <code>ara kind=c</code>, because SEAC gives an
+  ARA-C no AID of its own. Its domain is extraditeSecurityDomainAID's, or the MNO-SD, and it has to be
+  PERSONALIZED (clause 8.7.3). Its privileges are those of the element: one octet is byte 1, with bytes 2 and 3 zero. The
+  Security Domain privilege is refused. Its life cycle state is INSTALLED or SELECTABLE, LOCKED or not.</li>
+<li>Each processData string of such an instance is one STORE DATA (SEAC Table 5-1, CLA <code>80</code>, P1 BER-TLV and last block)
+  carrying one whole Command-Store-REF-AR-DO (Table 5-2). It becomes an <code>ararule</code> line. Every other command type of
+  Table 5-1, a rule in Block-DOs and a rule that runs over several commands are refused, never dropped. A load block of
+  the ARA's load file is refused, because the card's ARA-M and ARA-C are its own. Any other application stays out of
+  the script and is named in the tool's report.</li>
+<li>The ARA-M always reads the enabled profile's ARF (<a href="ux-31-seac-card-side.html">UX-31</a>): the image script has no
+  keyword for it and the tool writes none.</li>
+</ul>
+<h2 id="why">Why</h2>
+<p>PKCS #15 is the document SEAC and LwM2M name for these files, and where either says less than PKCS #15, PKCS #15's text
+decides. Where SEAC says something PKCS #15 does not, such as <code>FF</code> alone as padding and the parsing errors of clauses 7.3
+and 7.4, SEAC decides for its own files. A package's ARA is carried over so that a profile brings its access rules with
+it, as SGP.22 v3.1 Annex C.5 has them held per profile.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/ara_arf.c</code>: <code>ddo_parse</code>, <code>find_pkcs15</code> (the DIRRecord's <code>51</code> and <code>73</code>), <code>resolve_from</code> and <code>resolve</code>, and in
+<code>urdos_ara_arf_walk</code> the ODF by the DDO and the ODF that does not parse. <code>tools/lwm2m_pkcs15.py</code> <code>dodf</code>,
+<code>tools/seac_arf.py</code> <code>path</code>, and <code>tools/upp2prov.py</code> <code>application_element</code>, <code>ara_instance</code>, <code>ara_rule</code>.</p>
+
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>. A profile's files and package carry it: the EF DIR record and its DDO, the ODF and DODF
+entries, the Paths, and the PE-Application of the ARA-M or an ARA-C.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A device reads the ARF through the ARA-M's GET DATA; a profile package goes through <code>tools/upp2prov.py</code> and
+<code>urdos-mkimage</code>.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The card reads the PKCS#15 directory and writes nothing to it. The tool writes <code>ara</code> and <code>ararule</code> lines; it adds no
+file to the profile.</p>
+<h2 id="limits">Limits</h2>
+<p>The card's own package interpreter makes the same ARAs of a PE-Application as <code>tools/upp2prov.py</code>, from the resident load file
+(<a href="ux-31-seac-card-side.html">UX-31</a>). EF(TokenInfo), which PKCS #15 clause 5.5.8 calls mandatory, is in neither SEAC's Annex C trees nor LwM2M's
+G.1 tree; the card does not need one to read the ARF, and no tool writes one. When several PKCS#15 applications are in EF DIR, the card reads
+the first one; PKCS #15 clause 5.7.1 tells them apart by the oid of their DDOs, which the card does not compare.</p>
+<p>LwM2M Core V1.2.2 G.3.1 describes the DIRRecord's DDO as "OID &amp; associated DODF path". A DDO is written only as PKCS #15
+clause 5.4.1 has it, an oid and an odfPath that names the ODF, never a DODF; the DODF is reached through the ODF.
+<code>tools/lwm2m_pkcs15.py</code> <code>dir_record</code> writes the DDO it is given in that form, and the LwM2M files it makes carry none.</p>
+
+
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pkcs15_asn1.py</code> decodes, with asn1tools and a module written from PKCS #15 v1.1 Annex A and TC1 alone, what
+<code>tools/lwm2m_pkcs15.py</code> and <code>tools/seac_arf.py</code> write and every printed file of SEAC's Annex C. C.4's three ACCFs whose
+printed lengths are wrong (A535) are the only ones it refuses. It also holds clause 6.1.15, Path's both-or-neither and
+the ranges of index and length. <code>tests/test_lwm2m_pkcs15.py</code> reads the LwM2M files with a DDO and CommonDataObjectAttributes as
+PKCS #15 has them. <code>tests/test_ara.c</code> <code>test_arf_pkcs15</code>: the ODF at <code>5155</code> by a relative and an absolute odfPath, a
+DDO of the oid alone and of tokenInfoPath alone, a DDO that does not parse and an odfPath to nothing (<code>69 85</code>), erased
+entries in the ODF and a DODF read over, a single <code>00</code> in the ODF and after the oidDO (<code>69 85</code>) and before it (no
+rules), an erased Condition in an ACCF (its targets denied), ACCFs as segments of one file with the exact end, one octet
+past it and a segment that cuts a Condition, a Path with an index and no length (<code>69 85</code>), and the access control oidDO
+twice in one DODF (<code>69 85</code>, SEAC page 77). <code>tests/test_upp_ara.py</code>:
+a TS.48 package rewritten with pySim with an ARA-M and an ARA-C and their rules, through <code>tools/upp2prov.py</code>,
+<code>urdos-mkimage</code> and <code>urdos-host</code> (GET DATA [All] and [Specific]), and the same package through the card's interpreter
+(<code>urdos-mkimage --package</code>) with the same answers, the ARF read with no keyword, an application that is no ARA, a rule
+the card refuses in <code>urdos-mkimage</code>, an ARA whose domain is not PERSONALIZED, and twenty-four refusals of the tool,
+which the card's interpreter also refuses, each by its reason.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

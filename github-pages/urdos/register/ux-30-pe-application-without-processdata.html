@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-30: An application without processData, given a processData string, answers feature-not-supported — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-30-pe-application-without-processdata.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-30: An application without processData, given a processData string, answers feature-not-supported</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-30: An application without processData, given a processData string, answers feature-not-supported</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (clause 8.7.3 says "should", so by the register's rule this is not a deviation). <strong>Clauses</strong>: TCA eUICC Profile Package: Interoperable Format v3.4.1 clause 8.7.3 (page 62) and clause 8.11 (pages 65 to 67); GP Card Specification v2.4 Annex A.1.11 (page 242), for the counterpart that does not depart.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>TCA v3.4.1 clause 8.7.3 says of the <code>processData</code> strings of an ApplicationInstance: "Data shall be sent as is to the
+application for processing. ... If the application does not implement the "processData" method, the whole PE should be
+discarded." The card does not discard the PE. An instance whose class implements neither <code>org.globalplatform.Personalization</code>
+nor <code>org.globalplatform.Application</code> (the two interfaces that carry <code>processData</code>), given a processData string, makes the
+card answer the element's status feature-not-supported (10) of clause 8.11, and the instance stays made.</p>
+<p>What follows from the status is clause 8.11's own rule for feature-not-supported:</p>
+<ul>
+<li>If the PE-Application is mandated in its header, the status is an error status and the installation of the profile
+  aborts (clause 8.11, "feature-not-supported": "this status is an error status, and the processing of the Profile shall be
+  aborted").</li>
+<li>If it is not mandated, the status is a warning in the eUICC response and the installation of the profile continues. The
+  rest of that PE-Application element is passed over: the instances listed after the one concerned are not made, and the
+  instance concerned keeps what was made of it.</li>
+</ul>
+<p>The clause says "should", and the card takes a status of clause 8.11 in place of dropping the element. A PE is not undone
+piecemeal: a profile whose installation aborts is removed whole, as for every other PE.</p>
+<p>STORE DATA to an application with neither interface is not a departure: INSTALL [for personalization] answers <code>69 85</code>
+for it (<a href="ux-28-applet-scaffolding.html">UX-28</a>; GP Card Specification v2.4 Annex A.1.11).</p>
+
+
+<h2 id="why">Why</h2>
+<p>Taken as recommended: an element whose application cannot take its string gets the status of clause 8.11 that says a
+feature of the element is not supported, so that a profile that does not mandate the element installs, with a warning and
+the rest of the element passed over, and a profile that does is refused with a status its SM-DP+ can read. The
+alternative, kept as a change of one branch, is bad-values with the installation always aborted: in <code>core/src/pkg_app.c</code>
+<code>instance_process</code>, the branch for <code>URDOS_APPLET_PROCESS_NONE</code>.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>instance_process</code> in <code>core/src/pkg_app.c</code> gives each processData string whole to the applet runtime through
+<code>urdos_applet_rt_process_data</code> (<code>core/include/urdos/applet_rt.h</code>), which answers <code>URDOS_APPLET_PROCESS_NONE</code> when the
+instance implements neither interface. <code>instance_process</code>
+then calls <code>urdos_pkg_answer</code> with <code>URDOS_PE_FEATURE_NOT_SUPPORTED</code>, which reads the cell of clause 8.11's table for the
+element: a warning and the rest of the element passed over when the element is not mandated, the installation given up
+when it is.  </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing in <code>urdos-build</code>. The mandated flag is the PE-Application header's, in the profile package.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>A profile package carries the strings; the card answers in the eUICC response of the download. The SM-DP+ reads the
+status of the element: 10 as a warning (the profile installed) or as the error that ends the installation.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>A not mandated element: the instance stays made, the later instances of the element are not made, and the response
+carries the warning. A mandated element: the installation aborts and the profile is removed whole. It never touches the
+instance of another PE, the enabled profile's applets, or any application that implements either interface.</p>
+<h2 id="limits">Limits</h2>
+<p>The status is the card's reading of "should be discarded", not the clause's action; a SM-DP+ that expects the element to
+vanish from the profile finds the instance made. The instances after the one concerned are passed over, and
+that is visible only in the response and the registry.</p>
+<h2 id="tests">Tests</h2>
+<p>The applet runtime's answer is held by its own suites (<code>subprojects/urdos-rt</code>): the interface gives
+<code>URDOS_APPLET_PROCESS_NONE</code> for an instance that implements neither interface and has UrdOS answer a processData string
+of a profile package's ApplicationInstance with feature-not-supported (10), the element passed over; its test hands an
+ApplicationInstance string to the applet whole. The STORE DATA counterpart, <code>69 85</code> for an applet with neither
+interface, is held there too. The profile package's side of the download, the cell of
+clause 8.11's table that <code>urdos_pkg_answer</code> reads for an element mandated or not, is held by <code>tests/test_pkg_frame.c</code>
+and <code>tests/test_package_install.py</code> with the other statuses of clause 8.11.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-28: The services the polling applet calls on: the OS lends them, the applet is the profile owner&#x27;s — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-28-applet-scaffolding.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-28: The services the polling applet calls on: the OS lends them, the applet is the profile owner&#x27;s</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-28: The services the polling applet calls on: the OS lends them, the applet is the profile owner&#x27;s</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: GP Amendment B v1.2 clauses 3.2, 3.7 and 3.8.3; GP Card Specification v2.4 Annex A.1; GP Java Card API 1.7 (<code>HTTPAdministration</code>, <code>HTTPReportListener</code>).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The scaffolding that an applet in the profile's MNO-SD calls on to poll a Remote Administration Server: the OS lends its
+internal services to the applet through API calls, and the applet itself is not the OS's product (the applet is
+<a href="ux-23-scp81-agent-applet.html">UX-23</a>). The scaffolding is:</p>
+<ol>
+<li>The HTTP Administration service. The applet asks for a session with <code>HTTPAdministration.requestHTTPAdministrationSession</code>
+   and receives the report through <code>HTTPReportListener</code>. The OS keeps the session engine as the domain's service: BIP,
+   TLS-PSK with the domain's keys, HTTP, DNS, the retries and the APDU strings.</li>
+<li>The triggering parameters. The applet hands the OS the parameters of GP Amendment B v1.2 clause 3.7: the RAS host's FQDN
+   in QNAME format (Table 3-19), the DNS servers, the agent ID and URI, the connection and retry parameters. The session
+   engine resolves the name from the servers given and runs the session with them first, as clause 3.7's order says. The
+   PSK keys are not in the applet: they stay in the MNO-SD's key set from the profile.</li>
+<li>The toolkit timers, so that the applet's own timer fires its poll.</li>
+<li>STORE DATA to the applet, under its domain's secure channel: the only way to read or set its poll interval or to start a
+   poll at once ("poll now"). There is no unauthenticated path from the terminal.</li>
+<li>A PE-Application's <code>instanceList</code>: an instance installed under the MNO-SD of a profile, with its install parameters
+   <code>C9</code>, installed and deleted with the profile.</li>
+<li>The Java Card runtime's memory on the Pico 2.</li>
+<li>The applet runtime's test applets, which hold the API (<code>subprojects/urdos-rt</code>), and
+   <code>tests/test_ras_poll.c</code>, which holds the cases the applet carries. Nothing of the applet that the profile owner ships
+   is in the repository, and <code>urdos-build</code> does not add one to an image.</li>
+</ol>
+<h2 id="why">Why</h2>
+<p>GP Amendment B v1.2 clause 3.2 gives the HTTP Administration Session to the security domain, and the GP Java Card API
+gives an applet only the request and the report. The OS builds only the scaffolding the applet itself calls on: the
+applet is installed under the MNO-SD in the ISD-P, and the OS lends it its internal services through internal API calls.
+The polling applet is its own project outside the repository, under a proprietary header, calling only the standard GP
+and Java Card API. The applet's CAP carries the FQDN and the DNS servers as constants.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The services are in the core, and the applet reaches them through the applet runtime (<code>subprojects/urdos-rt</code>): the HTTP Administration service is the session engine of
+<code>core/src/scp81.c</code>, with a requester and a report hook that the runtime's org.globalplatform calls; STORE DATA to an applet in <code>core/src/sd_install.c</code>
+(the personalization session that INSTALL [for personalization] begins) and <code>core/src/sd_metadata.c</code> (each STORE DATA of the session forwarded to the applet); the
+PE-Application's <code>instanceList</code> in <code>core/src/pkg_app.c</code>.</p>
+<p>STORE DATA to an applet follows GP Card Specification v2.4 Annex A.1.11 and clause 11.11. INSTALL [for personalization]
+names an applet associated with the receiving domain that implements <code>org.globalplatform.Personalization</code> or
+<code>org.globalplatform.Application</code>; any other is refused <code>69 85</code>, an AID not in the registry <code>6A 88</code> (CIC v2.1 clause
+5.8.8.1). Each STORE DATA of the session reaches the applet as its domain's secure channel unwrapped it, header and data
+in the APDU buffer, through Personalization's <code>processData</code> where the applet implements it and Application's otherwise.
+A case 4 command returns the response data the applet writes to <code>outBuffer</code>; a case 3 command for which the applet gives
+response data is answered <code>6A 86</code>. An ISOException of the applet is the answer, any other exception <code>6F 00</code>. The session
+ends with the last block and with any refusal. </p>
+<p>Before each STORE DATA is forwarded, the card checks the Target Application's multi-selection (GP Card Specification
+v2.4 clause 6.7, page 82: "if the Application does not support multi-selection, it shall not be selected on another
+logical channel"; clause 7.3.2, page 88: the restriction makes personalization fail). An applet that does not implement
+<code>MultiSelectable</code> and is selected on a logical channel when its STORE DATA comes is not given it: the answer is <code>69 85</code>, a
+refusal, so the session ends. Over SCP80 a script is on no logical channel, so the applet selected on any channel is
+selected elsewhere. The clauses give no status word; <code>69 85</code> is the card's choice, the status CIC v2.1 clause 5.8.8.1
+gives INSTALL [for personalization] for a Target Application that cannot be personalized. A <code>MultiSelectable</code> applet
+takes its STORE DATA while it is selected elsewhere.</p>
+<p>The session ends where the path of its domain ends it (GP Card Specification v2.4 clause 11.11.1): at a reset, at the end
+of the secure channel session of its logical channel (MANAGE CHANNEL CLOSE), at any INSTALL,
+and at a change of the enabled profile. A session begun by a secured packet (SCP80) goes on
+across the packets that follow until its last block, a refusal, a reset, an INSTALL or a change of profile. It shares
+the card's context with a load of INSTALL [for load] and LOAD, and each ends on its own path: the load's last block, its
+refusal or the end of its channel's session ends the load and leaves the personalization session, and the end of the
+personalization session's channel leaves a load on another channel. A load into the ISD-A's package area goes on across
+a change of profile; a personalization session, always of the profile's domains, ends there.</p>
+
+<p>The HTTP Administration service is the OPEN's uniquely registered Global Service of GP Amendment B v1.2 chapter 4:</p>
+<ul>
+<li><code>GPSystem.getService(null, name)</code> gives the JCRE's <code>GlobalService</code> for any name of the family <code>FAMILY_HTTP_ADMINISTRATION</code> (<code>0x84</code>), as GP Card Specification v2.4 clause 8.1.2 lets a name of a
+  uniquely registered family match; null for any other family and for a server AID (no application records a service: INSTALL refuses the Global Service Parameters <code>CB</code>).</li>
+<li>The <code>GlobalService</code>'s <code>getServiceInterface</code> gives the JCRE's <code>HTTPAdministration</code> for the name <code>0x8400</code> when the caller
+  passes its own <code>GPRegistryEntry</code>; <code>6982</code> for another instance's entry or none, <code>6A88</code> for any other name.</li>
+<li><code>requestHTTPAdministrationSession</code> reads the triggering parameters with the caller's rights and gives them to the session
+  engine for the caller's associated security domain, which runs the session with that domain's keys. The javadoc's
+  exceptions: <code>SecurityException</code> for an array of another context, <code>NullPointerException</code>, <code>ArrayIndexOutOfBoundsException</code>,
+  <code>6A80</code> for parameters that do not read or are longer than a triggering message, <code>6985</code> for a domain without SCP81, for
+  a queue that is full (one session running, one waiting) and for a caller whose domain is not on the card.</li>
+<li>The report: when the session ends, the OS notes the requester (the instance and its AID) and, at its next turn with no applet code running, asks the instance for its
+  <code>HTTPReportListener</code> (<code>getShareableInterfaceObject(null, FAMILY_HTTP_REPORT)</code>) and calls <code>httpAdministationSessionReport</code> with <code>HTTP_SESSION_NO_ERROR</code> (1) for a session that ended
+  with the RAS's final response and <code>HTTP_SESSION_ERROR</code> (<code>8001</code>) for any other end, including a waiting request refused when its turn comes. The 1.7 javadoc's parameter text names
+  the two values the other way round; the card follows the fields' own descriptions, as version 1.8 writes them. The report's writes are committed when it returns or throws. No
+  report comes after a reset or a profile switch, none to an instance deleted or LOCKED meanwhile (GP Card Specification v2.4 clause 5.3.1.3: LOCKED prevents "the selection, and
+  therefore the execution"), and none for a session that no applet asked for.</li>
+<li>The <code>GPRegistryEntry</code> objects: <code>GPSystem.getRegistryEntry(null)</code> gives the caller's own entry, another instance's only to
+  a caller with the Global Registry privilege, null inside <code>install()</code> before <code>register()</code>. <code>getAID</code>, <code>getPrivileges</code>,
+  <code>getState</code>, <code>isAssociated</code> and <code>isPrivileged</code> read the instance's registry entry (privileges by GP Card Specification
+  v2.4 Tables 11-7 to 11-9); <code>setState</code> follows the application life cycle on the caller's own entry and locks or unlocks
+  another's for a caller with the Global Lock privilege; <code>registerService</code> answers <code>6985</code> and <code>deregisterService</code> <code>6A88</code>,
+  since no application records a service. The entries of security domains and load files are null.</li>
+<li>The <code>GlobalService</code>, the <code>HTTPAdministration</code> and one <code>GPRegistryEntry</code> for each instance place are permanent JCRE
+  Entry Point Objects at fixed handles, so that a reference an applet keeps in a field names the same object after a
+  reset. An entry names a place: a reference to another instance's entry kept across that instance's deletion names the
+  instance installed at the place next.</li>
+</ul>
+<p>A profile whose package carries an applet is installed whatever profile is enabled. The instance is made inside its ISD-P during the download, in the download's transaction
+(TCA eUICC Profile Package v3.4.1 clause 8.7.1: a mandatory PE that fails fails the installation, so it may not be put off), in a short-lived third Java Card space that holds
+the installing profile's heap and code beside the enabled profile's. Each ApplicationInstance is INSTALL [for install] (and
+make selectable) with clause 8.7.3's fields: the classAID and instanceAID, the privileges, the life cycle state (SELECTABLE by default; LOCKED kept over it), <code>C9</code>, the system
+parameters (<code>C7</code>, <code>C8</code>, <code>CF</code>), the UICC toolkit and access parameters, and the provider of the control reference template. It is associated with the MNO-SD, or with the
+extraditeSecurityDomainAID, which has to be PERSONALIZED (invalid-parameter otherwise). INSTALL's own checks hold on the profile being installed: the AID, the privileges, the
+TAR values and item identifiers unique in the profile. Each processData string goes as it is to the instance's <code>processData</code>; one the application refuses fails the element
+(bad-values). An application that implements neither <code>org.globalplatform</code> interface and is given a string answers feature-not-supported
+(<a href="ux-30-pe-application-without-processdata.html">UX-30</a>). A refusal of a mandatory element fails the installation.</p>
+
+<p>What the instance registers takes effect
+only while its profile is enabled (<a href="ux-23-scp81-agent-applet.html">UX-23</a>). The Pico 2 firmware gives the card the Java Card
+runtime's memory.</p>
+<p>The CAT runtime (TS 102 241 v18.1 clause 6) runs on the card's installed instances: those of the ISD-A's space and of the enabled profile, made
+by INSTALL or by a PE-Application, selectable and not LOCKED (clause 6.1.0, page 14). The applet's timer, its menu entry, its events and its TAR
+reach its <code>processToolkit</code>; a change of the enabled profile makes the old profile's registrations dormant and the new one's live, and the
+instances of a profile being installed are triggered by nothing until it is enabled. An applet that waits in <code>ProactiveHandler.send()</code> keeps its frames, its global arrays and its OneShot objects through any other
+invocation (another applet's turn, a download's <code>install()</code> and <code>processData</code>); it is active, so its DELETE is answered <code>69 85</code>; a reset, a
+change of the enabled profile, or a failed transaction of the command it waited in ends it without resuming it, and what it held is given back.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>What the OS receives from the applet are the triggering parameters of GP Amendment B v1.2 clause 3.7: the RAS FQDN in QNAME
+format, the DNS servers, the agent ID and URI, and the connection and retry parameters. The applet's source and build are
+outside this repository and its documentation. In the repository nothing is configured: the test applet takes its
+parameters in its tests. One instance per polled domain; the HPSIM's poll (TS 31.104) stays in the OS.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>STORE DATA to the applet under the domain's secure channel (the profile's keys) reads and sets the poll interval and starts
+a poll; the applet's install parameters <code>C9</code> give its first values. The session's report reaches the applet through
+<code>HTTPReportListener</code>, and does not come after a reset or a profile switch.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Per polled domain: an applet instance and its settings in the profile's own storage, which leave with the profile. The
+scaffolding never touches another profile's applets or the PSK keys, which stay in the MNO-SD's key set.</p>
+<h2 id="limits">Limits</h2>
+<p>The Java Card runtime's memory on the Pico 2 is a figure of the board's limits: the runtime's RAM counts against the
+64 KB of RAM that <code>budget.json</code> keeps spare (<a href="../limitations/known-limits.html">known limits</a>). The Java Card rows of the
+sheet are on the <a href="../limitations/java-card.html">applet runtime page</a>.</p>
+<h2 id="tests">Tests</h2>
+<p>The applet runtime's side is held by its own suites in <code>subprojects/urdos-rt</code>. They hold an
+applet's request for an HTTP Administration session and the report its listener gets, and the GlobalPlatform API's card
+objects; STORE DATA forwarded to an applet's <code>processData</code> with its answers, the refusal <code>69 85</code> for
+an applet that implements neither interface or is selected on another channel, and a PE-Application's instance made in
+a profile being downloaded with its processData string and nothing of it reachable until the profile is enabled; and
+the toolkit on the installed instances, an applet waiting in <code>send()</code> and its DELETE refused meanwhile.
+<code>tests/test_ras_poll.c</code> holds the cases the applet carries, and <code>tests/test_sd_install.c</code> the domain's side of INSTALL
+[for personalization]. The stack gate of <code>tools/check.sh</code> holds the chains from a download and from STORE DATA into the
+applet runtime, and the applet's turn from ENVELOPE and from the loop after a command, with the items of an applet's
+turn that the runtime's <code>rt_stack</code> adds.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UrdOS with YggdraSIM — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/index.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UrdOS with YggdraSIM</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UrdOS with YggdraSIM</h1>
+        <p class="page-lead mb-8"><a href="../urdos/index.html">UrdOS</a> is a <abbr title="Subscriber Identity Module">SIM</abbr> operating system written in C, documented in this
+site's UrdOS tab. One core library runs in two places: on a workstation the
+card is a process, <code>urdos-host</code>; on a Raspberry Pi Pico 2 it is the board's
+firmware. Both answer the APDUs that YggdraSIM's tools send to any card, so the
+tools these runbooks use work against UrdOS unchanged.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#three-ways-to-reach-the-card" class="toc-link">Three ways to reach the card</a>
+            <a href="#runbooks" class="toc-link">Runbooks</a>
+            <a href="#installing-urdos" class="toc-link">Installing UrdOS</a>
+            <a href="#certificates-and-development-kit" class="toc-link">Certificates and development kit</a>
+            <a href="#ground-rules" class="toc-link">Ground rules</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<p>These pages are YggdraSIM's side: how YggdraSIM reaches the card, and each
+runbook written as YggdraSIM's commands against it. What the card does, how it
+is built and configured, and where it departs from a standard are UrdOS's own
+pages, and these pages link there instead of repeating them.</p>
+<h2 id="three-ways-to-reach-the-card">Three ways to reach the card</h2>
+<pre class="mermaid"><code>flowchart LR
+    Shells["YggdraSIM shells,&lt;br/&gt;GUI, launcher"] --&gt; Backend["card backend&lt;br/&gt;urdos (plugin)"]
+    Backend -- "process mode" --&gt; Host1["urdos-host --stdin"]
+    Tools["any PC/SC tool,&lt;br/&gt;HIL bridge"] --&gt; Reader["virtual reader&lt;br/&gt;Virtual PCD 00 00"]
+    Reader --&gt; Host2["urdos-host --vpcd"]
+    Host2 -. "--link" .-&gt; Board["Pico 2&lt;br/&gt;UrdOS firmware"]</code></pre>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Route</th>
+<th>What runs</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="card-backend.html">Card backend plugin</a></td>
+<td>YggdraSIM starts <code>urdos-host</code> as its child and passes APDUs over a pipe; no <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr></td>
+<td>daily work inside YggdraSIM: the backend is switched like <code>reader</code> and <code>sim</code></td>
+</tr>
+<tr>
+<td><a href="virtual-reader.html">Virtual reader</a></td>
+<td><code>urdos-host --vpcd</code> is the card in the <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> reader <code>Virtual PCD 00 00</code></td>
+<td>tools that open a <abbr title="Personal Computer/Smart Card (Workgroup)">PC/SC</abbr> reader by name: the <abbr title="Hardware-In-The-Loop">HIL</abbr> bridge, the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local shell's card verbs, tools outside YggdraSIM</td>
+</tr>
+<tr>
+<td><a href="pico2-usb-link.html">Pico 2 over USB</a></td>
+<td><code>urdos-host --link</code> forwards the reader's commands to the card on the board</td>
+<td>the same runbooks against the board</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="runbooks">Runbooks</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Task</th>
+<th>YggdraSIM tools</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Load a profile and manage it (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.22)</td>
+<td>Local SM-DP+ shell, eSIM Management console</td>
+<td><a href="download-a-profile.html">Download a Profile</a></td>
+</tr>
+<tr>
+<td><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> packages through an <abbr title="IoT Profile Assistant, device-side">IPAd</abbr> (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32)</td>
+<td><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Local shell, eSIM Management console</td>
+<td><a href="eim-packages.html"><abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Packages</a></td>
+</tr>
+<tr>
+<td>Remote file management by SMS-PP</td>
+<td><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> <abbr title="Over-The-Air">OTA</abbr> shell</td>
+<td><a href="scp80-ota.html"><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> <abbr title="Over-The-Air">OTA</abbr></a></td>
+</tr>
+<tr>
+<td>Administration of a security domain</td>
+<td><abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> admin shell</td>
+<td><a href="scp03-administration.html"><abbr title="Secure Channel Protocol 03 (GP)">SCP03</abbr> Administration</a></td>
+</tr>
+<tr>
+<td>A modem in front of the card</td>
+<td><abbr title="Hardware-In-The-Loop">HIL</abbr> supervisor and bridge</td>
+<td><a href="hil-bridge-modem.html"><abbr title="Hardware-In-The-Loop">HIL</abbr> Bridge to a Modem</a></td>
+</tr>
+<tr>
+<td>The card on the board</td>
+<td>every tool above, through <code>urdos-host --link</code></td>
+<td><a href="pico2-usb-link.html">Pico 2 over the USB Link</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>The runbooks describe the YggdraSIM release that carries these pages.</p>
+<h2 id="installing-urdos">Installing UrdOS</h2>
+<p>The <a href="../urdos/getting-started/install.html">installation guide</a> has the downloads for Linux, Windows and macOS, what a build from source needs
+and where each dependency comes from.</p>
+<h2 id="certificates-and-development-kit">Certificates and development kit</h2>
+<p>UrdOS ships no certificate, no <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.26 test key and no Java Card development kit.
+You bring them, and <a href="../urdos/getting-started/your-own-material.html">your own certificates and development kit</a>
+has the steps: a <abbr title="Certificate Issuer">CI</abbr>, EUM and <abbr title="Embedded UICC">eUICC</abbr> chain for a card, the <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.26 files for the
+tests, and what a development kit is for (UrdOS 1.0.0 uses none). The card and
+YggdraSIM's SM-DP+ or <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> have to trust the same <abbr title="Certificate Issuer">CI</abbr>:
+<a href="../how-to/load-certificates-and-config.html">Load Certificates and Configuration</a>
+is YggdraSIM's side of it.</p>
+<h2 id="ground-rules">Ground rules</h2>
+<ul>
+<li>Test identifiers only: <abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.26 EIDs (<code>89049032...</code>), IMSI <code>001 01 ...</code>,
+  <abbr title="Integrated Circuit Card Identifier">ICCID</abbr> <code>8988...</code>, names under <code>example.test</code>, addresses from RFC 5737. No
+  live profile, key or operator data belongs on the card.</li>
+<li>Select readers by name. A virtual reader driver puts its readers ahead of
+  the physical ones, so an index names a different card depending on what is
+  installed.</li>
+<li>Writing a board is its owner's step. These pages never write one; the
+  <a href="pico2-usb-link.html">Pico 2 page</a> starts from a board that already runs
+  UrdOS.</li>
+<li>A session with a modem drives a real radio. The
+  <a href="hil-bridge-modem.html">modem runbook</a> keeps the radio off while the modem
+  holds a card with a test identity.</li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#three-ways-to-reach-the-card" class="toc-link">Three ways to reach the card</a>
+            <a href="#runbooks" class="toc-link">Runbooks</a>
+            <a href="#installing-urdos" class="toc-link">Installing UrdOS</a>
+            <a href="#certificates-and-development-kit" class="toc-link">Certificates and development kit</a>
+            <a href="#ground-rules" class="toc-link">Ground rules</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SCP80 OTA to UrdOS — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../" data-ygg-partial-path="../partials/sidebar-urdos.html" data-ygg-active-sub="urdos-tools/scp80-ota.html" data-ygg-open-sections="urdos-with-yggdrasim">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../urdos/index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">With YggdraSIM</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">SCP80 OTA to UrdOS</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">SCP80 OTA to UrdOS</h1>
+        <p class="page-lead mb-8">Send a secured packet from the <a href="../subsystems/scp80.html"><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> <abbr title="Over-The-Air">OTA</abbr> shell</a>
+to a UrdOS card, have the card run the command script in it through remote
+file management (<abbr title="Remote File Management">RFM</abbr>), and read the Proof of Receipt (PoR) the card sends
+back. The card is the receiving side of TS 102 225 (secured packets),
+TS 102 226 (<abbr title="Remote File Management">RFM</abbr> and <abbr title="Remote Application Management">RAM</abbr>) and TS 31.115 (secured packets in SMS-PP); what it
+does with a packet is UrdOS's <a href="../urdos/operation/remote-management.html">remote management</a>
+page and its <a href="../urdos/operation/flows/rfm-ram.html"><abbr title="Remote File Management">RFM</abbr> and <abbr title="Remote Application Management">RAM</abbr></a> flow.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#counters" class="toc-link">Counters</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>the UrdOS tree built, and a working folder <code>$LAB</code> outside it</li>
+<li>the <abbr title="GSM Association">GSMA</abbr> TS.48 generic test profile in its variant with <abbr title="Remote Application Management">RAM</abbr> and <abbr title="Remote File Management">RFM</abbr>
+  (<code>NoBERTLV</code>, not <code>NoRAMRFM</code>)</li>
+<li>the virtual reader (<a href="virtual-reader.html">Virtual Reader</a>), the reader
+  backend selected</li>
+</ul>
+<h2 id="steps">Steps</h2>
+<ol>
+<li>
+<p>Make a card image from the package. <code>urdos-mkimage --package</code> runs the
+   card's own package interpreter, so the image holds what a download of the
+   package would install: the profile's security domain with its key sets and
+   its <abbr title="Remote File Management">RFM</abbr> instances. The CSIM comes out first, as in
+   <a href="download-a-profile.html">Download a Profile</a>:</p>
+<div class="code-block"><pre><code>python3 tests/saip_edit.py &quot;&lt;TS.48 NoBERTLV package&gt;.der&quot; &quot;$LAB/ts48-rfm.der&quot; --without-csim
+build/host/urdos-mkimage --package &quot;$LAB/ts48-rfm.der&quot; &quot;$LAB/rfm.img&quot;
+</code></pre></div>
+<p>The tool prints <code>installed</code>. The image's <abbr title="Remote File Management">RFM</abbr> instances have the TARs
+<code>B0 01 20</code> (the <abbr title="Universal Integrated Circuit Card">UICC</abbr>'s file system), <code>B0 01 40</code> (the <abbr title="Universal Subscriber Identity Module">USIM</abbr>'s) and
+<code>B0 01 41</code> (the <abbr title="IP Multimedia Services Identity Module">ISIM</abbr>'s).</p>
+</li>
+<li>
+<p>Start the card:</p>
+<div class="code-block"><pre><code>build/host/urdos-host --image &quot;$LAB/rfm.img&quot; --vpcd --stay
+</code></pre></div>
+</li>
+<li>
+<p>Open the <abbr title="Over-The-Air">OTA</abbr> shell on the reader, by name, with a runtime root
+   of its own so that the lab settings stay out of other work (the shell
+   writes <code>SCP80/ota_config.ini</code> and its counters there):</p>
+<div class="code-block"><pre><code>export YGGDRASIM_RUNTIME_ROOT=&quot;$LAB/runtime-scp80&quot;
+mkdir -p &quot;$YGGDRASIM_RUNTIME_ROOT&quot;
+python -m SCP80 --reader &quot;Virtual PCD 00 00&quot;
+</code></pre></div>
+</li>
+<li>
+<p>Set the shell up for the profile's key set of key version 2 (AES, so <code>22</code>
+   for both indicators) and for a reader send. The key values are the TS.48
+   package's own published test keys:</p>
+<div class="code-block"><pre><code>[SCP80] &gt; set transport reader
+[SCP80] &gt; set kic_indicator 22
+[SCP80] &gt; set kid_indicator 22
+[SCP80] &gt; set kic 000102030405060708090A0B0C0D0E0F
+[SCP80] &gt; set kid 000102030405060708090A0B0C0D0E0F
+[SCP80] &gt; set tar B00120
+[SCP80] &gt; show
+</code></pre></div>
+<p>The shell's default <abbr title="Security Parameter Indicator (OTA)">SPI</abbr> <code>1621</code> asks for a cryptographic checksum,
+ciphering, a counter higher than the card's, and a PoR by SMS-SUBMIT.</p>
+</li>
+<li>
+<p>Send a script that selects <abbr title="Elementary File">EF</abbr>.<abbr title="Integrated Circuit Card Identifier">ICCID</abbr> and reads it, in the compact format:</p>
+<div class="code-block"><pre><code>[SCP80] &gt; send 00A4000C022FE2 00B000000A
+</code></pre></div>
+<p>The card answers the ENVELOPE with a proactive SEND SHORT MESSAGE that
+carries the PoR, which the shell fetches and reads. Its <code>[POR]</code> line gives
+the status, and the data holds the <abbr title="Integrated Circuit Card Identifier">ICCID</abbr>'s bytes and <code>90 00</code>.</p>
+</li>
+<li>
+<p>Send the same script in the expanded format:</p>
+<div class="code-block"><pre><code>[SCP80] &gt; send AA10 2207 00A4000C022FE2 2205 00B000000A
+</code></pre></div>
+<p>The shell reads the expanded answer as a Response Scripting template.</p>
+</li>
+</ol>
+<h2 id="counters">Counters</h2>
+<p>The card keeps a counter per security domain, key version and TAR
+(<a href="../urdos/register/ud-03-ota-counters-per-tar.html">UD-03</a>) and takes a packet only with a counter higher than the
+one it holds. The shell keeps its counters per card, key set and TAR, in
+<code>Workspace/SCP80/</code> of the runtime root; <code>counters</code> shows them. A
+PoR with the status "counter low" means the card holds a higher one: <code>set cntr</code>
+with a higher value and send again.</p>
+<h2 id="pitfalls">Pitfalls</h2>
+<ul>
+<li>With <code>transport</code> left at <code>print</code> the shell only prints the envelope. That
+  is a dry run and sends nothing.</li>
+<li>A script longer than one short message goes as a concatenated SMS. The
+  shell writes the Command Packet Identifier in the first segment only; UrdOS ignores one in a later segment either way.</li>
+<li>Keep key values to test material. The card holds no live key.</li>
+</ul>
+<h2 id="related-pages">Related pages</h2>
+<ul>
+<li><a href="../subsystems/scp80.html"><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> <abbr title="Over-The-Air">OTA</abbr> Shell</a></li>
+<li><a href="../concepts/ota-scp80.html"><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> <abbr title="Over-The-Air">OTA</abbr></a></li>
+<li>UrdOS: <a href="../urdos/operation/remote-management.html">remote management</a>, <a href="../urdos/register/ud-03-ota-counters-per-tar.html">UD-03</a></li>
+</ul>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#prerequisites" class="toc-link">Prerequisites</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#counters" class="toc-link">Counters</a>
+            <a href="#pitfalls" class="toc-link">Pitfalls</a>
+            <a href="#related-pages" class="toc-link">Related pages</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

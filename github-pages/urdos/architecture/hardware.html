@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hardware — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/architecture/hardware.html" data-ygg-open-sections="urdos-architecture">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Architecture</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Hardware</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Hardware</h1>
+        <p class="page-lead mb-8">The card runs in two places with the same core: as a process on a workstation, and as the firmware of a Raspberry Pi
+Pico 2. The Bus Pirate 6 and the SIMtrace2 are not places for the card; the Bus Pirate 6's header <code>ports/buspirate6/board.h</code> is
+kept as read, and no build uses it. The SIMtrace2 stays the rig's card emulation board with its own firmware.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-workstation-card" class="toc-link">The workstation card</a>
+            <a href="#the-pico-2" class="toc-link">The Pico 2</a>
+            <a href="#flash" class="toc-link toc-link-sub">Flash</a>
+            <a href="#ram-stack-and-the-boards-limits" class="toc-link toc-link-sub">RAM, stack and the board&#x27;s limits</a>
+            <a href="#the-java-card-runtime-on-the-board" class="toc-link toc-link-sub">The Java Card runtime on the board</a>
+            <a href="#the-contacts" class="toc-link toc-link-sub">The contacts</a>
+            <a href="#clock-and-reset" class="toc-link toc-link-sub">Clock and reset</a>
+            <a href="#the-wiring" class="toc-link toc-link-sub">The wiring</a>
+            <a href="#the-display" class="toc-link toc-link-sub">The display</a>
+            <a href="#the-usb-link" class="toc-link toc-link-sub">The USB link</a>
+            <a href="#the-rig" class="toc-link toc-link-sub">The rig</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+            <a href="#workstation-and-board-compared" class="toc-link">Workstation and board compared</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<pre class="mermaid"><code>flowchart LR
+    subgraph WS["Workstation"]
+        TOOLS["PC/SC tools,&lt;br/&gt;YggdraSIM"]
+        PCSC["PC/SC service&lt;br/&gt;with the vpcd driver"]
+        HOST["urdos-host"]
+        FILE[("flash file")]
+    end
+    subgraph RIG["The rig"]
+        MODEM["modem"]
+        CARDEM["card emulation board&lt;br/&gt;(its own firmware)"]
+        BRIDGE["HIL bridge"]
+    end
+    subgraph BOARD["Pico 2"]
+        FW["UrdOS firmware"]
+        FL[("4 MB flash")]
+    end
+    READER["PC/SC reader"]
+    TOOLS --&gt; PCSC
+    MODEM --&gt; CARDEM --&gt; BRIDGE --&gt; PCSC
+    PCSC -- "vpcd protocol" --&gt; HOST
+    HOST --&gt; FILE
+    HOST -- "USB link" --&gt; FW
+    READER -- "ISO 7816 contacts, paddle" --&gt; FW
+    FW --&gt; FL</code></pre>
+<h2 id="the-workstation-card">The workstation card</h2>
+<p><code>urdos-host</code> (<code>ports/host/main.c</code>) is the card as a process. It connects to the <code>vsmartcard-vpcd</code> driver, by default at
+<code>127.0.0.1:35963</code>, and is the card in the reader the driver names "Virtual PCD 00 00". It can also read commands from
+standard input (<code>--stdin</code>). The vpcd protocol carries power on, power off, reset, an ATR request and whole APDUs; there
+is no character layer and no PPS on this route.</p>
+
+
+<p>The card's storage is either an image (<code>--image</code>, a UICC with one profile and no eUICC platform, kept in memory) or a
+flash file (<code>--flash</code>). A flash file is a NOR flash in a file: a header line that gives the geometry, then the flash
+byte for byte. Every program and every erase goes to the file at once, so a process that is killed leaves what a board
+leaves after a power cut between two operations. The host takes a flash file of up to 3 MB.</p>
+
+
+<p>On a flash file the store's pages are ciphered and tagged under a test key written in the source, unless the file was
+made with <code>:clear</code> in its geometry (<a href="../register/ux-02-store-cipher-and-sealing.html">UX-02</a>). A flash file in the board's
+geometry, <code>256:4096:383</code>, is the board's whole store.</p>
+
+
+<p>The card's random numbers start from a seed kept in the storage. The noise mixed into each card session's seed comes
+from the operating system's random source, read through the entropy source's health tests, or with <code>--noise &lt;file&gt;</code>
+from that file instead, for a run that has to be repeatable (<a href="internals.html#random-numbers">Internals</a>).</p>
+
+
+<p>The applet runtime gets its place (the runtime, and a heap and a package area for the ISD-A and for the enabled
+profile, 256 units each) on a flash file; a card on an image has no applets.</p>
+
+
+<p>The workstation's flags are on <a href="../getting-started/workstation-card.html">The workstation card</a>.</p>
+<h2 id="the-pico-2">The Pico 2</h2>
+<p>The board is a Raspberry Pi Pico 2 with an RP2350A, 4 MB of flash executed in place and 532,480 octets of RAM. The
+firmware runs on one of the chip's two Arm Cortex-M33 cores. It is built with the Pico SDK and CMake (<code>ports/pico2/</code>) and
+links the core from the meson cross build <code>build/m33</code>.</p>
+
+
+<p>Putting firmware on the board is the owner's step: they hold BOOTSEL while plugging it in and copy the board file to
+the drive it shows. The project builds the firmware as an ELF for its sizes and its stack, and the gate fails if a file
+for a board comes out of that step (<a href="../getting-started/pico2.html">The Pico 2</a>).</p>
+
+
+<p>The release firmware runs without the Cortex-M33's Security Extension, on a board powered from USB. The firmware that
+uses the Security Extension (TrustZone) is an addition to the release: the keys, the store's cipher, the crypto library
+and the random seed are in its secure world, the rest of the card OS in the non-secure world, and its bench is measured
+again on it. That board starts with an empty store and takes its profile through its own installer, so that a profile's
+K and OPc are wrapped before they reach the flash and never lie there in clear. Neither firmware uses signed boot or the
+one-time programmable memory.</p>
+<h3 id="flash">Flash</h3>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Range</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x000000</code> to <code>0x00FFFF</code></td>
+<td>the boot area of 64 KB: the boot code of an OS update build (48 KB), its two records and the carry</td>
+</tr>
+<tr>
+<td><code>0x010000</code></td>
+<td>slot 0, <code>0x138000</code> octets: a 4 KB header sector and 1,273,856 octets of payload</td>
+</tr>
+<tr>
+<td><code>0x148000</code></td>
+<td>slot 1, the same size</td>
+</tr>
+<tr>
+<td><code>0x280000</code></td>
+<td>the store, 383 sectors of 4,096 octets</td>
+</tr>
+<tr>
+<td><code>0x3FF000</code></td>
+<td>the life-cycle unit, the flash's last sector</td>
+</tr>
+</tbody>
+</table></div>
+<p>A default build's firmware sits at the flash's start, where the bootrom starts it, and is held by its linker script to
+a slot's payload. The life-cycle unit is the flash's last sector.</p>
+
+
+<h3 id="ram-stack-and-the-boards-limits">RAM, stack and the board's limits</h3>
+<p><code>budget.json</code> holds the board's physical limits; the core has no ceiling of its own. The gate holds every firmware
+build to them with <code>tools/size_report.py</code> and <code>tools/stack_depth.py</code>:</p>
+<ul>
+<li>a firmware fits one OS slot's payload, 1,273,856 octets, and the boot code fits 49,152;</li>
+<li>at least 65,536 of the 532,480 octets of RAM stay free for buffers, after the static RAM, the stack and every fixed
+  arena;</li>
+<li>the deepest call chain, the toolkit interpreter and the Java Card VM included, is at most two thirds of the stack;</li>
+<li>the store takes the TS.48 test profile at least eight times over, and a download of a profile runs at its peak RAM
+  within the spare of the third item.</li>
+</ul>
+<p>The figures a build reaches against these limits are on <a href="../reference/board-figures.html">The Pico 2 in figures</a>; the
+limits are on <a href="../reference/budget.html">Budget</a>.</p>
+
+
+<p>The stack is set to 33 KB explicitly (<code>URDOS_PICO2_STACK</code>), and the hardware limit register MSPLIM is written at its bottom before
+<code>main</code> in every build, so that a push below the stack faults instead of overwriting RAM. <code>tools/stack_depth.py --msplim</code> checks
+that each ELF writes it. The boot code has an 8 KB stack under the same rule.</p>
+
+
+<p>The platform keeps a quarter of the store's pages and a set number of profile slots, 16 unless the image says
+otherwise. The store on the board is in clear until the board is sealed
+(<a href="../register/ux-02-store-cipher-and-sealing.html">UX-02</a>). A board without a store or a platform runs a card
+without files, which answers every file command <code>6F00</code>.</p>
+
+
+<h3 id="the-java-card-runtime-on-the-board">The Java Card runtime on the board</h3>
+<p>The Pico 2 firmware gives the card the Java Card runtime's memory: the runtime's state and, for the ISD-A and for the
+enabled profile, a package area and a heap, each a slice of the platform with its table in RAM. Applets run on the
+board as they do on the workstation. The profile's SCP81 polling applet, which asks the OS for a session, is one of
+them (<a href="os-layers.html#ota-and-remote-management">OS layers</a>). The RAM the runtime takes is inside the 65,536-octet spare of
+the budget above. The memory is described on <a href="internals.html#java-card-memory">Internals</a>.</p>
+
+
+<h3 id="the-contacts">The contacts</h3>
+<p>The firmware drives the card's contacts through the paddle: I/O is on GP4, CLK on GP1 and RST on GP2, each through
+1 kOhm. The board takes its power from USB. The reader's VCC on C1 reaches the board's VSYS through a Schottky diode
+(1N5819), but the board is not run from it alone. The firmware does not see VCC. GP1, GP2 and GP4 take
+5 V only while the chip's I/O supply is 3.3 V, which it is not while the reader's supply rises, so class A is not claimed
+until it is measured on the reader's supply. The board declares the current it draws
+(<a href="../register/ud-32-board-supply-current.html">UD-32</a>). The wiring is the repository file
+<code>hardware/urdos-pico-card-wiring-mermaid.md</code>.</p>
+
+
+<p>The board declares class B alone, with clock stop not supported and TA1 <code>11</code> with T=0 alone (TA1 <code>95</code> and T=1 beside T=0 with
+its build switch <code>PICO2_T1_OFFER</code>), as the ATR it gives in a PC/SC reader declares. <code>pico2_features</code> in <code>ports/pico2/board.h</code>
+holds that declaration, and a test holds <code>pico2_features</code>. <code>board.h</code> also writes the pins of a front end with level
+translators (RST GP18, I/O GP19, CLK GP20 and GP21, VCC sense on GP26); the firmware does not use them. The board's departure
+from clause 6.6 (class B without clock stop) is <a href="../register/ud-01-board-electrical.html">UD-01</a>.</p>
+
+
+<p>A reader that starts the card at class C (1.8 V) puts a high on I/O below the pins' input threshold of 2 V. The card
+checks that the reader's pull-up is seen on I/O before it sends the ATR: 20 looks 5 us apart. If I/O is low it stays
+mute, and a terminal that follows TS 102 221 v18.4 clause 6.2.0 tries again at the next class.</p>
+
+
+<h3 id="clock-and-reset">Clock and reset</h3>
+<p>The reader's clock on GP1 is counted by PWM slice 0, whose B input that pin is. The contacts are armed right after the
+SDK's start: RST's rising edge is enabled and then RST's level is read, so that an RST the reader raised before the
+firmware ran counts as a rise. Before each ATR the clock is counted over a fresh window of 1 ms, so that the 16-bit count
+never wraps, and a frequency of 0.5 to 10 MHz is taken as a reader's clock; outside that range the card reports "RST, no
+CLK" and waits for RST to fall.</p>
+
+
+<p>The character frame is done by three PIO state machines on the I/O pin: T=0's receiver, which signals a parity error
+on the line at 10.625 etu, T=1's receiver, which never drives the line and leaves the parity to the CPU, and one sender.
+Their clock divider is set from the measured reader clock so that eight PIO cycles make one elementary time unit; after
+a PPS the divider is set again for the new speed. With the switch the board offers TA1 <code>95</code>: a PPS may ask (512,8) or (512,16), the
+pairs of TS 102 221 v18.4 clause 6.3.2, and one that asks another pair is answered without PPS1
+(<a href="../register/ud-02-transmission-factor.html">UD-02</a>).</p>
+
+
+<p>With the switch the ATR offers T=0 first and T=1 second (TD2 <code>B1</code>, IFSC 254, BWI 4, CWI 5), so T=1 begins after a PPS that selects it
+(TS 102 221 v18.4 clause 7.2.3.0). Each character then goes to the core's block layer (<code>urdos_t1_take</code>) with its
+parity flag, and the card's block goes out after BGT, 22 etu after the leading edge of the terminal's last character
+(clause 7.2.3.1.5): T=1's receiver gives a character 10.5 etu after its edge, and the card waits 13 etu more. The
+card's characters follow 13 etu apart, inside CWT (43 etu); a parity error is answered by an R-block, never repeated or
+signalled on the line. A block begun and left without a character for CWT and one etu is invalid and answered by its
+R-block (clause 7.2.3.1.3). A command that runs half of BWT gets one S(WTX request) from the timer's interrupt, with a
+multiplier that gives it 120 s (clause 7.2.3.1.6); its block waits for the terminal's S(WTX response). The display is
+drawn between blocks only where the receiver's FIFO of eight characters covers the time of a page at the speed in force.</p>
+
+
+<p>On the reader's supply every activation is a cold start of the board. The ATR goes out before the store is mounted,
+built from <code>pico2_features</code>, because the mount takes longer than the 40,000 clock cycles a terminal waits for the ATR.
+The store's page reads serve the contacts between them: a PPS is answered at once, a command header that comes whole
+is held with NULL procedure bytes until the card runs it, and after a PPS to T=1 the first block is kept for the card. Once the card is started every ATR is the card's own, cold or
+warm; the cases where the two differ are <a href="../register/ud-33-atr-before-the-store.html">UD-33</a>.</p>
+
+
+<p>A session lasts while RST stays high. RST rising again during a session is a warm reset: the session ends and the next
+one starts with the ATR. No clock for 10 ms with RST low is a deactivation, and the card is powered off. While a command
+runs longer than 100 ms, a timer sends the NULL procedure byte <code>60</code> every 50 ms so that the terminal's work waiting time
+does not run out. The main loop looks at the contacts every millisecond, and after a page of the display has gone out
+(129 octets on its bus, about 3 ms); RST's rise is taken by an interrupt, and the clock is counted over a fresh window
+before each ATR, as above.</p>
+
+
+<p>What the board does from power-up is in <a href="../operation/power-up.html">Power-up and reset</a>.</p>
+<h3 id="the-wiring">The wiring</h3>
+<p>The paddle is an ID-1 card on a flat cable that a reader or a modem takes like any card. Its contacts meet the board on a
+breadboard, with no level translator: I/O, CLK and RST reach the RP2350's fault-tolerant pins through 1 kOhm each, and I/O
+is driven open-drain, pulled low or let go to the reader's pull-up. The board takes its supply from USB, whose VBUS
+reaches VSYS through the board's own Schottky diode. The reader's C1 reaches VSYS through a 1N5819 Schottky diode, so that
+the higher of the two supplies the board, which is USB while the cable is in (Pico 2 datasheet, section 5.5). The board's
+regulator makes the 3.3 V of the RP2350, its I/O and the display from a VSYS of 1.8 V to 5.5 V. The release board is of
+the RP2350's stepping A3 or A4, read from the chip's marking.</p>
+
+
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Contact</th>
+<th>Signal</th>
+<th>Pico 2</th>
+<th>Through</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>VCC</td>
+<td>VSYS, pin 39</td>
+<td>a 1N5819 Schottky diode, its anode on C1</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>RST</td>
+<td>GP2, pin 4</td>
+<td>1 kOhm</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>CLK</td>
+<td>GP1, pin 2</td>
+<td>1 kOhm</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>GND</td>
+<td>GND, pin 3</td>
+<td></td>
+</tr>
+<tr>
+<td>C6</td>
+<td>VPP</td>
+<td></td>
+<td>not connected</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>I/O</td>
+<td>GP4, pin 6</td>
+<td>1 kOhm</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<pre class="mermaid"><code>flowchart LR
+    subgraph RD["Reader, through the paddle"]
+        C1["C1 VCC"]
+        C2["C2 RST"]
+        C3["C3 CLK"]
+        C7["C7 I/O"]
+        C5["C5 GND"]
+    end
+    subgraph PICO["Pico 2"]
+        VSYS["VSYS, pin 39"]
+        GP2["GP2, pin 4"]
+        GP1["GP1, pin 2"]
+        GP4["GP4, pin 6"]
+        GND["GND, pin 3"]
+        REG["buck-boost regulator"]
+        V33["3V3, pin 36"]
+        GP6["GP6, pin 9: SDA"]
+        GP7["GP7, pin 10: SCL"]
+    end
+    C1 -- "1N5819" --&gt; VSYS
+    USB["USB VBUS, a development route"] -- "the board's own Schottky diode" --&gt; VSYS
+    C2 -- "1 kOhm" --- GP2
+    C3 -- "1 kOhm" --- GP1
+    C7 -- "1 kOhm" --- GP4
+    C5 --- GND
+    VSYS --&gt; REG --&gt; V33
+    V33 --&gt; OLED["display: SSD1306 on I2C1"]
+    GP6 --- OLED
+    GP7 --- OLED</code></pre>
+<h3 id="the-display">The display</h3>
+<p>A display of 128 by 64 pixels with an SSD1306 controller is on I2C1 at 400 kHz: SDA on GP6 (pin 9), SCL on GP7 (pin
+10), supplied from the board's 3V3 (pin 36). The firmware looks for it at the addresses <code>3C</code> and <code>3D</code> and runs without
+it. It shows the board's events (the store mounted or not, the ATR with the reader's clock, a PPS, why a session ended,
+power on and off) and the last seven commands by name with their status words. Of a command's data it shows only a file
+identifier, an ES10 tag or the TAR of a secured packet, never a PIN, a key or a packet's content. A page goes to the
+display between commands, never while a character is due, and the card's answer never waits for it.</p>
+
+
+<h3 id="the-usb-link">The USB link</h3>
+<p>The board can also be the card at the end of a USB link. <code>urdos-host --vpcd --link &lt;device&gt;</code> stays the virtual reader's
+card and forwards the four things vpcd asks of a card (power on, power off, reset, an APDU) to the board over USB CDC.
+Frames start with <code>A5</code>, carry a type, a sequence number and a length, and end with a CRC-16/CCITT-FALSE. A frame's
+payload is at most a command APDU of extended length, 32,776 octets. The host waits 1 s for HELLO, 2 s for a power
+event and 5 s for an APDU, and never makes up an answer when the link is lost. The board's link code is the core's
+(<code>core/src/link.c</code>), the same that <code>--serve-link</code> runs on the workstation. A contact session blocks the loop, and the
+USB link waits meanwhile. The frame format is the repository file <code>docs/usb-link.md</code>, and the extension is
+<a href="../register/ux-01-usb-link.html">UX-01</a>.</p>
+
+
+<p>The board's USB serial resets it into its boot loader when a host selects 1200 baud (the Pico SDK's default). That is
+kept; nothing of UrdOS selects 1200 baud.</p>
+
+
+<h3 id="the-rig">The rig</h3>
+<p>The rig is a modem, a card emulation board in its own firmware, and YggdraSIM's HIL bridge, which turns the card
+emulation into the PC/SC virtual reader. The workstation card and the board, over the USB link or in a PC/SC reader
+through the paddle, answer the modem there as they answer any terminal. A live session drives the rig's boards and the
+modem through their own firmware and flashes nothing. It runs only in a session the owner starts; the bridge is started
+without the modem's AT port, so that it sends the modem nothing by itself, and the modem's radio is off while it holds a
+card with a test identity.</p>
+<p>The attended sessions on the board (the paddle on the reader's power alone, the current, the painted stack, the modem
+through the paddle, a soak without a reset) are the owner's (<a href="testing.html#attended-sessions-on-the-board">Testing</a>).</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The board needs USB power in a reader. On C1 alone a cold start draws more than a reader may allow while the board's
+  capacitors charge, and the ATR comes too late or not at all (<a href="../register/ud-32-board-supply-current.html">UD-32</a>).</li>
+<li>The board offers class B alone and does not support clock stop; a reader that starts the card at class C finds it
+  mute (<a href="../register/ud-01-board-electrical.html">UD-01</a>).</li>
+<li>The board's ISO 7816 layer runs T=0 at F=372, D=1; (F,D)=(512,32) is not offered
+  (<a href="../register/ud-02-transmission-factor.html">UD-02</a>).</li>
+<li>A board before sealing keeps its store in clear, and the workstation's store key is a test key written in the source;
+  neither protects anything.</li>
+<li>The RP2350's TRNG feeds the entropy source with a claim chosen below what such a source is expected to give
+  (<a href="internals.html#random-numbers">Internals</a>).</li>
+<li>Physical tamper resistance and emissions are outside UrdOS; the RP2350's own security is used once the board is
+  sealed. The physical and electrical characteristics of TS 102 221 clauses 4, 5 and 6.2.2 that a development board
+  cannot meet, and inter-chip USB, are excluded.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<p>The flash file: <code>tests/test_host_flash.c</code>. The display's text: <code>tests/test_display_text.c</code>. The USB link:
+<code>tests/test_link.c</code> (frames, the CRC, the receiver) and
+<code>tests/test_link.py</code> (a board that fails in each phase of an exchange); <code>tools/check.sh</code> runs the replay and the
+identity test through the link with a second <code>urdos-host</code> playing the board. The virtual reader: <code>tests/test_endpoint.py</code>
+and <code>tests/test_t1_vpcd.py</code>. The board's store layout: <code>tests/test_store_board.c</code> and <code>tests/test_store_fill.py</code>. Each
+Pico 2 build is held to <code>budget.json</code> and to the stack gate by <code>tools/check.sh</code>. <code>pico2_features</code> is held by a test
+of its own.</p>
+
+
+<h2 id="workstation-and-board-compared">Workstation and board compared</h2>
+<p>The differences in behaviour are on <a href="../operation/workstation-and-board.html">Workstation and board compared</a>. In
+short: the workstation has T=1 with <code>--t1</code>, a ciphered store and the operating system's noise; the board has T=0 and
+T=1 on its contacts, a clear store before sealing, and the RP2350's TRNG as its noise source. Both run the Java Card runtime.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-workstation-card" class="toc-link">The workstation card</a>
+            <a href="#the-pico-2" class="toc-link">The Pico 2</a>
+            <a href="#flash" class="toc-link toc-link-sub">Flash</a>
+            <a href="#ram-stack-and-the-boards-limits" class="toc-link toc-link-sub">RAM, stack and the board&#x27;s limits</a>
+            <a href="#the-java-card-runtime-on-the-board" class="toc-link toc-link-sub">The Java Card runtime on the board</a>
+            <a href="#the-contacts" class="toc-link toc-link-sub">The contacts</a>
+            <a href="#clock-and-reset" class="toc-link toc-link-sub">Clock and reset</a>
+            <a href="#the-wiring" class="toc-link toc-link-sub">The wiring</a>
+            <a href="#the-display" class="toc-link toc-link-sub">The display</a>
+            <a href="#the-usb-link" class="toc-link toc-link-sub">The USB link</a>
+            <a href="#the-rig" class="toc-link toc-link-sub">The rig</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+            <a href="#workstation-and-board-compared" class="toc-link">Workstation and board compared</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

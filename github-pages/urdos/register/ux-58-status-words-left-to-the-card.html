@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-58: Status words where the tables leave the answer to the card — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-58-status-words-left-to-the-card.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-58: Status words where the tables leave the answer to the card</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-58: Status words where the tables leave the answer to the card</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (choices the clauses leave to the card). <strong>Decision</strong>: the card's own choices; the differences are logged to the clause.
+<strong>Clauses</strong>: TS 102 221 v18.4 clauses 3.4, 10.2.2 (Table 10.16), 11.1.5.2, 11.1.18.1; TS 31.102 v19.5 clauses 7.1.2,
+7.5.1; TS 31.122 v18.6 clause 8.1.1.2.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>TS 102 221 v18.4 clause 10.2.2: "Table 10.16 shows for each command the possible status conditions returned". For many
+wrong commands the table allows more than one status word, and some clauses say what the terminal shall not send without
+saying what the card answers when it does (clause 3.4: "In the UICC, all bytes specified as RFU shall be set to '00'";
+clause 11.1.5.2: "shall be set to '00' by the terminal"). The card's answer in those places is a choice. UrdOS's choices,
+where a reference card is known to answer otherwise, are these:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>UrdOS answers</th>
+<th>Clause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>READ BINARY, UPDATE BINARY, READ RECORD, UPDATE RECORD, INCREASE with a P1 or P2 the command does not define</td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>SELECT with P2 <code>00</code>, STATUS with P1 <code>03</code> or a P2 the tables do not define, GET CHALLENGE with P1 <code>01</code> (RFU parameters)</td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 3.4</td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL: close with P2 <code>00</code> or a channel past 19, open with a wrong P1 or P2</td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>MANAGE CHANNEL: close of a channel that is not open</td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>READ RECORD next or previous with a P1 that is not <code>00</code></td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 11.1.5.2</td>
+</tr>
+<tr>
+<td>SELECT with a data field of one octet</td>
+<td><code>6A 87</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>SEARCH RECORD with a pattern longer than a record</td>
+<td><code>6A 80</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>FETCH with nothing pending; FETCH with P1 <code>01</code></td>
+<td><code>69 00</code>; <code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>A class with secure messaging; a command on a channel that is not open</td>
+<td><code>68 82</code>; <code>68 81</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>Class <code>80</code> with an ISO instruction, the ISO class with a class <code>80</code> instruction, an unknown class <code>80</code> instruction</td>
+<td><code>6D 00</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>Class <code>A0</code> before any application is selected</td>
+<td><code>6E 00</code></td>
+<td>TS 31.122 v18.6 clause 8.1.1.2 ("once a USIM application session has been activated")</td>
+</tr>
+<tr>
+<td>GET RESPONSE with P1 <code>01</code></td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>AUTHENTICATE with an RFU context (P2 <code>83</code>)</td>
+<td><code>6A 86</code></td>
+<td>TS 31.102 v19.5 clause 7.1.2 ("All other codings are RFU")</td>
+</tr>
+<tr>
+<td>AUTHENTICATE: the order of the checks; the odd instruction</td>
+<td>P1 and P2 first, <code>6A 86</code>; the odd instruction is taken</td>
+<td>TS 31.102 v19.5 clause 7.1.2 (UICCs "do not have to support AUTHENTICATE command with ODD instruction code")</td>
+</tr>
+<tr>
+<td>TERMINAL CAPABILITY with a malformed template</td>
+<td><code>6A 80</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>GET IDENTITY with no USIM selected and active</td>
+<td><code>69 85</code></td>
+<td>TS 31.102 v19.5 clause 7.5.1 ("shall not be executable unless the USIM application has been selected and activated")</td>
+</tr>
+<tr>
+<td>GET CHALLENGE with Le <code>00</code></td>
+<td>256 octets</td>
+<td>TS 102 221 clause 11.1.18.1 ("The maximum length of the random number returned by the UICC is specified by the Le parameter")</td>
+</tr>
+<tr>
+<td>READ RECORD of the current record with no record pointer set</td>
+<td><code>6A 83</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>RETRIEVE DATA with P2 <code>C0</code></td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+<tr>
+<td>MANAGE SECURE CHANNEL with a P1 its table does not have; TRANSACT DATA abort with no session</td>
+<td><code>6A 86</code></td>
+<td>TS 102 221 clause 10.2.2</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each answer is in its command's column of Table 10.16 (TS 31.102 clause 7.3.2 adds AUTHENTICATE's own), which every test
+of the tree holds the card to.</p>
+
+<h2 id="why">Why</h2>
+<p>The card's own choices, each within its command's column of Table 10.16. Where the table allows more than one answer,
+UrdOS answers the most specific condition the command meets: <code>6A 86</code> for a parameter the command does not define, <code>6A 80</code>
+for data the card cannot read, <code>6A 87</code> for a data length P1 and P2 do not allow. The class byte is judged before the
+instruction, and the instruction before its parameters (<code>6E 00</code>, then <code>6D 00</code>, then <code>6A 86</code>). A refused RFU value is
+never executed. Each place where a reference card answers otherwise is logged to its clause, a choice with its page here.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The class, channel and instruction checks are in <code>core/src/card.c</code>; each command's own checks are in its handler
+(<code>core/src/cmd_read.c</code>, <code>cmd_select.c</code>, <code>cmd_status.c</code>, <code>cmd_challenge.c</code>, <code>cmd_channel.c</code>, <code>cmd_search.c</code>,
+<code>cmd_get_response.c</code>, <code>cmd_authenticate.c</code>, <code>cmd_identity.c</code>, <code>cmd_data.c</code>, <code>terminal.c</code>, <code>proactive.c</code>, <code>sc484.c</code> and
+<code>sc484_data.c</code>). No build switch; every port answers the same.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing is configured.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By the terminal, with the commands above.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the status words named. A refused command changes nothing: no selection, record pointer, channel or file.</p>
+<h2 id="limits">Limits</h2>
+<p>A terminal written against a card that answers otherwise sees another status word for the same mistake; the class of the
+answer (a wrong parameter, wrong data, a condition not met) is the same where the table allows it.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_files.c</code>: <code>test_read_binary</code>, <code>test_read_record</code> (next and previous with P1 not <code>00</code>), <code>test_status</code> (RFU P1
+and P2), <code>test_select_by_file_id</code> (P2 <code>00</code>, one octet of data), <code>test_search_simple</code> (a pattern longer than the record).
+<code>tests/test_security.c</code>: <code>test_update_record</code>. <code>tests/test_lifecycle.c</code>: <code>test_increase</code>. <code>tests/test_channels.c</code>:
+<code>test_manage_channel</code>. <code>tests/test_challenge.c</code>: <code>test_command</code> (P1 <code>01</code>; Le <code>00</code> gives 256 octets).
+<code>tests/test_terminal.c</code>: <code>test_no_proactive_session</code> (FETCH with nothing pending, and with P1 <code>01</code>),
+<code>test_terminal_capability</code>. <code>tests/test_proactive.c</code>: <code>test_fetch</code>. <code>tests/test_card.c</code>: <code>test_command_layer</code> (secure
+messaging, class <code>A0</code>, class <code>80</code> with an ISO instruction), <code>test_get_response</code>. <code>tests/test_conf_security.c</code>:
+<code>test_status_conditions</code>. <code>tests/test_aka.c</code>: <code>test_authenticate</code> (P2 <code>83</code>; the odd instruction with an RFU P1).
+<code>tests/test_identity.c</code>: <code>test_conditions</code> (no USIM selected). <code>tests/test_conf_commands.c</code>: <code>test_select_procedure_1</code>
+(the current record with no record pointer). <code>tests/test_bertlv.c</code>: <code>test_parameters</code> (RETRIEVE DATA P2 <code>C0</code>).
+<code>tests/test_sc484.c</code>: <code>sc484_msc_blocks</code>, <code>sc484_platform_channel</code>. Every test's <code>run()</code> holds each answer to Table 10.16
+(<code>core/include/urdos/sw_by_command.h</code>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Run-time settings — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/configuration/runtime-settings.html" data-ygg-open-sections="urdos-configuration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Configuration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Run-time settings</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Run-time settings</h1>
+        <p class="page-lead mb-8">A run-time setting is one that a command changes while the card runs. This page lists the settings that commands change,
+who may send each command, where the value is kept and whether it survives a reset. The page
+<a href="index.html">Configuration</a> says where the other settings live.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-terminal-decides-which-functions-are-open" class="toc-link">The terminal decides which functions are open</a>
+            <a href="#settings-that-commands-change" class="toc-link">Settings that commands change</a>
+            <a href="#pins" class="toc-link toc-link-sub">PINs</a>
+            <a href="#the-isd-rs-addresses" class="toc-link toc-link-sub">The ISD-R&#x27;s addresses</a>
+            <a href="#the-eim-configuration" class="toc-link toc-link-sub">The eIM configuration</a>
+            <a href="#the-ipaes-settings" class="toc-link">The IPAe&#x27;s settings</a>
+            <a href="#the-timers" class="toc-link toc-link-sub">The timers</a>
+            <a href="#who-may-change-each-setting-and-how" class="toc-link toc-link-sub">Who may change each setting, and how</a>
+            <a href="#the-network-lost-and-the-poll-that-follows" class="toc-link toc-link-sub">The network lost and the poll that follows</a>
+            <a href="#the-scp81-polling-applets-settings" class="toc-link">The SCP81 polling applet&#x27;s settings</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-terminal-decides-which-functions-are-open">The terminal decides which functions are open</h2>
+<p>The card does not know who is talking to it. It reads the terminal's TERMINAL CAPABILITY at the start of each card session
+and opens ES10 functions by what the terminal declared: tag <code>83</code> b1 is the LUId, b2 the LPDd, b3 the LDSd, and tag <code>84</code> b1
+the IPAd. The functions of ES10c need the LUId, those of ES10b the LPDd and those of ES10a the LDSd; the SGP.32 functions
+need the IPAd. A function both documents have is opened by either. IpaeActivationRequest is always open. The same
+declaration of the IPAd (tag <code>84</code> b1) makes the IPAe inactive for the card session (<a href="#the-ipaes-settings">The IPAe's settings</a>). A tag that is
+not in the gate's table is unknown to the card. The terminal's state is zeroed at each reset, so a new card session needs
+a new TERMINAL CAPABILITY.</p>
+
+
+<p>The full gate, one row to a function, is <code>URDOS_ISDR_GATE</code>. The functions that change a setting are in the table below.</p>
+<h2 id="settings-that-commands-change">Settings that commands change</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Command</th>
+<th>Who may send it</th>
+<th>Kept</th>
+<th>Survives a reset</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a PIN's value</td>
+<td>CHANGE PIN</td>
+<td>any terminal, when the image allowed the PIN to be changed and the old value is right</td>
+<td>on the store</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>a PIN's enabled state</td>
+<td>DISABLE PIN, ENABLE PIN</td>
+<td>any terminal, when the image allowed state changes and the value is right</td>
+<td>on the store</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>a PIN's attempts left</td>
+<td>VERIFY PIN, UNBLOCK PIN</td>
+<td>any terminal</td>
+<td>on the store</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>whether a PIN is verified</td>
+<td>VERIFY PIN, CHANGE PIN, DISABLE PIN, ENABLE PIN, UNBLOCK PIN</td>
+<td>any terminal</td>
+<td>in RAM, for the card session</td>
+<td>no</td>
+</tr>
+<tr>
+<td>the default SM-DP+ address</td>
+<td>SetDefaultDpAddress, <code>BF3F</code> or <code>BF65</code></td>
+<td>a terminal that declares the LDSd (<code>BF3F</code>) or the IPAd (<code>BF65</code>)</td>
+<td>platform item <code>DEFAULT_DP_ADDRESS</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td>the eIM configuration</td>
+<td>AddInitialEim (<code>BF57</code>), then the signed eCOs in a eUICC Package (<code>BF51</code>)</td>
+<td>AddInitialEim: a terminal that declares the IPAd, once, while no eIM is configured. The eCOs: an eIM of the configuration, by its signature</td>
+<td>platform item <code>EIM_CONFIG</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td>immediate profile enabling</td>
+<td>ConfigureImmediateProfileEnabling (<code>BF59</code>)</td>
+<td>a terminal that declares the IPAd, only while no eIM configuration exists</td>
+<td>the platform</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>the IPAe's poll interval, and the settings of the Fallback Mechanism and the Profile Rollback</td>
+<td>the eCO alternatives of an eUICC Package (<code>BF51</code>)</td>
+<td>an eIM of the eIM configuration, by its signature and counter</td>
+<td>the platform</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>starting the Fallback Mechanism or the Profile Rollback by hand</td>
+<td>the PSMO alternatives of an eUICC Package (<code>BF51</code>)</td>
+<td>an eIM of the eIM configuration, by its signature and counter</td>
+<td>nothing kept</td>
+<td>not applicable</td>
+</tr>
+<tr>
+<td>a poll at once ("poll now")</td>
+<td>STORE DATA to the ISD-R, the private tag <code>FF60</code></td>
+<td>any terminal, unsigned</td>
+<td>nothing kept</td>
+<td>not applicable</td>
+</tr>
+<tr>
+<td>the polling applet's interval and "poll now"</td>
+<td>STORE DATA under its domain's secure channel</td>
+<td>the holder of the profile's keys</td>
+<td>the applet</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>the eUICC's keys, certificates and CI keys</td>
+<td>STORE DATA (data grouping identifiers) to the ECASD</td>
+<td>the EUM: a session of the ECASD's EUM key set, opened by INITIALIZE UPDATE and EXTERNAL AUTHENTICATE and held at C-MAC at least. The set is made with the image and no command changes it</td>
+<td>the identity items of <a href="../reference/platform-items.html">Platform items</a>, written whole at the last block</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h3 id="pins">PINs</h3>
+<p>A PIN is a value of 8 bytes. The image sets its initial value, its attempts (1 to 15), whether it is enabled, whether it
+may be changed and whether its state may be changed (see <a href="image-script.html">the image script</a>). The commands then change
+it.</p>
+<ul>
+<li>VERIFY PIN with no data reads the attempts left. With data it counts the attempt before it compares, so a power cut
+  during the comparison does not give an attempt away. A wrong value answers <code>63CX</code> with the attempts left; none left
+  answers <code>6983</code>; a PIN that is disabled answers <code>6984</code>.</li>
+<li>CHANGE PIN answers <code>6A81</code> when the image did not allow a change and <code>6984</code> when the PIN is disabled.</li>
+<li>DISABLE PIN and ENABLE PIN answer <code>6A81</code> when the image did not allow a change of state, and <code>6984</code> (disable) or <code>6900</code>
+  (enable) when the PIN is already in the state asked for. DISABLE PIN may name the universal PIN as replacement; only the
+  universal PIN can replace (TS 31.122 v18.6 clause 8.3.2).</li>
+<li>UNBLOCK PIN presents the PUK, sets a new value and a full attempt count, and leaves the PIN enabled.</li>
+</ul>
+
+
+<p>The enabled state, the attempt counters and the value are on the store. Which PINs have been verified is in RAM and is
+cleared at every reset and at a profile switch.</p>
+
+
+<h3 id="the-isd-rs-addresses">The ISD-R's addresses</h3>
+<p>SetDefaultDpAddress with an address of no octets removes the default address; one of more than 255 octets is refused with
+<code>undefinedError</code>. The SGP.32 form (<code>BF65</code>) is refused with <code>undefinedError</code> while immediate enabling is configured
+(SGP.32 v1.3 clause 5.9.25). The root SM-DS address cannot be set: the image makes it and no function changes it. An
+eUICCMemoryReset puts back the default address the image was made with (SGP.22 v2.7 clause 5.7.19).</p>
+
+
+<h3 id="the-eim-configuration">The eIM configuration</h3>
+<p>The card keeps at most four eIM configurations. The image may carry the initial eIM, and AddInitialEim then finds one. AddInitialEim adds the first and is refused with <code>associatedEimAlreadyExists</code> when one
+exists. Later changes are the four eCOs of SGP.32, addEim, deleteEim, updateEim and listEim, in an eUICC Package that an eIM signs and counts (SGP.32 v1.3 clause 5.9.1). The association token counter is
+reset by no function of the card, an eUICCMemoryReset included; a factory reset (an OS update without RETAIN) makes the store again and so resets it.</p>
+
+
+<h2 id="the-ipaes-settings">The IPAe's settings</h2>
+<p>The IPAe polls the eIM on the card's own TIMER MANAGEMENT and never takes a turn from STATUS. It is in every default
+build, and the ISD-R declares <code>ipaeSupported</code>. For a card session whose TERMINAL CAPABILITY declares IPAd support (tag
+<code>84</code> b1) the IPAe is inactive; for any other it is active, and an IpaeActivationRequest from an IPAd keeps its SGP.32
+v1.3 meaning (clause 3.8.4) either way (<a href="../register/ux-17-ipae-default-and-toolkit-session.html">UX-17</a>). What the IPAe
+keeps over a power cut is the platform item <code>IPAE_STATE</code>, and the TCP port it listens on for eIM package injection is
+the item <code>EIM_INJECT_PORT</code>, which the image sets with <code>isd_r.eim_inject_port</code>.</p>
+
+
+<h3 id="the-timers">The timers</h3>
+<p>The IPAe's timing and counts have these defaults. The image builder gives the first values of the first attempt, the poll
+interval, the retry wait, the watchdog of a wait, the lost poll and the two counts of attempts of an image, each checked
+against its range (<a href="../register/ux-18-ipae-settings-in-the-image.html">UX-18</a>); the settings are kept on the platform, survive a
+reset, and a profile switch does not change them.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Timer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the first poll after the start of a card session (<code>URDOS_IPAE_FIRST_SECONDS</code>)</td>
+<td>30 s</td>
+<td><code>01</code></td>
+</tr>
+<tr>
+<td>the interval between polls of the eIM (<code>URDOS_IPAE_POLL_SECONDS</code>)</td>
+<td>3,600 s</td>
+<td><code>01</code></td>
+</tr>
+<tr>
+<td>the wait after a failed attempt (<code>URDOS_IPAE_RETRY_SECONDS</code>), doubled at each next failure, never beyond the poll interval</td>
+<td>60 s</td>
+<td><code>01</code></td>
+</tr>
+<tr>
+<td>the watchdog of an attempt (<code>URDOS_IPAE_WAIT_SECONDS</code>), restarted at each wait for data</td>
+<td>30 s</td>
+<td><code>02</code></td>
+</tr>
+<tr>
+<td>the poll while the network is lost (<code>lostPollSeconds</code>)</td>
+<td>60 s</td>
+<td><code>01</code></td>
+</tr>
+<tr>
+<td>attempts in a row that did not reach the eIM, while a granted rollback waits, before the Profile Rollback (<code>rollbackAfter</code>)</td>
+<td>5</td>
+<td>none</td>
+</tr>
+<tr>
+<td>failed attempts while the network is lost before the Profile Rollback or the Fallback Mechanism (<code>lossAttempts</code>)</td>
+<td>5</td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h3 id="who-may-change-each-setting-and-how">Who may change each setting, and how</h3>
+<p>Only "poll now" is taken unsigned from the terminal. Every other command is taken only when signed by an eIM of the
+card's eIM configuration, verified with that eIM's key, with a counter against replay, exactly as an eUICC Package is
+(SGP.32 v1.3 clause 5.9 and its eimSignature).</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Kept</th>
+<th>Survives</th>
+<th>Who may change it</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the poll interval</td>
+<td>3,600 s</td>
+<td>the platform</td>
+<td>a reset and a profile switch</td>
+<td>an eIM of the eIM configuration</td>
+<td>read and set by an eCO alternative in the <code>ecoList</code> of an eUICC Package</td>
+</tr>
+<tr>
+<td>the settings of the Fallback Mechanism and of the Profile Rollback (SGP.32 v1.3 clauses 5.9.16, 5.9.20, 5.9.21)</td>
+<td>set by the image (UX-18)</td>
+<td>the platform</td>
+<td>a reset and a profile switch</td>
+<td>an eIM of the eIM configuration</td>
+<td>read and set by eCO alternatives</td>
+</tr>
+<tr>
+<td>starting the Fallback Mechanism or the Profile Rollback by hand</td>
+<td>none</td>
+<td>nothing</td>
+<td>not applicable</td>
+<td>an eIM of the eIM configuration</td>
+<td>a PSMO alternative in the <code>psmoList</code> of an eUICC Package</td>
+</tr>
+<tr>
+<td>a poll at once, "poll now"</td>
+<td>none</td>
+<td>nothing</td>
+<td>not applicable</td>
+<td>any terminal, unsigned</td>
+<td>STORE DATA to the ISD-R with the private tag <code>FF60</code>; <code>6A88</code> on any other eUICC</td>
+</tr>
+<tr>
+<td>the other timers and the counts of attempts</td>
+<td>the table above</td>
+<td>the platform</td>
+<td>a reset and a profile switch</td>
+<td>the image gives the first values; the eCO alternatives read and set the settings</td>
+<td>which fields they reach is defined in <a href="../register/ux-18-ipae-settings-in-the-image.html">UX-18</a> and <a href="../register/ux-20-euicc-package-alternatives.html">UX-20</a></td>
+</tr>
+<tr>
+<td>the count of failed attempts while the network is lost, so far</td>
+<td>0</td>
+<td>RAM only, never the store</td>
+<td>a warm reset, not a power cycle</td>
+<td>the card</td>
+<td>none</td>
+</tr>
+<tr>
+<td>the count of attempts in a row that did not reach the eIM, so far</td>
+<td>0</td>
+<td>RAM only, never the store</td>
+<td>not a reset</td>
+<td>the card</td>
+<td>none</td>
+</tr>
+<tr>
+<td>the last mobile country code seen</td>
+<td>none</td>
+<td>the platform, written only when it changes</td>
+<td>a power cycle</td>
+<td>the card</td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+<p>The eCO and PSMO alternatives are UrdOS alternatives inside SGP.32's eUICC Package, on private-class tags, signed,
+counted and answered in the EuiccPackageResult by UrdOS result alternatives that the eUICC signs. The same package
+reaches the card either way: from the eIM through ESipa GetEimPackage to the IPAe, or relayed by an IPAd with ES10b
+LoadEuiccPackage (<code>BF51</code>), which the ISD-R opens only to a device that declares an IPAd. An eUICC that does not know the alternatives refuses them as SGP.32 says for an
+unknown element. The tags (<code>F0</code> to <code>F3</code>, results <code>F0</code>, <code>F1</code>, <code>D2</code> and <code>D3</code>), the ASN.1 and the result codes are defined in
+<a href="../register/ux-20-euicc-package-alternatives.html">UX-20</a> and in <a href="../eim-integration/index.html">eIM integration</a>; the private tag
+of "poll now", <code>FF60</code>, is defined in <a href="../register/ux-19-poll-now.html">UX-19</a>. An eIM learns that a card supports them from the
+UrdOS element of EUICCInfo2, <code>F4</code> (<a href="../eim-integration/discovery.html">Discovery</a>). The private STORE DATA tags carry only "poll
+now"; they ride the ES10 transport and its channel rules.</p>
+
+<h3 id="the-network-lost-and-the-poll-that-follows">The network lost and the poll that follows</h3>
+<p>The IPAe asks the terminal for the Location status and Network Rejection events in SET UP EVENT LIST and reads PROVIDE
+LOCAL INFORMATION's location information. Limited service, no service and a Network Rejection are what "network lost"
+means. On the change the IPAe starts the lost poll's timer (<code>lostPollSeconds</code>, 60 s). Each expiry is an attempt that fails
+for lack of service, and no channel is opened for it. After <code>lossAttempts</code> of them (default 5) it triggers the Profile
+Rollback where one is armed, else the Fallback Mechanism where a Fallback Profile is allowed
+(<a href="../register/ux-21-network-loss-trigger.html">UX-21</a>). The attempts in a row that did not reach the eIM while a granted
+rollback waits are counted apart, towards <code>rollbackAfter</code> (default 5).</p>
+<p>The counts are kept in RAM only, never written to the store, so that counting costs no write cycles on a real card and a
+modem that power-cycles the card cannot leave the card stuck on a rolling count. The loss count survives a warm reset and
+is lost at a power cycle. A modem that power-cycles the card while there is no service starts the count again each time, so
+the Fallback Mechanism or the Profile Rollback may not be reached in that loop.</p>
+<p>A mobile country code in the location information that differs from the last one seen starts an eIM poll. The last code
+is kept on the platform and written only when it changes, so a power cycle does not start a poll
+(<a href="../register/ux-22-mcc-change-poll.html">UX-22</a>).</p>
+<h2 id="the-scp81-polling-applets-settings">The SCP81 polling applet's settings</h2>
+<p>The Remote Administration Server is polled by an applet in the profile's MNO-SD, not by the OS. The applet is the
+profile owner's, installed and deleted with its profile. It asks the OS for the HTTP Administration Session
+(<code>requestHTTPAdministrationSession</code>, with GP Amendment B v1.2's triggering parameters, clause 3.7 and Table 3-19), and
+the OS runs the session as the domain's service: BIP, TLS-PSK with the domain's keys, HTTP, DNS, retries and the APDU
+strings. Its settings are these.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Kept</th>
+<th>Who may change it</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the poll interval and "poll now"</td>
+<td>the applet</td>
+<td>the holder of the profile's keys</td>
+<td>STORE DATA to the applet under its domain's secure channel; there is no path from the terminal that is not authenticated</td>
+</tr>
+<tr>
+<td>the first values</td>
+<td>the applet</td>
+<td>whoever builds the profile</td>
+<td>the install parameters (<code>C9</code>)</td>
+</tr>
+<tr>
+<td>the RAS host's FQDN, the DNS servers, the agent ID and URI, the connection and retry parameters</td>
+<td>the applet's constants</td>
+<td>whoever builds the applet's CAP</td>
+<td>a configuration file of the applet's own project, written into the applet before the converter runs</td>
+</tr>
+<tr>
+<td>the PSK keys</td>
+<td>the MNO-SD's key set</td>
+<td>the profile</td>
+<td>the profile package; they are not in the CAP</td>
+</tr>
+</tbody>
+</table></div>
+<p>One applet instance polls one domain. The poll of the HPSIM (TS 31.104) is the OS's; its interval is the platform item
+<code>HPSIM_POLL_INTERVAL</code>, made with the image from <code>urdos-build</code>'s <code>[hpsim]</code> table, and without it the HPSIM registers once
+and does not poll again (<a href="../register/ux-29-hpsim-poll-interval.html">UX-29</a>). A profile whose package carries
+such an applet is installed whatever profile is enabled: the instance is made inside its ISD-P in the download's
+transaction. What the instance registers (the Toolkit Registry, its menu entries, events and timers, its selectability)
+takes effect only while its profile is enabled: dormant in a disabled profile, live from the enable, dormant again at the
+disable and removed with the profile (<a href="../register/ux-23-scp81-agent-applet.html">UX-23</a>,
+<a href="../register/ux-28-applet-scaffolding.html">UX-28</a>).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-terminal-decides-which-functions-are-open" class="toc-link">The terminal decides which functions are open</a>
+            <a href="#settings-that-commands-change" class="toc-link">Settings that commands change</a>
+            <a href="#pins" class="toc-link toc-link-sub">PINs</a>
+            <a href="#the-isd-rs-addresses" class="toc-link toc-link-sub">The ISD-R&#x27;s addresses</a>
+            <a href="#the-eim-configuration" class="toc-link toc-link-sub">The eIM configuration</a>
+            <a href="#the-ipaes-settings" class="toc-link">The IPAe&#x27;s settings</a>
+            <a href="#the-timers" class="toc-link toc-link-sub">The timers</a>
+            <a href="#who-may-change-each-setting-and-how" class="toc-link toc-link-sub">Who may change each setting, and how</a>
+            <a href="#the-network-lost-and-the-poll-that-follows" class="toc-link toc-link-sub">The network lost and the poll that follows</a>
+            <a href="#the-scp81-polling-applets-settings" class="toc-link">The SCP81 polling applet&#x27;s settings</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

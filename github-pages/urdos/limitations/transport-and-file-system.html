@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Transport, file system and applications — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/limitations/transport-and-file-system.html" data-ygg-open-sections="urdos-limitations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Limitations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Transport, file system and applications</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Transport, file system and applications</h1>
+        <p class="page-lead mb-8">This page says what the card leaves out of its ISO 7816 transport, its file system and its USIM, ISIM and HPSIM
+applications, and what that means for a user.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-the-design-leaves-out" class="toc-link">What the design leaves out</a>
+            <a href="#what-it-means-for-a-user" class="toc-link">What it means for a user</a>
+            <a href="#rows-excluded-or-deferred-by-a-decision" class="toc-link">Rows excluded or deferred by a decision</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-the-design-leaves-out">What the design leaves out</h2>
+<p><strong>Contactless and the other interfaces.</strong> The card has no contactless interface: ISO/IEC 14443 and the single wire protocol
+are not offered, and neither are the options of the test specifications that depend on them. Inter-Chip USB, with the IPsec
+of TS 102 484 clause 8 and the direct IP route of TS 102 483 over it, is not offered either.</p>
+<p><strong>Legacy families.</strong> CDMA, CSIM and CAVE, MULTOS and the separate 2G SIM application with its SIM API and command set are not
+offered. A terminal that asks for a CSIM or the 2G SIM application finds none.</p>
+<p><strong>The ISO documents.</strong> ISO/IEC 7816-3 and 7816-4 and the other paid ISO documents are not sources. The ATR therefore does not
+carry the extended Lc and Le bit, whose coding is in ISO/IEC 7816-4; extended length itself is carried end to end by the
+transports and answered <code>67 00</code> by the card, for its own commands and its applets' alike: the card declares no extended
+length and takes none (<a href="../register/ux-90-no-extended-length.html">UX-90</a>).</p>
+<p><strong>The transport.</strong> T=0 and T=1 follow TS 102 221. On T=1 the card resolves <code>61 XX</code> and <code>6C XX</code> itself
+(<a href="../register/ux-26-t1-internal-get-response.html">UX-26</a>). The transmission factor (512,32) is not offered
+(<a href="../register/ud-02-transmission-factor.html">UD-02</a>).</p>
+<h2 id="what-it-means-for-a-user">What it means for a user</h2>
+<p>A terminal or a test tool that talks to the card over T=0 or T=1 sees a card that follows TS 102 221 for that transport.
+Anything that needs a contactless interface, a CSIM or the 2G SIM application finds none.</p>
+<h2 id="rows-excluded-or-deferred-by-a-decision">Rows excluded or deferred by a decision</h2>
+<p>Every row is a row of <code>design/coverage.tsv</code>; <a href="index.html#how-to-read-the-pages">how to read the pages</a> says what the columns mean.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Id</th>
+<th>Document</th>
+<th>Version</th>
+<th>Clause</th>
+<th>State</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X1</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>The card has no contactless interface.</td>
+</tr>
+<tr>
+<td>X4</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>CDMA, CSIM and CAVE are a legacy family.</td>
+</tr>
+<tr>
+<td>A1</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "CDMA, CSIM, CAVE" (X4).</td>
+</tr>
+<tr>
+<td>A2</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "CDMA, CSIM, CAVE" (X4).</td>
+</tr>
+<tr>
+<td>A7</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A9</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "MULTOS" (X8).</td>
+</tr>
+<tr>
+<td>A10</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A11</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A22</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "CDMA, CSIM, CAVE" (X4).</td>
+</tr>
+<tr>
+<td>A35</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A36</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A37</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A38</td>
+<td>TCA test specification</td>
+<td>v3.4</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A51</td>
+<td>ETSI TS 103 481</td>
+<td>v16.6</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A52</td>
+<td>ETSI TS 103 481</td>
+<td>v16.6</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>A59</td>
+<td>ETSI TS 103 481</td>
+<td>v16.6</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "the separate 2G SIM application (class 'A0', the GSM SELECT and STATUS forms, RUN GSM ALGORITHM) and what serves only it, as A59's and A162's amendments name it: the SIM API (TS 43.019 sim.access, the 'CA' install parameter), TS 31.116's SIM command set and ADP '01'" (X12).</td>
+</tr>
+<tr>
+<td>A60</td>
+<td>ETSI TS 103 481</td>
+<td>v16.6</td>
+<td>option table</td>
+<td>excluded</td>
+<td>An option of the excluded feature "contactless (ISO/IEC 14443, SWP)" (X1).</td>
+</tr>
+<tr>
+<td>X8</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>MULTOS is not offered.</td>
+</tr>
+<tr>
+<td>X9</td>
+<td>the project</td>
+<td></td>
+<td></td>
+<td>excluded</td>
+<td>The paid ISO documents (ISO/IEC 7816-3 and 7816-4 among them) are not sources. ISO/IEC 9796-2 is the exception: the card uses RSA, and the Amendment A certificate ('5F37') is signed with Scheme 2 alone.</td>
+</tr>
+<tr>
+<td>X11</td>
+<td>the project</td>
+<td></td>
+<td>TS 102 600; TS 102 221 v18.4 (IC-USB); TS 102 484 ...</td>
+<td>excluded</td>
+<td>Inter-Chip USB (TS 102 600), with the IPsec of TS 102 484 clause 8 and the UICC's direct IP route of TS 102 483 over it: the board has no such interface.</td>
+</tr>
+<tr>
+<td>X12</td>
+<td>the project</td>
+<td></td>
+<td>TS 103 481 v16.6 option O_SIM; TS 51.011 v4.15 ...</td>
+<td>excluded</td>
+<td>The separate 2G SIM application is legacy: class 'A0', the GSM SELECT and STATUS forms and RUN GSM ALGORITHM, with what serves only it: the SIM API (TS 43.019 sim.access, the 'CA' install parameter), the SIM command set of TS 31.116 and ADP '01'.</td>
+</tr>
+<tr>
+<td>A134</td>
+<td>ETSI TS 102 221; JCRE 3.1</td>
+<td>v18.4; 3.1 u5</td>
+<td>Annex D (historical bytes T7); JCRE 9.4.4 and ...</td>
+<td>excluded</td>
+<td>The coding of the ATR's extended Lc and Le bit is in ISO/IEC 7816-4, which is not a source. Extended length itself is carried end to end.</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-the-design-leaves-out" class="toc-link">What the design leaves out</a>
+            <a href="#what-it-means-for-a-user" class="toc-link">What it means for a user</a>
+            <a href="#rows-excluded-or-deferred-by-a-decision" class="toc-link">Rows excluded or deferred by a decision</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

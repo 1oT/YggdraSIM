@@ -10,8 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="tailwind.css?v=4">
-  <link rel="stylesheet" href="ygg.css?v=4">
+  <link rel="stylesheet" href="tailwind.css?v=5">
+  <link rel="stylesheet" href="ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="" data-ygg-partial-path="partials/sidebar.html" data-ygg-active-link="user-manual-gui.html">
@@ -20,7 +20,7 @@
 
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="ygg-layout.js?v=4"></script>
+  <script src="ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -682,15 +682,29 @@ count.</p>
 </tbody>
 </table></div>
 <p>Click a profile element to open it. Its Decoded view edits the element's
-fields by name, the JSON tab shows it whole. Edits stay in the open package
-until Save or Save as...; Revert drops them and Diff vs saved shows them.</p>
+fields by name, the JSON tab shows it whole and edits it whole: Apply JSON
+rebuilds the element, its files included, from the edited JSON (hex text is
+bytes, a CHOICE is a <code>["name", value]</code> pair) and refuses a member the
+element's type does not have, naming where. A file's own JSON tab in the
+FS tree does the same for one file. Edits stay in the open package until
+Save or Save as...; Revert drops them and Diff vs saved shows them.</p>
 <p>Validate lints the open package. The summary line goes to the dock
 (<code>SAIP.VALIDATE score 73 · FAIL 1 · WARN 5 · INFO 0</code> for the reference
 test profile) and the findings to its Validation tab: the score, the
-counts per severity, Re-validate and a STRICT switch, and a click on that
-row unfolds the findings grouped by rule, each with its severity, code,
+counts per severity, Re-validate, a STRICT switch and an AUTO switch, and
+a click on that row unfolds the findings grouped by rule, each with its severity, code,
 specification, path and message, and a jump to the profile element it
-concerns. All actions lists every <abbr title="SIMalliance Interoperable Profile">SAIP</abbr> action by name, including those
+concerns. With AUTO checked (the default, kept per browser) the package is
+linted when it opens and after every save, whether the tab is open or not;
+an edit clears the findings, which come back at once while the tab is
+open and otherwise at the next save or Validate. The profile
+is checked against the TCA <abbr title="SIMalliance Interoperable Profile">SAIP</abbr> version its <abbr title="Profile Element (SAIP)">PE</abbr>-Header
+names (major-version, minor-version): an element, or a file system template
+OID, that version does not define is YRL-VER-001 (FAIL) when a later major
+version introduces it and YRL-VER-002 (WARN) when a later minor version of
+the declared major does, since every version has the <abbr title="Embedded UICC">eUICC</abbr> check the major
+version only; a header pair no published version prescribes is YRL-HDR-006.
+All actions lists every <abbr title="SIMalliance Interoperable Profile">SAIP</abbr> action by name, including those
 without a ribbon button. Templates, placeholders and test
 values are described in <code>TEMPLATE_AND_TOKENS.md</code>.</p>
 <h3 id="48-offline-tools">4.8 Offline Tools</h3>
@@ -921,13 +935,13 @@ setup.</p>
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="ygg.js?v=4"></script>
+<script src="ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

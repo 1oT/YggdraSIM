@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-45: A service the build lacks is cleared from EF UST and EF IST without a feature-not-supported warning — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-45-service-table-warnings-off.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-45: A service the build lacks is cleared from EF UST and EF IST without a feature-not-supported warning</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-45: A service the build lacks is cleared from EF UST and EF IST without a feature-not-supported warning</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Clauses</strong>: TCA eUICC Profile Package: Interoperable Format
+v3.4.1 clauses 8.3.5 (createFCP), 8.3.4.4.1 and 8.3.4.5.1 (ef-ust, ef-ist), 8.11 (page 45 and pages 65 to 67); SGP.22
+v2.7 clause 2.5.6 (ProfileInstallationResult).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>TCA v3.4.1 clause 8.3.5: where a feature is not indicated as mandatory in the eUICC-Mandatory-services, "the related
+files may or may not be created as required by the Profile Package (e.g. EF_UST, EF_IST, GBA or MBMS related files,
+BER-TLV files). In these cases, feature-not-supported shall be returned by the eUICC."</p>
+<p>At the end of an installation (PE-End) the card clears in EF UST and EF IST the bits of the services its build does not
+have, so that the terminal does not use what the card cannot serve, and the installation goes on. In the release build
+it does so without a word: the ProfileInstallationResult carries no feature-not-supported for the service tables. The
+GBA and MBMS files of a template and BER-TLV files the build lacks do answer feature-not-supported; the page
+is about the service tables' bits alone.</p>
+<h2 id="why">Why</h2>
+<p>The warnings are off in the release, because the recorded download (<code>tests/data/download/load.log</code>) was made by a card
+that gives none: it cleared the bits without a word, and <code>tests/sgp33_download.py</code> and <code>tests/test_package_install.py</code>
+hold the card to that recording; with the warning on they fail on the PE-USIM's EF UST warning. Switching the warnings on
+takes a recording against a card that gives them.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p>The warning is built (core/src/services.c <code>urdos_services_settle_tables</code>, core/src/pkg_install.c <code>services_settle</code>): for
+each table it clears, a feature-not-supported naming the element that last wrote the table, by its identification and
+place. It is held off by <code>URDOS_INSTALL_SERVICE_WARNINGS</code> (core/include/urdos/features.h), 0 unless the build defines it
+1. The bits are cleared either way. </p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>No urdos-build key and no meson option: a build that defines <code>URDOS_INSTALL_SERVICE_WARNINGS=1</code> in its C arguments gives
+the warnings. The release does not.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>Nothing to operate. An SM-DP+ that reads the ProfileInstallationResult sees the installation succeed; the profile's EF
+UST and EF IST, read after it, show what the card serves.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>Only the ProfileInstallationResult's list of PEStatus warnings. The bits cleared, the files made and the installation's
+result (ok) are the same with the switch on or off. A service named in the header's eUICC-Mandatory-services that the
+build lacks still refuses the profile at the header.</p>
+<h2 id="limits">Limits</h2>
+<p>An SM-DP+ that counts on the warning to learn which services were dropped learns it only by reading the tables.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_pkg_files.c</code> <code>test_service_tables</code> (both settings: the bits cleared, and with the switch on one warning per
+table naming its writer, mandated or not, the header's MBMS, the writer-less table); <code>tests/test_service_rules.c</code>
+(the settle rules for every function class); <code>tests/sgp33_download.py</code> and <code>tests/test_package_install.py</code> (the recorded
+download, no warning).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

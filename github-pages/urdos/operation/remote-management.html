@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Remote management — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/remote-management.html" data-ygg-open-sections="urdos-operation">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Remote management</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Remote management</h1>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sms-pp-data-download-and-secured-packets" class="toc-link">SMS-PP data download and secured packets</a>
+            <a href="#push" class="toc-link">PUSH</a>
+            <a href="#remote-file-management" class="toc-link">Remote file management</a>
+            <a href="#scp80-scp81-scp03" class="toc-link">SCP80, SCP81, SCP03</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="sms-pp-data-download-and-secured-packets">SMS-PP data download and secured packets</h2>
+<p>SMS-PP data download is in the card (<code>URDOS_HAS_SMS_PP_DOWNLOAD</code> 1, <code>core/include/urdos/features.h</code>), so EF.UST service
+28 is kept when a profile is installed. ENVELOPE <code>D1</code> goes to <code>urdos_ota_sms_pp</code> (<code>core/src/ota.c</code>): only PID <code>7F</code> and
+DCS class 2 data are taken, a concatenated message of up to 5 segments. Anything that is not a valid Command Packet
+(another PID or DCS, a TPDU that does not read, no receiver for the TAR, failed security checks) answers <code>90 00</code> with no
+response (TS 31.115 clause 4.2). <code>9300</code> while an earlier packet's Proof of Receipt or actions are owed. A toolkit
+applet that is the receiver of its TAR answers <code>6F XX</code> or <code>93 00</code> as the ENVELOPE's status with no Response Packet, the
+counter not written after <code>93 00</code>; a packet stored in EF SMS, over Cell Broadcast or over USSD reaches it too
+(<a href="../register/ux-49-formatted-and-linked-messages.html">UX-49</a>).</p>
+<p>Checks of a packet: AES, or triple DES of two or three keys for a key set that holds triple DES keys (<a href="../register/ux-38-triple-des-backward-compatibility.html">UX-38</a>; single DES is refused), key versions 1 to 15, a counter mode with CC or ciphering, the receiver's
+Minimum Security Level (PoR status <code>0A</code>), the counter (<code>02</code> low, <code>03</code> high, <code>04</code> blocked), written before the packet
+is processed (for a toolkit applet's packet after the applet ran, in the same command). The counters are kept per security domain, key version and TAR
+(<a href="../register/ud-03-ota-counters-per-tar.html">UD-03</a>). The SPI, KIc and KID a receiver expects come from its key set and
+Minimum Security Level in the profile; there is no fixed default. The PoR follows the sender's SPI2; at most 128 octets
+ride the RP-ACK, a longer one goes by SEND SHORT MESSAGE.</p>
+<p>Receivers by TAR (<code>core/src/ota.c</code>, <code>core/src/rfm.c</code>): range receivers, the ISD-R at <code>00 00 01</code> when the image gives it
+key sets (<a href="../register/ux-12-isd-r-key-sets.html">UX-12</a>), the profile's RFM instances, LwM2M (<code>B2 02 03</code>, <a href="../register/ud-35-lwm2m-smartcard-end-point.html">UD-35</a>), the SCWS
+(<code>B2 01 01</code>), toolkit applets' TARs, the MNO-SD at <code>00 00 00</code> or <code>B2 01 00</code>, supplementary domains, and <code>B2 02 00</code>.</p>
+<h2 id="push">PUSH</h2>
+<p>The BIP agent is in every default build, so a PUSH (TS 102 226 v19 clause 9) in a script to the MNO-SD or a domain is
+carried out: the agent opens the BIP channel, the CAT_TP link or the TCP connection the PUSH asks for, and the Proof
+of Receipt carries its answer (<a href="flows/bip-ota.html">BIP and OTA</a>). A build that leaves the agent out answers <code>6D00</code> to a
+PUSH in a script (<code>core/src/rfm.c</code> <code>push_taken</code>).</p>
+<h2 id="remote-file-management">Remote file management</h2>
+<p>RFM instances come from the profile; none are present by default. A script takes the 19 commands of TS 102 226 v19 Table
+7.1, CREATE, DELETE and RESIZE FILE among them; others <code>6D00</code>. Access conditions are the instance's access domains. A
+script's Immediate and Error Actions (DISPLAY TEXT, PLAY TONE, REFRESH in any mode) are issued when the terminal's
+profile offers them.</p>
+<h2 id="scp80-scp81-scp03">SCP80, SCP81, SCP03</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Channel</th>
+<th>In the default build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SCP80</td>
+<td>wherever a profile installs an AES key set</td>
+</tr>
+<tr>
+<td>SCP81</td>
+<td>the OS holds the session engine as the security domain's service (BIP, TLS-PSK with the domain's keys, HTTP, DNS, retries). A session starts on a triggering message, or when the polling applet in the profile's MNO-SD asks for one; the applet is the profile owner's, installed and deleted with the profile and live only while it is enabled (<a href="../register/ux-23-scp81-agent-applet.html">UX-23</a>, <a href="../register/ux-28-applet-scaffolding.html">UX-28</a>)</td>
+</tr>
+<tr>
+<td>SCP03</td>
+<td>S8 or S16; <code>i</code> values <code>00 10 20 30 60 70</code> and each with b1 set (S16), from the domain's install parameter <code>81</code>; needs key sets in the domain. The ISD-R has SCP03 only with <code>[[isd_r.keys]]</code></td>
+</tr>
+<tr>
+<td>TS 102 484 secure channel</td>
+<td>not claimed in the default build: its ATR does not announce the secure channel, and MANAGE SECURE CHANNEL and TRANSACT DATA are answered <code>6D00</code>. A build whose features claim it announces it in the ATR (TB3 b4) and handles both</td>
+</tr>
+</tbody>
+</table></div>
+<p>No key held at the firmware level, the OS image signing key included, reads or overrides anything inside a security
+domain.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sms-pp-data-download-and-secured-packets" class="toc-link">SMS-PP data download and secured packets</a>
+            <a href="#push" class="toc-link">PUSH</a>
+            <a href="#remote-file-management" class="toc-link">Remote file management</a>
+            <a href="#scp80-scp81-scp03" class="toc-link">SCP80, SCP81, SCP03</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

@@ -10,15 +10,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>html{font-size:100%}</style>
   <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
-  <link rel="stylesheet" href="../tailwind.css?v=4">
-  <link rel="stylesheet" href="../ygg.css?v=4">
+  <link rel="stylesheet" href="../tailwind.css?v=5">
+  <link rel="stylesheet" href="../ygg.css?v=5">
 </head>
 <body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
       data-ygg-base="../" data-ygg-partial-path="../partials/sidebar.html" data-ygg-active-sub="reference/command-suite.html" data-ygg-open-sections="reference">
 <a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
 <div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
   <div id="ygg-chrome-mount"></div>
-  <script src="../ygg-layout.js?v=4"></script>
+  <script src="../ygg-layout.js?v=5"></script>
   <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
     <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
       <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
@@ -72,6 +72,7 @@ they branch into. Use this page to answer:</p>
             <a href="#31-launcher-flags" class="toc-link toc-link-sub">3.1 Launcher flags</a>
             <a href="#32-commands" class="toc-link toc-link-sub">3.2 Commands</a>
             <a href="#33-set-key-value-full-key-matrix" class="toc-link toc-link-sub">3.3 set &lt;key&gt; &lt;value&gt; -- full key matrix</a>
+            <a href="#34-local-ota-platform-python-m-scp80ota_local" class="toc-link toc-link-sub">3.4 Local OTA platform (python -m SCP80.ota_local)</a>
             <a href="#4-scp11-esim-management-relay-console" class="toc-link">4. SCP11 eSIM Management Relay Console</a>
             <a href="#41-launcher-flags" class="toc-link toc-link-sub">4.1 Launcher flags</a>
             <a href="#42-prompts-namespaces" class="toc-link toc-link-sub">4.2 Prompts / namespaces</a>
@@ -470,6 +471,11 @@ options are consumed by <code>argparse</code> before the menu is drawn.</p>
 <td><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> <abbr title="Over-The-Air">OTA</abbr> Shell</td>
 </tr>
 <tr>
+<td><code>2B</code></td>
+<td>Local <abbr title="Over-The-Air">OTA</abbr> Platform -- <abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> / SCP81 queues</td>
+<td>Local <abbr title="Over-The-Air">OTA</abbr> platform shell (§3.4)</td>
+</tr>
+<tr>
 <td><code>3A</code></td>
 <td>eSIM Management Relay</td>
 <td><abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> Relay console</td>
@@ -848,6 +854,10 @@ picks delegate to <code>SCP03.interface.guides.ShellGuides</code>.</p>
 <tr>
 <td><code>yggdrasim-scp80</code></td>
 <td><code>SCP80.main.run_standalone</code></td>
+</tr>
+<tr>
+<td><code>yggdrasim-ota-local</code></td>
+<td><code>SCP80.ota_local.shell.run_standalone</code></td>
 </tr>
 <tr>
 <td><code>yggdrasim-scp11</code></td>
@@ -1960,6 +1970,85 @@ to the device inventory, and <code>-v</code> after <code>build</code>, <code>sen
 </tbody>
 </table></div>
 <p>Per-<abbr title="Integrated Circuit Card Identifier">ICCID</abbr> persistence covers <code>cntr, header, spi, kic, kid, tar, key_enc, key_mac, cla, sender, concat_sms, tp_ud_max</code>. <code>payload</code>, <code>transport</code>, <code>reader_idx</code> are module-level only.</p>
+<h3 id="34-local-ota-platform-python-m-scp80ota_local">3.4 Local <abbr title="Over-The-Air">OTA</abbr> platform (<code>python -m SCP80.ota_local</code>)</h3>
+<p><code>python -m SCP80.ota_local</code> / <code>yggdrasim-ota-local</code> / launcher <code>[2B]</code>.
+Dispatcher: <code>SCP80.ota_local.shell.OtaLocalShell</code>; every surface (this
+shell, the Command Center leaf Local <abbr title="Over-The-Air">OTA</abbr>, the MCP shell gate <code>ota_local</code>)
+calls <code>SCP80.ota_local.service.OtaPlatform</code>. The module README
+(<code>SCP80/ota_local/README.md</code>) describes the platform. Launcher flags:
+<code>--cmd "&lt;c1; c2; ...&gt;"</code>, <code>--stdin</code>, and <code>--reader &lt;name&gt;</code> (the reader a new
+card record takes by default). A failed batch exits 1.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>Usage</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CARD</code></td>
+<td><code>CARD ADD &lt;name&gt; [eid=] [iccid=] [route=reader\|bridge\|export] [reader=]</code>, <code>LIST</code>, <code>SHOW</code>, <code>SET</code>, <code>REMOVE &lt;card&gt; --yes</code></td>
+<td>Card records; <abbr title="eUICC Identifier">EID</abbr> and <abbr title="Integrated Circuit Card Identifier">ICCID</abbr> key the counters.</td>
+</tr>
+<tr>
+<td><code>KEYSET</code></td>
+<td><code>KEYSET ADD &lt;card&gt; &lt;name&gt; scp80 ...</code> / <code>... scp81 ...</code>, <code>LIST</code>, <code>REMOVE</code></td>
+<td><abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> key sets (TAR, KIc, KID, <abbr title="Security Parameter Indicator (OTA)">SPI</abbr>) and SCP81 PSK TLS key sets; a key may be read from <code>@file</code>.</td>
+</tr>
+<tr>
+<td><code>QUEUE</code></td>
+<td><code>QUEUE &lt;card&gt; &lt;keyset&gt; rfm\|ram &lt;format&gt; &lt;apdu&gt;... [--file] [--aid] [--note]</code></td>
+<td>Queue an <abbr title="Remote File Management">RFM</abbr> or <abbr title="Remote Application Management">RAM</abbr> script.</td>
+</tr>
+<tr>
+<td><code>TRIGGER</code></td>
+<td><code>TRIGGER &lt;card&gt; &lt;scp80 keyset&gt; [&lt;scp81 keyset&gt;] [host=] [port=] ...</code></td>
+<td>Queue the Administration Session Triggering Message as an <abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> operation.</td>
+</tr>
+<tr>
+<td><code>PARAMS</code></td>
+<td><code>PARAMS &lt;card&gt; &lt;scp80 keyset&gt; &lt;scp81 keyset&gt; ...</code></td>
+<td>Queue the STORE DATA of the Administration Session Parameters.</td>
+</tr>
+<tr>
+<td><code>OPS</code> / <code>OP</code> / <code>PREVIEW</code> / <code>CANCEL</code></td>
+<td><code>OPS [&lt;card&gt;] [all\|pending\|done] [--json]</code>, <code>OP &lt;id&gt;</code>, <code>PREVIEW &lt;id&gt;</code>, <code>CANCEL &lt;id&gt;</code></td>
+<td>Read and cancel operations.</td>
+</tr>
+<tr>
+<td><code>SEND</code></td>
+<td><code>SEND &lt;id&gt;</code> / <code>SEND NEXT &lt;card&gt;</code></td>
+<td>Deliver an <abbr title="Secure Channel Protocol 80 (ETSI TS 102 225 / 226)">SCP80</abbr> operation over the card's reader and read its PoR; the reader is held against other processes for the send. A card on <code>route=bridge</code> gets its ENVELOPEs through a live <abbr title="Hardware-In-The-Loop">HIL</abbr> bridge's <code>POST /envelope</code> instead, and no reader is held.</td>
+</tr>
+<tr>
+<td><code>EXPORT</code> / <code>POR</code></td>
+<td><code>EXPORT &lt;id&gt;</code>, <code>POR &lt;id&gt; &lt;hex&gt;...</code></td>
+<td>Hand the Command Packet out for another route, then read the PoR that came back.</td>
+</tr>
+<tr>
+<td><code>COUNTERS</code></td>
+<td><code>COUNTERS &lt;card&gt;</code>, <code>COUNTERS SET &lt;card&gt; &lt;keyset&gt; &lt;next&gt;</code></td>
+<td>The counters per key set and TAR; set the next one after a counter-low PoR.</td>
+</tr>
+<tr>
+<td><code>SERVE</code></td>
+<td><code>SERVE start [host=] [port=] [tls=]</code>, <code>SERVE stop</code>, <code>SERVE info</code></td>
+<td>Start or stop the SCP81 Remote Administration Server (a background process).</td>
+</tr>
+<tr>
+<td><code>SESSIONS</code></td>
+<td><code>SESSIONS [&lt;card&gt;] [--json]</code></td>
+<td>SCP81 sessions and the domains' polling state.</td>
+</tr>
+<tr>
+<td><code>HELP</code> / <code>EXIT</code></td>
+<td>--</td>
+<td>Help; leave the shell.</td>
+</tr>
+</tbody>
+</table></div>
 <hr />
 <h2 id="4-scp11-esim-management-relay-console">4. <abbr title="Secure Channel Protocol 11 (GP, elliptic curve)">SCP11</abbr> eSIM Management Relay Console</h2>
 <p><code>python -m SCP11.live</code> (<code>yggdrasim-scp11-live</code>) is the consolidated relay
@@ -2102,7 +2191,7 @@ pane to the top half of the terminal (TTY only, ≥24 rows).</p>
 <td><code>DOWNLOAD-PROFILE</code></td>
 <td><code>DOWNLOAD-AC</code></td>
 <td><code>DOWNLOAD-PROFILE &lt;activation&gt;</code></td>
-<td><abbr title="Local Profile Assistant, device-side">LPAd</abbr> profile download via activation code (<code>LPA:1$smdp$mid$...</code>). Triggers notification sync.</td>
+<td><abbr title="Local Profile Assistant, device-side">LPAd</abbr> profile download via activation code (<code>LPA:1$smdp$mid$...</code>). A line that starts with an activation code runs this verb without its name. Triggers notification sync.</td>
 </tr>
 <tr>
 <td><code>ENABLE-PROFILE</code></td>
@@ -2146,6 +2235,12 @@ pane to the top half of the terminal (TTY only, ≥24 rows).</p>
 <td><code>EIM-DOWNLOAD</code></td>
 <td><code>DOWNLOAD</code></td>
 <td><abbr title="IoT Profile Assistant, device-side">IPAd</abbr> <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> package request + relay flow. If the argument parses as an <abbr title="Local Profile Assistant">LPA</abbr> activation code, falls through to <code>DOWNLOAD-PROFILE</code>. Triggers notification sync.</td>
+</tr>
+<tr>
+<td><code>DEVICE-FUNCTION</code></td>
+<td>--</td>
+<td><code>DEVICE-FUNCTION rollback\|fallback\|return [refresh=yes\|no] [report=yes\|no]</code></td>
+<td><abbr title="IoT Profile Assistant, device-side">IPAd</abbr> device-side <abbr title="ES10b interface between LPAd/IPAd and ISD-R">ES10b</abbr> ProfileRollback, ExecuteFallbackMechanism or ReturnFromFallback (<abbr title="SIM Group Permanent (GSMA permanent reference document series; e.g. SGP.02, SGP.22, SGP.32)">SGP</abbr>.32 v1.2 §5.9.16, §5.9.20, §5.9.21); after an ok the card is reset and the <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> is told: the rollback's <abbr title="Embedded UICC">eUICC</abbr> Package Result in an <abbr title="eSIM IoT Manager (GSMA SGP.32)">eIM</abbr> Package Result (§3.3.2), a fallback or a return by GetEimPackage with notifyStateChange (§6.3.2.6).</td>
 </tr>
 <tr>
 <td><code>EIM-LISTEN</code></td>
@@ -3149,6 +3244,13 @@ Preferences persisted in <code>Workspace/SAIP/saip_tool_config.json</code>.</p>
 <td><code>[dir]</code></td>
 <td>--</td>
 <td>Show / set default INSPECT save directory.</td>
+</tr>
+<tr>
+<td><code>AUTOLINT</code></td>
+<td>--</td>
+<td><code>[ON\|OFF]</code></td>
+<td>--</td>
+<td>Show / set (saved) whether <code>USE</code> prints a one-line lint summary (score and counts per severity); off by default. <code>OPEN &lt;file&gt;</code> leaves the lint to the editor, which lints on open and on every save.</td>
 </tr>
 <tr>
 <td><code>USE</code></td>
@@ -4618,6 +4720,7 @@ the prompt.</p>
             <a href="#31-launcher-flags" class="toc-link toc-link-sub">3.1 Launcher flags</a>
             <a href="#32-commands" class="toc-link toc-link-sub">3.2 Commands</a>
             <a href="#33-set-key-value-full-key-matrix" class="toc-link toc-link-sub">3.3 set &lt;key&gt; &lt;value&gt; -- full key matrix</a>
+            <a href="#34-local-ota-platform-python-m-scp80ota_local" class="toc-link toc-link-sub">3.4 Local OTA platform (python -m SCP80.ota_local)</a>
             <a href="#4-scp11-esim-management-relay-console" class="toc-link">4. SCP11 eSIM Management Relay Console</a>
             <a href="#41-launcher-flags" class="toc-link toc-link-sub">4.1 Launcher flags</a>
             <a href="#42-prompts-namespaces" class="toc-link toc-link-sub">4.2 Prompts / namespaces</a>
@@ -4701,13 +4804,13 @@ the prompt.</p>
         <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
           <span>Copyright © 2026 1oT OÜ</span>
           <span aria-hidden="true">·</span>
-          <span>Last updated <span data-ygg-updated>November 21, 2026</span></span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
         </div>
       </div>
     </footer>
   </div>
 </div>
-<script src="../ygg.js?v=4"></script>
+<script src="../ygg.js?v=5"></script>
 <!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
 </body>
 </html>

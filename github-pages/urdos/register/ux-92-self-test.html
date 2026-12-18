@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-92: The card&#x27;s self-test, known answers on its own CPU — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-92-self-test.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-92: The card&#x27;s self-test, known answers on its own CPU</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-92: The card&#x27;s self-test, known answers on its own CPU</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension. <strong>Clauses</strong>: FIPS 197 (upd1) Appendix B; SP 800-38A clause F.2.5; RFC 4493 section 4; RFC 6234 section 8.5; FIPS 202 clause 6; RFC 4231 section 4.3; TS 33.501 v19.7 clauses C.4.3 and C.4.4; RFC 8152 Appendix C.2.1 and C.7; RFC 8032 section 7.1; FIPS 203; FIPS 204; TS 35.208 v19 clause 4.3; TS 35.233 v19 clause 6; SP 800-90A r1 clauses 11.3 and 11.4; SP 800-90B clauses 4.3 and 4.4.1.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#what-a-failure-does" class="toc-link">What a failure does</a>
+            <a href="#how-it-is-reached" class="toc-link">How it is reached</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>A self-test that the card runs on its own CPU: each algorithm the card computes with is given the input of a test set
+of its specification, and what comes out is held against the answer the specification prints. Each test reports its
+result under its name. No standard asks a UICC for it, and none gives it an interface.</p>
+<p>The tests, in the order they run and are reported (the number is the place in the report):</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>#</th>
+<th>Name</th>
+<th>Vector</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>AES-128</td>
+<td>FIPS 197 Appendix B, encryption and the decryption back</td>
+</tr>
+<tr>
+<td>1</td>
+<td>AES-256 CBC</td>
+<td>SP 800-38A F.2.5, two blocks, both ways</td>
+</tr>
+<tr>
+<td>2</td>
+<td>AES-CMAC</td>
+<td>RFC 4493 section 4, example 2</td>
+</tr>
+<tr>
+<td>3 to 6</td>
+<td>SHA-1, SHA-256, SHA-384, SHA-512</td>
+<td>RFC 6234 section 8.5, TEST1 ("abc")</td>
+</tr>
+<tr>
+<td>7 to 9</td>
+<td>SHA3-256, SHAKE128, SHAKE256</td>
+<td>FIPS 202, the empty message (the test set the card's tests read, <code>tests/data/pq_shake.inc</code>)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>HMAC-SHA-256</td>
+<td>RFC 4231 section 4.3, test case 2</td>
+</tr>
+<tr>
+<td>11</td>
+<td>X25519</td>
+<td>TS 33.501 C.4.3, the ephemeral key and the shared secret of Profile A</td>
+</tr>
+<tr>
+<td>12</td>
+<td>ECDH P-256</td>
+<td>TS 33.501 C.4.4, the same of Profile B, compressed points</td>
+</tr>
+<tr>
+<td>13</td>
+<td>X9.63 KDF, AES-128-CTR, HMAC-SHA-256</td>
+<td>TS 33.501 C.4.3, Profile A's keys, ciphertext and MAC tag</td>
+</tr>
+<tr>
+<td>14</td>
+<td>ECDSA P-256 verify</td>
+<td>RFC 8152 C.2.1, the signature over its Sig_structure with key "11" of C.7; the same with one bit of the hash changed is refused</td>
+</tr>
+<tr>
+<td>15</td>
+<td>ECDSA P-256 sign and verify</td>
+<td>key "11"'s private key signs, the signature verifies, a changed hash is refused</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Ed25519 verify</td>
+<td>RFC 8032 section 7.1, TEST 1; a changed signature is refused</td>
+</tr>
+<tr>
+<td>17</td>
+<td>ML-DSA-65 verify</td>
+<td>ACVP sigVer test case 32 (FIPS 204), with its context; a changed message is refused</td>
+</tr>
+<tr>
+<td>18</td>
+<td>ML-KEM-768 encapsulation</td>
+<td>ACVP encapDecap test case 26 (FIPS 203): the key, and the ciphertext held as its SHA3-256</td>
+</tr>
+<tr>
+<td>19</td>
+<td>MILENAGE</td>
+<td>TS 35.208 test set 1: OPc, f1, f1<em>, f2 to f5, f5</em></td>
+</tr>
+<tr>
+<td>20</td>
+<td>TUAK</td>
+<td>TS 35.233 test set 1: TOPc, f1, f1<em>, f2 to f5, f5</em></td>
+</tr>
+<tr>
+<td>21</td>
+<td>HMAC_DRBG</td>
+<td>the generator's own known answer (SP 800-90A r1 clause 11.3), the one every start runs</td>
+</tr>
+<tr>
+<td>22</td>
+<td>entropy health tests</td>
+<td>SP 800-90B clause 4.4.1's example (H = 2, alpha = 2^-20, cutoff 11): a stuck source fails the Repetition Count Test at its 11th sample; a SHAKE128 stream passes the start-up test</td>
+</tr>
+<tr>
+<td>23</td>
+<td>entropy source</td>
+<td>the start-up test of the card's own source (SP 800-90B clause 4.3 item 1), run again</td>
+</tr>
+<tr>
+<td>24</td>
+<td>store page checksum</td>
+<td>CRC-32 and CRC-64 of "123456789", the checks of the store's pages</td>
+</tr>
+</tbody>
+</table></div>
+<p>A result is one of: pass (<code>00</code>), fail (<code>01</code>), not looked at (<code>02</code>: the crypto library had no memory for the work, which
+says nothing about the algorithm), none (<code>03</code>: the card has no entropy source, test 23 alone), not run (<code>04</code>: not asked
+for).</p>
+<p>The report, big-endian:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Octets</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>format, <code>01</code></td>
+</tr>
+<tr>
+<td>1</td>
+<td>the number of tests, N (25), or 0 before any run</td>
+</tr>
+<tr>
+<td>2 to 5</td>
+<td>the whole run, in microseconds of the card's clock</td>
+</tr>
+<tr>
+<td>6 + 5i</td>
+<td>test i's result</td>
+</tr>
+<tr>
+<td>7 + 5i to 10 + 5i</td>
+<td>test i's time, in microseconds</td>
+</tr>
+</tbody>
+</table></div>
+<p>A report of format <code>01</code> is 6 + 5N octets, 131 for N = 25.</p>
+<h2 id="what-a-failure-does">What a failure does</h2>
+<p>A failure is reported and never ends the card's life by itself: it counts toward no termination, writes no file and no
+page of the store, and the card goes on answering. Two tests have a consequence the card already has at every start:</p>
+<ul>
+<li>HMAC_DRBG: a wrong known answer puts the generator in its error state (SP 800-90A r1 clause 11.4) and the card
+  session's generator is cleared. Every command that needs a random number then answers <code>6F 00</code>, as after a failed
+  start (<a href="ux-16-entropy-6f00.html">UX-16</a>), until a power-on or reset whose test passes.</li>
+<li>The entropy source: a failed start-up test latches the source (SP 800-90B clause 4.3 item 2) and clears the session's
+  generator, with the same <code>6F 00</code> until a power-on or reset whose start-up test passes.</li>
+</ul>
+<p>A generator already in its error state, or a source already latched, is reported failed and stays so: the self-test runs
+neither test again in that state and never clears what a start found. Test 22 runs on a source of its own and leaves the
+card's source as it is. Every other failure changes nothing of what the card answers: AES, the hashes, the key
+agreements, MILENAGE and TUAK have no state for a self-test to set, and a card that computes them wrong is seen by the
+network that holds the other end.</p>
+<h2 id="how-it-is-reached">How it is reached</h2>
+<ul>
+<li><strong>The host link</strong> (docs/usb-link.md): request <code>06</code> SELF_TEST. With no payload the card runs every test and answers <code>86</code>
+  with the report; with the payload <code>01</code> it answers the last report without a run (N = 0 before the first). Any other
+  payload is answered <code>FF 01</code>. The request is served whether the card is powered or not: it is no command of the card
+  session. <code>urdos-host --self-test</code> runs it on the workstation's card in its own process, <code>urdos-host --link &lt;device&gt;
+  --self-test [last]</code> on a board's; each test is printed on a line with its number, result, time and name, then a
+  summary. The host waits 30 s for the answer and ends with 0 when no test failed, 1 at a failure or a report it cannot
+  read, 3 when the link is lost.</li>
+<li><strong>The power bench</strong> (<a href="ux-57-power-bench-command.html">UX-57</a>), in a bench build only: <code>BE BE B5 03</code>, case 2 with Le
+  <code>83</code>, answered with the report and <code>90 00</code>. Another Le gives <code>6C 83</code>, a data field <code>67 00</code>. On the Pico 2 the bench
+  runs it on the reader's VCC alone, so that a test's time and the supply's sag under it are measured together.</li>
+<li><strong>The Pico 2's start</strong>, in a build with the CMake option <code>URDOS_SELFTEST_START</code> (off by default): after the loopback
+  self-test of the start's step 5, under its condition (USB's VBUS present, RST low, no clock: no reader waits for an
+  ATR). The display shows "self-test ok N ms" or "self-test FAIL #i" with the first failed test's number; the report is
+  then the last one, which the link's <code>01</code> reads. The card starts either way.</li>
+</ul>
+<p>No APDU of a terminal reaches it, and none under a secure channel of the ISD-A: a proprietary command there was weighed
+and not made. The two tests whose failure matters to what the card answers already run at every power-on and reset;
+the others fail visibly at the far end of an authentication, a SUCI or a signature. A command that a remote party could
+send would add an interface to the card that makes it compute for seconds on demand, for no answer the network does
+not already have.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/selftest.c</code> and <code>urdos/selftest.h</code>. The tests are one X-macro list in the header. The vectors are one constant,
+<code>urdos_selftest_builtin</code> (<code>core/src/selftest_vectors.inc</code>), written by <code>tools/vectors/selftest.py</code> from the test sets
+already in <code>tests/data/*.inc</code> and, for the rest, from the specification library; the script holds every vector to a
+second implementation (Python's hashlib, hmac, zlib and lzma, and the cryptography package) before it writes, and
+<code>--check</code> compares the file in the tree with what it would write. To stay small in flash, the ML-KEM ciphertext is kept as
+its SHA3-256, the SHA-3 tests hash the empty message, and the tests share their inputs where the specifications do (the
+SHA-2 tests one "abc"). The vectors take about 8 KB, most of it the ML-DSA-65 key and signature (5.3 KB) and the
+ML-KEM-768 key (1.2 KB).</p>
+<p>The self-test runs outside any command. Its key operations use only the test sets' keys, so their blinding, and the
+nonce of the ECDSA round trip, come from a fixed stream of its own, not from <code>urdos_card_random</code>: the card's generator
+and its seed are not touched. The crypto library allocates in its arena, as for any command; ML-DSA and ML-KEM report "not
+looked at" where the arena has no room. The clock is a function pointer the port sets (<code>urdos_selftest_clock</code>):
+CLOCK_MONOTONIC on the workstation, the timer's microseconds on the Pico 2; without one every time is 0.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>The link's request and the core's code are in every build of the core; the Pico 2's release firmware has no link and
+links none of it. The bench's form is in a bench build only (meson option <code>bench_power</code>, CMake <code>URDOS_BENCH_POWER</code>). The
+start on the Pico 2 is the CMake option <code>URDOS_SELFTEST_START</code>, off by default, and CMake refuses it in a release build
+(<code>URDOS_RELEASE</code>), which has no display and no link.</p>
+<h2 id="limits">Limits</h2>
+<p>The self-test proves that the card's code computes the test sets' answers on this CPU at this time. It does not prove
+the code paths a test set does not reach (an AES key of 192 bits, the second draw of an ephemeral key, a long
+message), and it does not test the flash: test 24 holds the checksum's code, not the pages. On the workstation a run of
+all tests takes 13 to 17 ms (three runs of <code>urdos-host --self-test</code>, the elliptic curves most of it); on the Pico 2 it is
+expected to take well under a second, dominated by the elliptic curves and ML-DSA-65, until it is measured by the
+start's option or the bench's form.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_selftest.c</code> (URDOS_TEST_ONLY=selftest): every test passes on the build's vectors; each vector changed at its
+first and at its last octet makes the tests that read it fail and no other (the planted wrong vectors), and so does each
+figure of the entropy claim; the mask of tests asked for; the clock; the report's encoding and every refusal of its
+decoding; the link's request with no payload, <code>01</code> and other payloads, on a card powered and off; the bench's form with
+every Le and a data field; and the card's consequences, a stuck source and a generator in its error state answering
+GET CHALLENGE <code>6F 00</code>, a later self-test clearing neither, a reset clearing both. <code>tests/test_selftest_liars.c</code> wraps the
+verifiers and ML-KEM at link time (<code>-Wl,--wrap</code>): a verifier that says yes to everything fails its test through the
+refused changed input, a function that has no memory is "not looked at", and the link's answer carries the failure.
+<code>tests/test_selftest_host.py</code> runs <code>urdos-host --self-test</code> on the workstation's card, with and without its entropy
+source, through the link to a second <code>urdos-host</code>, and against a board played on a pseudo terminal whose reports have
+a failed test, a test not looked at, another format, a short report or no answer. The meson test <code>selftest vectors</code> runs
+<code>tools/vectors/selftest.py --check</code>.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#what-a-failure-does" class="toc-link">What a failure does</a>
+            <a href="#how-it-is-reached" class="toc-link">How it is reached</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

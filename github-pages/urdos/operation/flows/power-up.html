@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: power-up and reset — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/power-up.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: power-up and reset</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: power-up and reset</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: the terminal applies power and raises RST (a cold reset), or pulses RST while powered (a warm reset); on
+the workstation the virtual reader's power and reset requests. <strong>Clauses</strong>: TS 102 221 v18.4 clauses 6.1 to 6.5 (the
+ATR, PPS), 7.2 and 7.3 (T=0 and T=1), Table 6.7 (the global TB); TS 102 230-1 v17.3 clause 5.1.4 (the time to the
+ATR). The <a href="../power-up.html">power-up page</a> gives the ATR's bytes decoded; this page gives the order of events.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#t1-and-the-internal-get-response" class="toc-link">T=1 and the internal GET RESPONSE</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    T-&gt;&gt;C: VCC, CLK, RST high (cold) or RST pulse (warm)
+    Note over C: board only, clock measured for 1 ms, I/O must be high, the ATR before the store is mounted
+    alt a TERMINATED board
+        Note over C: no OS starts, no ATR
+    else any other card
+        C--&gt;&gt;T: ATR (built from the feature table, the board's with TA1 11 and class B alone)
+    end
+    Note over C: then the start: power_on or reset
+    opt PPS (T=0 character layer only)
+        T-&gt;&gt;C: FF PPS0 [PPS1] [PPS2] PCK
+        C--&gt;&gt;T: FF PPS0' [PPS1] [PPS2] PCK'
+    end
+    T-&gt;&gt;C: 00 A4 00 04 02 3F00 (SELECT MF)
+    C--&gt;&gt;T: 61 XX
+    T-&gt;&gt;C: 00 C0 00 00 XX (GET RESPONSE)
+    C--&gt;&gt;T: FCP of the MF, 90 00
+    T-&gt;&gt;C: 80 AA 00 00 Lc A9 .. (TERMINAL CAPABILITY)
+    C--&gt;&gt;T: 90 00
+    T-&gt;&gt;C: 80 10 00 00 Lc .. (TERMINAL PROFILE)
+    C--&gt;&gt;T: 91 XX (the first SET UP EVENT LIST is owed)
+    Note over T,C: RST low and no clock for 10 ms ends the card session</code></pre>
+<h2 id="steps">Steps</h2>
+<ol>
+<li><strong>Contacts (board).</strong> On the reader's VCC alone every activation is a cold start of the board
+   . The firmware arms the contacts right after the SDK's start and reads RST's level as well as its
+   edge, so that an RST raised before the firmware ran is answered; it measures the clock over a fresh 1 ms before each
+   ATR  and needs the I/O line high before it answers: the reader's
+   pull-up at class C is below the board's input threshold, so at class C the card is expected to stay mute (not
+   measured) and a terminal that follows clause 6.2.0 comes back at class B . The
+   board declares class B alone, with clock stop not supported, TA1 <code>11</code> and T=0 alone, or with its build switch
+   <code>PICO2_T1_OFFER</code> TA1 <code>95</code> and T=1 offered; its class B without clock stop is deviation
+   <a href="../../register/ud-01-board-electrical.html">UD-01</a>.</li>
+<li><strong>ATR.</strong> The ATR goes out before the card starts, so that a long start does not hold it up. On the board it goes
+   out before the store is mounted, built from <code>pico2_features</code>; with a reader there or on its way the store waits up to
+   200 ms for that first ATR ; a PPS is answered and a command
+   header held with NULL procedure bytes while the store is mounted (<a href="../../register/ud-33-atr-before-the-store.html">UD-33</a>)
+   </li>
+</ol>
+<dl>
+<dt>. It is built</dt>
+<dt>   by <code>urdos_atr_build_offer</code> from the feature table , with the eUICC</dt>
+<dt>   bit only on a card with a platform that is not TERMINATED . A TERMINATED</dt>
+<dt>   board gives no ATR at all. The cold or warm start follows the ATR ;</dt>
+<dt>   the board marks the card powered once the ATR went out whole .</dt>
+<dt>3. <strong>The start.</strong> <code>urdos_card_power_on</code> (cold) and <code>urdos_card_reset</code> (warm) run the same steps</dt>
+<dt>   </dt>
+<dd>
+<p>a fault count at its
+   limit terminates the card; the applet runtime, where a build has one, is reset; the platform starts (an interrupted installation is
+   recovered, a memory reset begun is finished, a marked profile switch is carried out, cut PSMOs are made whole, the
+   enabled profile is mounted) ; the store's alarm is read
+   </p>
+</dd>
+</dl>
+<p>; volatile state is cleared ; the
+   random generator's self-test and the entropy source's start-up test run
+   </p>
+<p>; an interrupted ELF upgrade may be resumed (only with <code>elf_upgrade</code> built
+   in). A cold start also sets <code>powered</code> and forgets the IPAe's count of a lost network and the eIM's DTLS session kept for resumption ; a warm reset keeps both.
+4. <strong>PPS.</strong> Only on the T=0 character layer (the board's contacts; the virtual reader has no PPS). The card checks
+   PCK and the protocol (0, or 1 when T=1 was offered), takes PPS1 only if it is <code>94</code>, <code>95</code> or <code>96</code> and the ATR's TA1
+   offered that D with F 512, and PPS2 only when a global TB exists . A PPS1 taken
+   sets F 512 and D 8, 16 or 32. The board offers TA1 <code>11</code> and takes none; with the switch it offers <code>95</code> and takes <code>94</code> and <code>95</code>
+   (<a href="../../register/ud-02-transmission-factor.html">UD-02</a>). After a PPS that selects T=1 the board's contacts run T=1's
+   blocks from the next character .
+5. <strong>First commands.</strong> The MF is current after every start . The terminal's
+   TERMINAL CAPABILITY and TERMINAL PROFILE are zeroed at every start, so each card session needs both again. TERMINAL
+   CAPABILITY's tag <code>84</code> b1 (IPAd) leaves the IPAe inactive for the session; TERMINAL PROFILE is answered <code>91 XX</code>, the
+   card's first SET UP EVENT LIST being owed. See <a href="file-access.html">file access</a> and <a href="toolkit-session.html">the toolkit
+   session</a>.
+6. <strong>Deactivation.</strong> On the board, RST low with no clock for 10 ms ends the card session
+   </p>
+<p>, and <code>urdos_card_power_off</code> clears the volatile state
+   </p>
+<p>. A command to a card that is off gets no answer.</p>
+<h2 id="t1-and-the-internal-get-response">T=1 and the internal GET RESPONSE</h2>
+<p><code>urdos-host --t1</code> and the board built with <code>PICO2_T1_OFFER</code> offer T=1 in the ATR (TD2 <code>B1</code>, TA3 <code>FE</code> for an IFSC of 254, TB3 <code>45</code> for BWI 4 and CWI 5)</p>
+
+<p>. Over T=1 the card plays both ends of T=0's transport
+layer: <code>61 XX</code> and <code>6C XX</code> are resolved inside with GET RESPONSE, up to 3 rounds; with no Le, or a short Le below
+256, data left over is fetched and dropped, at most 512 rounds, and <code>6F00</code> is answered if <code>61 XX</code> persists; a Le of
+<code>00</code> keeps <code>61 XX</code> for the chain of a response over 256 octets . This is
+extension <a href="../../register/ux-26-t1-internal-get-response.html">UX-26</a>.</p>
+<h2 id="status-words">Status words</h2>
+<p>No APDU is involved in the activation itself. The words the card answers to any command before its handler runs:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Condition</th>
+<th>Answer</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>card powered off</td>
+<td>no answer</td>
+<td><code>core/src/card.c</code></td>
+</tr>
+<tr>
+<td>APDU shorter than 4 octets, or a length inconsistent with P3</td>
+<td><code>6700</code></td>
+<td> <code>dispatch</code></td>
+</tr>
+<tr>
+<td>CLA group reserved or not known</td>
+<td><code>6E00</code></td>
+<td> <code>dispatch</code></td>
+</tr>
+<tr>
+<td>CLA with secure messaging</td>
+<td><code>6882</code></td>
+<td> <code>dispatch</code></td>
+</tr>
+<tr>
+<td>logical channel in CLA not open</td>
+<td><code>6881</code></td>
+<td> <code>dispatch</code></td>
+</tr>
+<tr>
+<td>INS without a handler for its class</td>
+<td><code>6D00</code></td>
+<td> <code>dispatch</code></td>
+</tr>
+<tr>
+<td>card TERMINATED (workstation; a TERMINATED board gives no ATR)</td>
+<td><code>6E00</code> to every APDU</td>
+<td> <code>urdos_card_apdu</code></td>
+</tr>
+<tr>
+<td>the command's store transaction does not commit</td>
+<td><code>6400</code>; <code>6581</code> for the commands of TS 102 222; when part of it was already committed (a PIN attempt counted), <code>6581</code>, or <code>6500</code> for an ENVELOPE</td>
+<td>  <code>dispatch</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A commit that fails also undoes the command's selection, verified PINs and proactive state</p>
+
+<p>.</p>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RAM, cleared at every start</td>
+<td>selection (MF current), open channels, verified PINs, the terminal's capability and profile, the proactive slot, toolkit, BIP and OTA state, pending response data, ISD-R and RSP sessions, secure channel sessions, the random generator </td>
+</tr>
+<tr>
+<td>RAM, kept over a warm reset</td>
+<td>the IPAe's count of failed attempts after a network loss; a power cycle loses it</td>
+</tr>
+<tr>
+<td>store</td>
+<td>nothing written by the activation itself; the platform's recovery steps commit their own transactions, and a board's EF UMPC is settled to its current once (<a href="../../register/ud-32-board-supply-current.html">UD-32</a>) </td>
+</tr>
+<tr>
+<td>board</td>
+<td><code>g_powered</code> decides whether the next RST rise is cold or warm </td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_card.c</code> <code>test_atr</code>, <code>test_power_cycle</code></td>
+<td>the ATR from the feature table, what a power cycle clears</td>
+</tr>
+<tr>
+<td><code>tests/test_conf_atr.c</code> <code>test_global_interface_bytes</code>, <code>test_reset_procedures</code>, <code>test_case_1</code> to <code>test_case_4</code></td>
+<td>TS 102 230-2 procedures for the ATR and the four cases</td>
+</tr>
+<tr>
+<td><code>tests/test_iso_t0.c</code> <code>test_atr_before_start</code>, <code>test_activation_and_pps</code></td>
+<td>the ATR before the start, PPS answers</td>
+</tr>
+<tr>
+<td><code>tests/test_iso_t1.c</code> <code>test_atr_offers_t1</code>, <code>test_pps</code>, <code>test_chaining</code>, <code>test_wtx</code></td>
+<td>T=1 offer, PPS to T=1, blocks</td>
+</tr>
+<tr>
+<td><code>tests/test_conf_t1.c</code> <code>information_field_size</code>, <code>atr_for_t1</code></td>
+<td>IFS and the T=1 ATR</td>
+</tr>
+<tr>
+<td><code>tests/test_image.py</code></td>
+<td>the workstation ATRs with and without a platform</td>
+</tr>
+<tr>
+<td><code>tests/test_pico2_start.c</code></td>
+<td>the board's start on a model of the contacts: the ATR before the mount, an RST high at start or rising during the mount, the wait for the first ATR before the mount, a PPS and a held header during the mount</td>
+</tr>
+<tr>
+<td>a test of <code>pico2_features</code></td>
+<td>the board's class B alone, clock stop not supported, TA1 <code>11</code> with T=0 alone and the switch's <code>95</code> with T=1, its current in EF UMPC and the FCP</td>
+</tr>
+<tr>
+<td><code>tests/test_pico2_t1.c</code></td>
+<td>the board's T=1 on a model of its line: the characters' parity, BGT, CWT, BWT and the S(WTX request), blocks at each pair the board takes</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#steps" class="toc-link">Steps</a>
+            <a href="#t1-and-the-internal-get-response" class="toc-link">T=1 and the internal GET RESPONSE</a>
+            <a href="#status-words" class="toc-link">Status words</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

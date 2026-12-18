@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UD-13: The MBMS security context: replay held by the card, the answers its clauses leave open — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ud-13-mbms-security-context.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UD-13: The MBMS security context: replay held by the card, the answers its clauses leave open</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UD-13: The MBMS security context: replay held by the card, the answers its clauses leave open</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: deviation. <strong>Decision</strong>: keys stored and wiped. <strong>Clauses</strong>: TS 31.102
+v19.5 clauses 4.2.80, 4.2.81, 7.1.1.5, 7.1.1.6, 7.1.1.8 to 7.1.1.10, 7.1.2.5 (pages 95, 96, 345 to 348, 354); TS 33.246
+v19.0.0 clauses 6.3.2.1, 6.4.3, 6.4.4, 6.4.5, 6.5.3, 6.5.4 and Annex E (pages 21, 32 to 37, 52); IETF RFC 3830 sections
+4.1.2, 4.1.4, 4.2.3, 5.2, 6.13, 6.14 (pages 17 to 20, 28, 46, 48); IETF RFC 4563 sections 4 and 5 (pages 4, 5).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>The USIM runs the MBMS key Generation and Validation Function of TS 33.246 on the card: the odd AUTHENTICATE with P2
+'85' (EF.UST service 69) in MSK Update, MTK Generation, MSK Deletion and MUK Deletion Mode. The MUK is GBA_U's
+Ks_int_NAF of the NAF whose FQDN is the message's IDi with the Ua security protocol identifier '01 00 00 00 03' or '01 00
+00 00 04' (TS 33.220 v19.1 Annex H.3), and its MUK ID the IDr with that IDi. MIKEY messages are read with the pre-shared
+key method alone: AES-CM-128 for KEMAC, HMAC-SHA-1-160 for the MAC, the COUNTER for the timestamp, the Key ID extension
+of RFC 4563 for the Key Domain ID, MSK ID and MTK ID.</p>
+<p>Where the clauses leave the answer to the card, or put a check on the MGV-F without a status word, it answers as follows.</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Case</th>
+<th>The card's answer</th>
+<th>Where the clauses stand</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A counter not after the Time Stamp Counter EF.MUK keeps for the MUK (MSK Update) or EF.MSK keeps for the MSK (MTK Generation), as RFC 1982 compares 32-bit numbers</td>
+<td>'98 65'</td>
+<td>TS 33.246 clauses 6.4.3 and 6.4.4 give the replay check to the MGV-F; TS 31.102 names '98 65' for the last used MUK and the MTK ID only</td>
+</tr>
+<tr>
+<td>The data of '53' not as the mode's coding (no such mode, a MIKEY message not of Figure 6.5 or 6.7, the Key Group part 0, a Key data with an SPI, a MUK ID TLV with anything else)</td>
+<td>'67 00'</td>
+<td>TS 31.102 clause 7.1.1 names no status word for it</td>
+</tr>
+<tr>
+<td>A MIKEY message with the NULL MAC, AES-KW or an NTP timestamp</td>
+<td>'98 62'</td>
+<td>TS 33.246 clause 6.4.5: the NULL MAC "is not allowed"; Annex E: the UE "do not need to implement" AES-KW and the NTP timestamps; the integrity validation cannot succeed</td>
+</tr>
+<tr>
+<td>EF.MSK or EF.MUK missing while service 69 is available</td>
+<td>'6F 00'</td>
+<td>clauses 4.2.80, 4.2.81: "shall be present"</td>
+</tr>
+<tr>
+<td>An MSK beyond what the card keeps (16 at most, and the room for objects)</td>
+<td>'98 66'</td>
+<td>TS 31.102 clause 7.1.1.6 gives '98 66' for no empty record of EF.MSK</td>
+</tr>
+</tbody>
+</table></div>
+<p>EF.MUK's record is written for a new derivation before the message is validated, in the order of clause 7.1.1.6, and it
+stays written when the validation then fails. A Key Validity data alone (a Key data sub-payload with a key of length 0
+and an interval) updates SEQl and SEQu of an MSK the card keeps; for one it does not keep it is '6A 88'. The MSK
+Verification message's MAC is over the message, IDi, IDr and the counter of four octets (RFC 3830 section 5.2). AES-CM
+is the counter mode of a whole block with the IV of RFC 3830 section 4.2.3, (S XOR (0x0000 || CSB ID || T)) || 0x0000.</p>
+
+
+<h2 id="why">Why</h2>
+<p>A card that hands out the same MTK twice for one replayed message gives the ME nothing it did not have, but an MSK
+replayed under an old counter would put back an MSK the BM-SC replaced; TS 33.246 puts that check on the MGV-F and the
+MGV-F is the card's. The other answers are those of the status words the clauses already name for the nearest case.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/mikey.c</code> and <code>core/include/urdos/mikey.h</code> (the tables of RFC 3830 section 6 and RFC 4563 as X-macros, the PRF,
+the keys of a message, the parser, the Key data, the Verification message); <code>core/src/mbms.c</code> and
+<code>core/include/urdos/mbms.h</code> (the four modes, EF.MUK and EF.MSK, the objects of kinds 39 and 40); <code>core/src/gba.c</code>
+(<code>urdos_gba_mbms_key</code>, <code>urdos_gba_mbms_forget</code>); <code>core/src/cmd_authenticate.c</code> (<code>run_mbms</code>). URDOS_HAS_AKA_MBMS is 1.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>EF.UST service 69 with EF.MSK and EF.MUK in the USIM, as a profile gives them; GBA_U (service 68) for the MUK.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>The ME sends the MIKEY messages the BM-SC sends it, each in one '53' after the mode, and takes the MSK Verification
+message or MTK || Salt behind 'DB'.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>EF.MUK, EF.MSK, the MUK and MSK objects of the USIM; MUK Deletion also clears the Ks_int_NAF of the same NAF_ID with its
+record of EF.GBANL and the Ks of the same B-TID with EF.GBABP. The keys are kept in objects and wiped when an object is
+deleted; each command is one transaction of the store.</p>
+<h2 id="limits">Limits</h2>
+<p>One Key data per message; a MIKEY-RAND of 16 to 32 octets; identities of at most 255 octets; the public-key and
+Diffie-Hellman methods of MIKEY are not read.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_mbms.c</code> (<code>mikey_tables</code>, row by row; <code>mikey_functions</code>; <code>mikey_parser_refusals</code>; <code>mbms_card</code>, every status
+word of the four modes; <code>mbms_card_conditions</code>; <code>mbms_power_cut</code>, a cut at every flash operation of each mode on the four
+storages with transactions); <code>tests/mbms_reference.py</code> (the messages, the MSK Verification messages and the MTKs a second
+time, on Python's hmac and hashlib and the cryptography package's AES, held to RFC 2202, RFC 4231 and NIST SP 800-38A).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

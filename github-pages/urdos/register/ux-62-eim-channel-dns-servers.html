@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-62: The eIM&#x27;s channel: the DNS servers asked of the terminal, and kept for one card session — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/register/ux-62-eim-channel-dns-servers.html" data-ygg-open-sections="urdos-extensions-and-deviations">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Extensions and deviations</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">UX-62: The eIM&#x27;s channel: the DNS servers asked of the terminal, and kept for one card session</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">UX-62: The eIM&#x27;s channel: the DNS servers asked of the terminal, and kept for one card session</h1>
+        <p class="page-lead mb-8"><strong>Kind</strong>: extension (a choice the clause leaves to the card). <strong>Decision</strong>: the IPAe opens its own channels; asking once in each card session is the
+card's own choice. <strong>Clauses</strong>: TS 102 223 v18.3 clauses 6.6.27.2 (page 91), 6.8.31, 8.104; RFC 2818 section 3.1.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="what-it-is">What it is</h2>
+<p>TS 102 223 v18.3 clause 6.6.27.2: "If the terminal indicates in its terminal profile that it supports DNS server address
+request, the UICC may request the terminal to return the DNS server address(es) related to the channel in the terminal
+response to an OPEN CHANNEL". The clause leaves open when the card asks and how long it keeps what it is given.</p>
+<p>When an attempt of the IPAe has an eIM named by a host name rather than an IPv4 address, and the card holds no DNS
+server for the card session yet, the IPAe sends an OPEN CHANNEL that asks for them: the packet data service bearer, its
+buffer size, no transport level and no destination (the clause's "shall not be present"). It does so only when the
+terminal profile offers DNS server address request (byte 33 bit 1) and the bearer. The IPAe takes the first two IPv4
+addresses of the terminal response (clause 8.104) and sends its DNS query to the first, then to the second, over UDP port
+53; it never sends one to an address of its own.</p>
+<p>The addresses are kept in RAM for the card session alone. A later attempt in the same session uses them without asking
+again; a reset, a change of profiles or a TERMINAL PROFILE sent again ends the session, and the next one asks anew. A
+terminal that gave none is not asked a second time in that session: the attempt ends with the reason "no DNS server".
+Nothing of it is written to the store.</p>
+<p>The eIM's certificate is then held to the name the channel was opened to as RFC 2818 section 3.1 says: the dNSName of the
+subjectAltName when there is one, the Common Name otherwise.</p>
+
+<div class="code-block"><pre><code>
+</code></pre></div>
+<h2 id="why">Why</h2>
+<p>The IPAe opens its own channels, and it takes the DNS servers from the OPEN CHANNEL that asks the terminal for them (TS
+102 223 v18.3 clause 6.6.27.2). That they are asked again in each card session and kept in RAM only, not across a reset,
+is the card's own choice. Each place where a reference card answers otherwise is logged to its clause, a choice with its
+page here.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<p><code>core/src/bip.c</code>: <code>urdos_cat_open_channel_dns</code>; <code>core/src/ipae.c</code>: the DNS steps of an attempt and <code>take_dns_servers</code>;
+<code>core/include/urdos/ipae.h</code>: <code>URDOS_IPAE_DNS_SERVERS</code> (2) and <code>URDOS_IPAE_DNS_PORT</code> (53). In every build with the IPAe.</p>
+<h2 id="how-it-is-configured">How it is configured</h2>
+<p>Nothing is configured. An eIM configured by an IPv4 address needs no DNS server.</p>
+<h2 id="how-it-is-operated">How it is operated</h2>
+<p>By the IPAe, on its timers (<a href="ux-04-ipae-timers.html">UX-04</a>); the terminal answers the OPEN CHANNEL.</p>
+<h2 id="what-it-changes-on-the-card-and-what-it-never-touches">What it changes on the card, and what it never touches</h2>
+<p>The IPAe's RAM for the session. No file, no platform item.</p>
+<h2 id="limits">Limits</h2>
+<p>IPv6 DNS servers are not used. A terminal whose DNS servers change within one card session is not asked again until the
+session ends.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_negative_ipae.c</code>: <code>test_dns_from_the_terminal</code> (none given: asked once in the card session, no channel opened
+by the later attempts, reason "no DNS server"; given but silent: every UDP channel goes to one of them, none elsewhere).</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#what-it-is" class="toc-link">What it is</a>
+            <a href="#why" class="toc-link">Why</a>
+            <a href="#how-it-is-built" class="toc-link">How it is built</a>
+            <a href="#how-it-is-configured" class="toc-link">How it is configured</a>
+            <a href="#how-it-is-operated" class="toc-link">How it is operated</a>
+            <a href="#what-it-changes-on-the-card-and-what-it-never-touches" class="toc-link">What it changes on the card, and what it never touches</a>
+            <a href="#limits" class="toc-link">Limits</a>
+            <a href="#tests" class="toc-link">Tests</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

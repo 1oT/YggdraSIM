@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow: remote file and application management (RFM and RAM) — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../../" data-ygg-partial-path="../../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/operation/flows/rfm-ram.html" data-ygg-open-sections="urdos-operation,urdos-operation-flows">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Operation</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Flows</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">Flow: remote file and application management (RFM and RAM)</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">Flow: remote file and application management (RFM and RAM)</h1>
+        <p class="page-lead mb-8"><strong>Starts it</strong>: a secured packet whose TAR names an RFM instance or a security domain, over SMS-PP
+(<a href="bip-ota.html">SMS-PP and SCP80</a>), or a script in an HTTP administration session (<a href="http-admin.html">SCP81</a>). <strong>Clauses</strong>:
+TS 102 226 v19 clauses 5 (compact and expanded formats), 6 (MSL), 7 (RFM, Table 7.1), 8 (RAM, Table 8.1); TS 102 222
+v17.1 (CREATE, DELETE, RESIZE FILE); TS 101 220 v19 Table D.1 (TARs); GPCS v2.4 clause 11 (INSTALL, LOAD, DELETE, PUT
+KEY, GET STATUS, SET STATUS, STORE DATA, GET DATA); TS 103 481 v16.6 (the test cases).</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#rfm-the-commands-in-a-script" class="toc-link">RFM: the commands in a script</a>
+            <a href="#ram-the-commands-of-a-domain" class="toc-link">RAM: the commands of a domain</a>
+            <a href="#the-http-form" class="toc-link">The HTTP form</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="sequence">Sequence</h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as Terminal
+    participant C as Card (the OS)
+    participant R as RFM instance or MNO-SD
+    T-&gt;&gt;C: ENVELOPE D1 (Command Packet, TAR of the receiver)
+    C-&gt;&gt;R: script, compact or expanded (AA ..) as the TAR and its detection say
+    loop each command of the script
+        R-&gt;&gt;C: C-APDU, run as the terminal's would be, under the instance's access domain
+        C--&gt;&gt;R: R-APDU
+    end
+    R--&gt;&gt;C: compact: count, last SW, data. expanded: AB .. 23 R-APDUs
+    C--&gt;&gt;T: 61 XX then PoR, 90 00 (or 91 LL for an action or SMS-SUBMIT)
+    opt Immediate or Error Action, offered by the profile
+        T-&gt;&gt;C: FETCH
+        C--&gt;&gt;T: DISPLAY TEXT, PLAY TONE or REFRESH, 90 00
+        T-&gt;&gt;C: TERMINAL RESPONSE
+        C--&gt;&gt;T: 90 00
+    end</code></pre>
+<h2 id="rfm-the-commands-in-a-script">RFM: the commands in a script</h2>
+<p>A script to an RFM instance takes the 19 rows of TS 102 226 v19 Table 7.1</p>
+<dl>
+<dt></dt>
+<dd>
+<p>SELECT, READ and UPDATE BINARY, READ and UPDATE
+RECORD, SEARCH RECORD, INCREASE, the five PIN commands, DEACTIVATE and ACTIVATE FILE, CREATE, DELETE and RESIZE FILE,
+SET DATA, RETRIEVE DATA. Anything else answers <code>6D00</code>. Each runs through the same handler as the terminal's, with the
+session's own selection and channel; the terminal's selection and verified PINs are restored when the session ends</p>
+</dd>
+</dl>
+
+<p>. The compact format answers the number of commands run, the status of the
+last and its data; the expanded format answers <code>AB</code> with one <code>23</code> R-APDU per command</p>
+
+<p>.</p>
+<p><strong>Access domains.</strong> In a session an access condition is not the terminal's: the instance's access domain decides (its
+UICC and ADF access domains, or the administrative ones for CREATE, DELETE and RESIZE)</p>
+
+<p>. An access domain <code>FF</code>, or none, refuses with <code>6982</code>; EF.UMPC in the
+MF is never written by RFM . RFM instances, their TARs,
+access domains and MSL come from the profile; a card has none unless its profile installs them.</p>
+<p><strong>CREATE, DELETE, RESIZE FILE</strong> (TS 102 222 v17.1), from the terminal or in a script:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>CLA INS P1 P2</th>
+<th>Answers</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CREATE FILE</td>
+<td><code>00 E0 00 00</code> FCP template <code>62</code></td>
+<td><code>6B00</code> P1 P2; <code>6A80</code> bad FCP; <code>6982</code> access; <code>6A89</code> FID exists; <code>6A8A</code> DF name exists; <code>6A84</code> no room; <code>6900</code>; <code>6581</code></td>
+<td></td>
+</tr>
+<tr>
+<td>DELETE FILE</td>
+<td><code>00 E4 00 00</code> FID</td>
+<td><code>6B00</code>, <code>6700</code>, <code>6A82</code>, <code>6900</code>, <code>6982</code></td>
+<td></td>
+</tr>
+<tr>
+<td>RESIZE FILE</td>
+<td><code>80 D4 00 00</code> FCP with the new size</td>
+<td><code>6B00</code>, <code>6A82</code>, <code>6A80</code>, <code>6900</code>, <code>6985</code>, <code>6981</code>, <code>6581</code></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The TS 102 222 commands have their own status columns, with <code>6581</code> where Table 10.16 has <code>6400</code>
+(<code>core/include/urdos/sw_by_command.h</code>, <code>URDOS_SW_BY_COMMAND_TS102222</code>).</p>
+<p><strong>Immediate and Error Actions</strong> (TS 102 226 v19 Tables 5.5 and 5.9): DISPLAY TEXT, PLAY TONE and REFRESH in every
+mode are issued by default , each only when the TERMINAL PROFILE
+offers it.</p>
+<h2 id="ram-the-commands-of-a-domain">RAM: the commands of a domain</h2>
+<p>A script to a security domain (the MNO-SD at <code>000000</code> compact or <code>B20100</code> expanded and automatic</p>
+
+<p>, a supplementary domain, or the ISD-R with key sets) takes
+the 9 rows of TS 102 226 v19 Table 8.1 , and PUSH, which
+the BIP agent of every default build carries out (<a href="bip-ota.html#push-and-cat_tp">BIP and OTA</a>):</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Command</th>
+<th>CLA INS P1 P2</th>
+<th>Handler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INSTALL [for load], [for install and make selectable], [for personalization], [for registry update]</td>
+<td><code>80 E6</code> P1 the role</td>
+<td> </td>
+</tr>
+<tr>
+<td>LOAD</td>
+<td><code>80 E8</code> P1 <code>00</code>, <code>80</code> last block, P2 block number</td>
+<td></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>80 E4 00</code> P2 (b8 with related objects) <code>4F</code> AID, or key identifiers</td>
+<td></td>
+</tr>
+<tr>
+<td>PUT KEY</td>
+<td><code>80 D8</code></td>
+<td></td>
+</tr>
+<tr>
+<td>GET STATUS, SET STATUS</td>
+<td><code>80 F2</code>, <code>80 F0</code></td>
+<td> </td>
+</tr>
+<tr>
+<td>GET DATA</td>
+<td><code>80 CA</code></td>
+<td></td>
+</tr>
+<tr>
+<td>STORE DATA</td>
+<td><code>80 E2</code></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The same commands reach a domain from the terminal under its secure channel (<a href="gp-secure-channels.html">GlobalPlatform</a>).
+A Load File goes into the Java Card runtime; an instance is installed under the domain that the INSTALL names, with the
+privileges the profile and the domain allow. LOAD takes the blocks in order: a P2 that is not the next block is <code>6A86</code></p>
+
+<p>. These words are GlobalPlatform's; Table 10.16 has no column for
+them, and the tests hold a domain's commands to the handler, not to the table.</p>
+<h2 id="the-http-form">The HTTP form</h2>
+<p>In an SCP81 session the same scripts come as the HTTP body: <code>application/vnd.etsi.scp.command-data</code> for RFM (expanded
+format) and <code>application/vnd.globalplatform.card-content-mgt</code> for RAM; the responses go back in the next POST
+(<a href="http-admin.html">SCP81</a>).</p>
+<h2 id="what-the-card-keeps">What the card keeps</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>store</td>
+<td>what the commands change (files, PINs, Load Files and instances in the registry, keys); the OTA counter per TAR, written before the script runs</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>the session's own selection and channel, ended with the script; a load context saved beyond a command session is deleted at a reset </td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tests-that-walk-it">Tests that walk it</h2>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Test</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_rfm.c</code> <code>test_rfm_tables</code>, <code>test_compact</code>, <code>test_expanded</code>, <code>test_access</code>, <code>test_actions</code>, <code>test_admin_domains</code>, <code>test_6221</code></td>
+<td>RFM formats, access domains, actions</td>
+</tr>
+<tr>
+<td><code>tests/test_ts103481_64.c</code> <code>case_6_4_1_1</code> and the cases after it</td>
+<td>TS 103 481 v16.6 clause 6.4 (UICC and ADF RFM)</td>
+</tr>
+<tr>
+<td><code>tests/test_ts103481_622.c</code></td>
+<td>TS 103 481 v16.6 clause 6.2.2 (expanded format)</td>
+</tr>
+<tr>
+<td><code>tests/test_admin.c</code> <code>test_rows</code>, <code>test_kinds</code>, <code>test_resize_and_links</code>, <code>test_data_field_rows</code></td>
+<td>CREATE, DELETE, RESIZE FILE</td>
+</tr>
+<tr>
+<td><code>tests/test_sd_install.c</code> <code>test_install_applet</code>, <code>test_install_roles</code>, <code>test_delete_content</code>, <code>test_get_status_parts</code></td>
+<td>INSTALL, DELETE, GET STATUS</td>
+</tr>
+<tr>
+<td><code>tests/test_sd_load.c</code> <code>test_whole</code>, <code>test_load_refusals</code>, <code>test_last_block</code>, <code>test_dap</code></td>
+<td>LOAD and DAP</td>
+</tr>
+<tr>
+<td><code>tests/test_upp_rfm.py</code></td>
+<td>RFM instances read from a real profile package</td>
+</tr>
+</tbody>
+</table></div>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#sequence" class="toc-link">Sequence</a>
+            <a href="#rfm-the-commands-in-a-script" class="toc-link">RFM: the commands in a script</a>
+            <a href="#ram-the-commands-of-a-domain" class="toc-link">RAM: the commands of a domain</a>
+            <a href="#the-http-form" class="toc-link">The HTTP form</a>
+            <a href="#what-the-card-keeps" class="toc-link">What the card keeps</a>
+            <a href="#tests-that-walk-it" class="toc-link">Tests that walk it</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>

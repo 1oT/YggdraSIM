@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The image script — UrdOS — YggdraSIM</title>
+  <link rel="icon" href="../../assets/images/yggdrasil-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>html{font-size:100%}</style>
+  <script>(function(){var s=localStorage.getItem('ygg-theme');var p=window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||(!s&&p))document.documentElement.classList.add('dark');})();</script>
+  <link rel="stylesheet" href="../../tailwind.css?v=5">
+  <link rel="stylesheet" href="../../ygg.css?v=5">
+</head>
+<body class="antialiased font-sans bg-zinc-50 dark:bg-[var(--bg-page)] text-zinc-900 dark:text-zinc-100"
+      data-ygg-base="../../" data-ygg-partial-path="../../partials/sidebar-urdos.html" data-ygg-active-sub="urdos/configuration/image-script.html" data-ygg-open-sections="urdos-configuration">
+<a class="ygg-skip-link" href="#ygg-main">Skip to content</a>
+<div id="ygg-shell" class="flex min-h-dvh isolate ygg-layout-pending">
+  <div id="ygg-chrome-mount"></div>
+  <script src="../../ygg-layout.js?v=5"></script>
+  <div id="ygg-main-column" class="flex-1 lg:ml-64 flex flex-col min-h-dvh">
+    <header class="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 py-3 bg-white/95 dark:bg-[var(--bg-page)]/95 backdrop-blur-sm border-b border-zinc-950/[0.07] dark:border-white/[0.05] shrink-0">
+      <button type="button" onclick="openSidebar()" class="ygg-icon-btn flex items-center justify-center size-11 rounded-md text-zinc-500 transition-colors" aria-label="Open menu">
+        <svg aria-hidden="true" focusable="false" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span class="font-sans font-semibold text-sm tracking-tight">YggdraSIM</span>
+    </header>
+    <main class="flex-1 px-6 py-10 sm:px-10 lg:px-14 xl:px-16" id="ygg-main" tabindex="-1">
+      <div class="ygg-content-toc">
+      <div class="ygg-toc-body">
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mb-6" aria-label="Breadcrumb">
+          <ol class="ygg-crumbs">
+            <li><a href="../../index.html" class="doc-link no-underline">Home</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="../index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">UrdOS</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><a href="index.html" class="hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors no-underline">Configuration</a></li>
+            <li aria-hidden="true"><svg class="size-3 opacity-40" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></li>
+            <li><span aria-current="page" class="text-zinc-600 dark:text-zinc-300">The image script</span></li>
+          </ol>
+        </nav>
+        <h1 class="doc-h1 font-sans font-bold text-zinc-950 dark:text-white mb-2">The image script</h1>
+        <p class="page-lead mb-8"><code>urdos-mkimage</code> makes a card image from a provisioning script. The script is text, one operation per line. The
+card's own code writes the image: the tool runs the core's creation functions and nothing else writes the format.
+<code>tools/urdos_build.py</code> makes a script for you, and <code>tools/upp2prov.py</code> makes one from a profile package with pySim;
+this page is for writing or reading one by hand.</p>
+        <details class="toc-mobile xl:hidden mb-8">
+          <summary>On this page <svg class="toc-mobile-chevron size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <nav>
+            <a href="#the-tool" class="toc-link">The tool</a>
+            <a href="#the-language" class="toc-link">The language</a>
+            <a href="#files-and-directories" class="toc-link">Files and directories</a>
+            <a href="#mf-df-adf" class="toc-link toc-link-sub">mf, df, adf</a>
+            <a href="#ef-link" class="toc-link toc-link-sub">ef, link</a>
+            <a href="#dflink" class="toc-link toc-link-sub">dflink</a>
+            <a href="#pinshare" class="toc-link toc-link-sub">pinshare</a>
+            <a href="#pins-puks-and-authentication" class="toc-link">PINs, PUKs and authentication</a>
+            <a href="#pin-puk" class="toc-link toc-link-sub">pin, puk</a>
+            <a href="#aka" class="toc-link toc-link-sub">aka</a>
+            <a href="#authmax" class="toc-link toc-link-sub">authmax</a>
+            <a href="#ssimeap" class="toc-link toc-link-sub">ssimeap</a>
+            <a href="#security-domains-and-remote-file-management" class="toc-link">Security domains and remote file management</a>
+            <a href="#sd" class="toc-link toc-link-sub">sd</a>
+            <a href="#key" class="toc-link toc-link-sub">key</a>
+            <a href="#store" class="toc-link toc-link-sub">store</a>
+            <a href="#rfm" class="toc-link toc-link-sub">rfm</a>
+            <a href="#access-rule-applications" class="toc-link">Access rule applications</a>
+            <a href="#the-cards-seed-and-packages" class="toc-link">The card&#x27;s seed and packages</a>
+            <a href="#seed" class="toc-link toc-link-sub">seed</a>
+            <a href="#application" class="toc-link toc-link-sub">application</a>
+            <a href="#loadfile" class="toc-link toc-link-sub">loadfile</a>
+            <a href="#lines-of-the-isd-a-and-the-isd-r" class="toc-link">Lines of the ISD-A and the ISD-R</a>
+            <a href="#what-the-script-does-not-set" class="toc-link">What the script does not set</a>
+          </nav>
+        </details>
+        <div class="doc-prose text-[0.9375rem] leading-relaxed text-zinc-600 dark:text-zinc-400 space-y-4">
+<h2 id="the-tool">The tool</h2>
+<div class="code-block"><pre><code>urdos-mkimage &lt;script&gt; &lt;image&gt;
+urdos-mkimage [--slots &lt;2..64&gt;] --flash &lt;page&gt;:&lt;erase unit&gt;:&lt;units&gt;[:clear][:legacy] &lt;script&gt; &lt;flash file&gt; [&lt;identity folder&gt;]
+urdos-mkimage --package &lt;profile package&gt; &lt;image&gt;
+urdos-mkimage --list &lt;image&gt;
+urdos-mkimage --packages &lt;flash file&gt;
+urdos-mkimage --platform &lt;flash file&gt;
+urdos-mkimage --faults &lt;flash file&gt;
+urdos-mkimage --rules &lt;image&gt;
+</code></pre></div>
+
+
+<p>The first form writes the profile's file system alone, in memory, and saves the bytes in use to <code>&lt;image&gt;</code>;
+<code>urdos-host --image</code> loads it. The second form writes a store in a flash file, with a platform on it and the script's
+card as the profile of slot 0; <code>urdos-host --flash</code> runs it. The geometry is three decimal numbers in bytes, for
+example <code>256:4096:64</code>. <code>:clear</code> writes the store without the workstation's test cipher, for the Pico 2, which reads its
+store in clear until it is sealed. <code>:legacy</code> makes the store in the format version before 3.</p>
+
+
+
+<p><code>--slots</code> gives the number of profile slots of the platform. It has to come before <code>--flash</code>. The default is 16 and the
+largest is 64.</p>
+
+
+<p>The optional last argument of the flash form is an identity folder: the files that make the eUICC (its EID, its
+certificates, the CI keys, the default SM-DP+ address and so on). <code>urdos-build</code> makes the folder, and
+<a href="../reference/platform-items.html">Platform items</a> names the file that fills each item. The tool runs in this order:
+the script, then the identity, then the IPAe's settings and the initial eIM configuration of the identity folder, then
+the ISD-A's and ISD-R's key, store, SEMS and package lines, then the enabling of the profile.</p>
+
+
+<p>The other forms read what is already made. <code>--package</code> runs a profile package through the card's own interpreter and
+writes an image only for a package that installs. <code>--list</code> prints every file, PIN, PUK and object of an image, one line
+each. <code>--packages</code> prints the Java Card packages of a flash file. <code>--platform</code> prints the platform's pages, its file
+system and each slot's record. <code>--faults</code> prints the life-cycle state and the count of countermeasure faults. <code>--rules</code>
+prints, per file, what the access rule asks for READ, UPDATE, DEACTIVATE and ACTIVATE.</p>
+
+
+<h2 id="the-language">The language</h2>
+<p>The first line is <code>urdos-provision 1</code> and the last is <code>end</code>. A script without the header is refused, and so is one
+that ends without <code>end</code>. Each other line is one operation: a word, at most one bare argument, then <code>key=value</code> fields
+separated by spaces or tabs. The bare argument has to come before the first field. A line that starts with <code>#</code> is a
+comment; a <code>#</code> later in a line is no comment. A line has at most 24 fields. A field no operation reads is refused with
+"field '...' is not known here", so a misspelled field never passes. A line that does not end in a newline within the
+buffer is refused as too long.</p>
+
+
+<p>Numbers are of two kinds. A decimal number is written in digits (<code>max=3</code>, <code>size=10</code>, <code>records=10</code>). Everything named
+a file identifier, a record number, a key reference, a life cycle status or any byte is hexadecimal, two digits to the
+byte and no prefix. A file identifier is four digits.</p>
+
+
+<p>A path is a chain of identifiers from the MF, separated by <code>/</code>: <code>3F00/7F10/6F3B</code>. An ADF has no identifier on the
+card. Inside a script it is named by the temporary identifier its <code>adf</code> line gave it, which is the identifier a profile
+package uses for it (TCA eUICC Profile Package v3.4.1 clause 8.3.2).</p>
+
+
+<p>A script runs top to bottom, so a file comes after its parent, a PIN after the directory it belongs to, and a key after
+the domain it belongs to. When the last line is read the tool checks the whole card, and one failure stops the image.
+The checks are these. Every file's access rule record exists in the EF.ARR it names. Every key reference a directory
+lists has a PIN there or above. Every PIN's unblocking code exists there or above. EF.DIR (2F00), EF.PL (2F05),
+EF.ICCID (2FE2) and EF.UMPC (2F08) are under the MF (TS 102 221 v18.4 clause 8.1). EF.UMPC is a transparent file of at
+least three bytes (clause 13.6). The BER-TLV files hold data objects, each tag once (clause 11.3.0). The script has a
+<code>seed</code> line.</p>
+
+
+<h2 id="files-and-directories">Files and directories</h2>
+<h3 id="mf-df-adf"><code>mf</code>, <code>df</code>, <code>adf</code></h3>
+<div class="code-block"><pre><code>mf   arr=2F06:01 lcs=05 pins=010A0B shareable=1
+df   7F10 in=3F00 arr=2F06:01 lcs=05 pins=81010A0B shareable=1
+adf  7FD0 name=A0000000871002FF49FF0589 arr=2F06:01 lcs=05 pins=81010A0B shareable=1
+</code></pre></div>
+
+
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arr=&lt;fid&gt;:&lt;record&gt;</code></td>
+<td>the EF.ARR and the record that holds the file's access rule. The record is not zero. Required.</td>
+</tr>
+<tr>
+<td><code>lcs=&lt;byte&gt;</code></td>
+<td>the life cycle status integer. Required.</td>
+</tr>
+<tr>
+<td><code>pins=&lt;references&gt;</code></td>
+<td>the key references the directory lists, hexadecimal, one byte each, at most 8. Required.</td>
+</tr>
+<tr>
+<td><code>shareable=0</code> or <code>1</code></td>
+<td>default 1.</td>
+</tr>
+<tr>
+<td><code>in=&lt;path&gt;</code></td>
+<td><code>df</code> only: the parent directory. Required for a <code>df</code>.</td>
+</tr>
+<tr>
+<td><code>name=&lt;1 to 16 bytes&gt;</code></td>
+<td><code>adf</code> only: the DF name (the AID). Required.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p><code>df</code> and <code>adf</code> take the file identifier as the bare argument. The ADF's is temporary and local to the script. The
+parent of an ADF is the MF, and a script has at most 16 ADFs. Two ADFs may not use one temporary identifier.</p>
+
+
+<h3 id="ef-link"><code>ef</code>, <code>link</code></h3>
+<div class="code-block"><pre><code>ef   2FE2 in=3F00 type=tr size=10 sfi=2 arr=2F06:03 lcs=05 special=40 shareable=1 data=9800...
+ef   6F3B in=3F00/7FD0 type=lf reclen=28 records=10 sfi=fid arr=6F06:05 lcs=05 special=00 shareable=1 data=...
+link 6F3B in=3F00/7F10 to=3F00/7FD0/6F3B sfi=none arr=2F06:0D lcs=05
+</code></pre></div>
+
+
+<p>Both take the file identifier as the bare argument, <code>arr</code>, <code>lcs</code>, <code>shareable</code> as above, and these:</p>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>in=&lt;path&gt;</code></td>
+<td>the parent directory. Required.</td>
+</tr>
+<tr>
+<td><code>sfi=fid</code>, <code>none</code> or <code>1</code> to <code>30</code></td>
+<td>the short file identifier: taken from the file identifier, none, or the number. Required.</td>
+</tr>
+<tr>
+<td><code>type=tr</code>, <code>lf</code>, <code>cy</code> or <code>bt</code></td>
+<td><code>ef</code> only: transparent, linear fixed, cyclic or BER-TLV. Required.</td>
+</tr>
+<tr>
+<td><code>size=&lt;bytes&gt;</code></td>
+<td><code>tr</code> and <code>bt</code>: decimal, 1 to 65,535 for <code>tr</code>. A <code>bt</code> takes 0 when it has <code>max</code>.</td>
+</tr>
+<tr>
+<td><code>reclen=&lt;bytes&gt;</code>, <code>records=&lt;count&gt;</code></td>
+<td><code>lf</code> and <code>cy</code>: decimal, record length 1 to 255 (1 to 254 for <code>cy</code>), records 1 to 254.</td>
+</tr>
+<tr>
+<td><code>max=&lt;bytes&gt;</code></td>
+<td><code>bt</code> only: the maximum file size. A <code>bt</code> with neither a size nor a maximum holds nothing and is refused.</td>
+</tr>
+<tr>
+<td><code>special=&lt;byte&gt;</code></td>
+<td><code>ef</code> only: the special file information. Required.</td>
+</tr>
+<tr>
+<td><code>data=&lt;hex&gt;</code></td>
+<td><code>ef</code> only, optional: the content, written from offset 0. A file that does not fit is refused.</td>
+</tr>
+<tr>
+<td><code>to=&lt;path&gt;</code></td>
+<td><code>link</code> only: the EF to link to. The target has to exist and be an EF; the link takes its kind.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h3 id="dflink"><code>dflink</code></h3>
+<div class="code-block"><pre><code>dflink 7FA1 in=3F00 to=3F00/7F11 arr=2F06:0D lcs=05
+</code></pre></div>
+
+
+<p>A DF link (TCA v3.4.1 clause 8.3.5, "Create DF Link"): a DF of its own file identifier, access rule and life cycle
+status in <code>in</code>, that names the DF <code>to</code>. The file identifier is the bare argument; <code>arr</code> and <code>lcs</code> are as above. What the
+link shows of itself beyond those is the named DF's: its file descriptor (and with it <code>shareable</code>, which the line
+therefore does not take), its PIN status template and its local PINs, and the files beneath it. A path through a link
+in a later line reaches the files of the DF it names. The target has to exist and be a DF: not the MF, not an ADF, not
+an EF. A link is no file of its own beneath it and counts among the script's links.</p>
+<h3 id="pinshare"><code>pinshare</code></h3>
+<div class="code-block"><pre><code>pinshare in=3F00/7FE0 from=3F00/7FF1
+</code></pre></div>
+<p>The directory <code>in</code> has no local PINs of its own and uses those of the DF or ADF <code>from</code> (TCA v3.4.1 clause 8.5.1,
+pinCodes <code>filePath</code>: "PIN can be either defined in the current context or shared with another DF/ADF"). Both have to
+exist and differ, and <code>in</code> may not have PINs of its own already.</p>
+<h2 id="pins-puks-and-authentication">PINs, PUKs and authentication</h2>
+<h3 id="pin-puk"><code>pin</code>, <code>puk</code></h3>
+<div class="code-block"><pre><code>puk  01 in=3F00 max=10 left=10 value=3131313131313131
+pin  01 in=3F00 enabled=0 change=1 statechange=1 max=3 left=3 puk=01 value=31313131FFFFFFFF
+</code></pre></div>
+
+
+<p>The bare argument is the key reference, one byte. <code>in=&lt;path&gt;</code> is the directory the PIN belongs to. <code>max</code> and <code>left</code> are
+the attempts the PIN allows and has left, in decimal: <code>max</code> 1 to 15, <code>left</code> 0 to <code>max</code>. <code>value</code> is 8 bytes, hexadecimal, and every test value
+here is a test value and nothing else. A <code>pin</code> also takes <code>enabled</code>, <code>change</code> and <code>statechange</code>, each <code>0</code> or <code>1</code>, and
+<code>puk=&lt;key reference&gt;</code> or <code>puk=none</code>. A PIN that names a PUK needs that PUK to exist in the same directory or above.</p>
+
+
+<h3 id="aka"><code>aka</code></h3>
+<div class="code-block"><pre><code>aka  in=3F00/7FD0 algorithm=3 options=02 key=&lt;16 bytes in hex&gt;
+aka  in=3F00/7FD0 algorithm=1 options=00 key=&lt;16 bytes&gt; opc=&lt;16 bytes&gt; [r= c= sqn_options= delta= age= sqn_init=]
+aka  in=3F00/7FD0 algorithm=2 options=01 key=&lt;16 or 32 bytes&gt; opc=&lt;TOPc, 32 bytes&gt; [keccak= sqn_options= delta= age= sqn_init=]
+aka  in=3F00/7FB0 map=3F00/7FD0 options=06 [sqn_options= delta= age= sqn_init=]
+</code></pre></div>
+
+
+<p>The authentication parameters of an application (TCA v3.4.1 clause 8.4.2). <code>in</code> names the ADF, and it has to be an ADF.
+<code>algorithm</code> is the algorithm identifier: 1 Milenage, 2 Tuak, 3 the USIM test algorithm. <code>options</code> is the
+algorithmOptions byte.</p>
+
+
+<p>For Milenage the key is 16 bytes and <code>opc</code> is 16 bytes. The defaults, taken from TCA v3.4.1 clause 8.4.2, are <code>r</code>
+<code>4000204060</code>, the five constants <code>c</code>, <code>sqn_options</code> <code>02</code>, and <code>delta</code> and <code>age</code> <code>000010000000</code>. <code>sqn_init</code> is 32 numbers
+of 6 bytes, zero when absent. The card refuses rotations of 128 or more, two pairs of constants that are the same,
+sqnOptions with reserved bits set, and a delta, age limit or sequence number over 43 bits.</p>
+
+
+<p>For Tuak the key is 16 or 32 bytes and <code>opc</code> is the 32 bytes of TOPc. <code>keccak</code> is the number of iterations, default
+<code>01</code>. <code>sqn_options</code>, <code>delta</code>, <code>age</code> and <code>sqn_init</code> have the same defaults. The options are <code>00</code>, <code>01</code> or <code>02</code>
+(TS 33.102 clause 6.3.7 as the card cites it).</p>
+
+
+<p>For the test algorithm the key is 16 bytes and no other field is read.</p>
+
+
+<p>With <code>map=&lt;path&gt;</code> the parameters are those of another application (TCA v3.4.1 clause 8.4.2, mappingParameter): the
+source has to be an ADF whose parameters stand above this line. <code>options</code> is the mappingOptions byte: 00, 02, 04 or 06.
+The fields <code>sqn_options</code>, <code>delta</code>, <code>age</code> and <code>sqn_init</code> may be given only where the mapping options leave the rules and
+start values to the application itself.</p>
+
+
+<h3 id="authmax"><code>authmax</code></h3>
+<div class="code-block"><pre><code>authmax max=&lt;3 bytes in hex&gt;
+</code></pre></div>
+<p>The profile's limit on AUTHENTICATE commands (TCA v3.4.1 clause 8.4.2, authCounterMax). A profile has one.</p>
+
+
+<h3 id="ssimeap"><code>ssimeap</code></h3>
+<div class="code-block"><pre><code>ssimeap in=&lt;the SSIM&#39;s ADF&gt; kdfs=&lt;the KDFs, one octet each, in hex&gt; [name=&lt;networkName in hex&gt;]
+</code></pre></div>
+<p>An SSIM's EAP-AKA' parameters (TS 31.105 v19.2 clause 7.2). <code>in</code> names an SSIM application (RID <code>A000000087</code>,
+application code <code>100C</code>). <code>kdfs</code> holds at least one octet. Without <code>name</code> the parameters have no network name. An SSIM
+has one set.</p>
+
+
+<h2 id="security-domains-and-remote-file-management">Security domains and remote file management</h2>
+<p>These lines make the profile's domains (urdos/sd.h). A domain has an index, 0 to 15, and the MNO-SD is index 0.</p>
+
+
+<h3 id="sd"><code>sd</code></h3>
+<div class="code-block"><pre><code>sd   index=0 aid=A000000151000000 privileges=82DC00 lcs=0F
+sd   index=1 aid=&lt;AID&gt; privileges=&lt;3 bytes&gt; lcs=&lt;byte&gt; assoc=&lt;index&gt; msl=&lt;2 bytes&gt; tars=&lt;3n bytes&gt;
+</code></pre></div>
+<div class="-mx-6 sm:mx-0 doc-table-scroll"><table class="doc-table">
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>index=&lt;0 to 15&gt;</code></td>
+<td>the domain's number. Decimal. Required.</td>
+</tr>
+<tr>
+<td><code>aid=&lt;5 to 16 bytes&gt;</code></td>
+<td>the AID. Required.</td>
+</tr>
+<tr>
+<td><code>privileges=&lt;3 bytes&gt;</code></td>
+<td>held to what the card's own installer takes (<code>urdos_privileges_check</code>): Security Domain and Trusted Path on every domain, nothing the eUICC forbids. Required.</td>
+</tr>
+<tr>
+<td><code>lcs=&lt;byte&gt;</code></td>
+<td>the life cycle state. Required.</td>
+</tr>
+<tr>
+<td><code>assoc=&lt;index&gt;</code></td>
+<td>the domain it is associated with.</td>
+</tr>
+<tr>
+<td><code>msl=&lt;2 bytes&gt;</code></td>
+<td>its minimum security level.</td>
+</tr>
+<tr>
+<td><code>tars=&lt;3n bytes&gt;</code></td>
+<td>its TARs, three bytes each, at most 4.</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<h3 id="key"><code>key</code></h3>
+<div class="code-block"><pre><code>key  sd=0 version=02 id=01 type=88 mac=08 data=&lt;the key in hex&gt; [counter=&lt;5 bytes in hex&gt;] [access=&lt;1 byte&gt;]
+key  sd=0 version=70 id=01 type=&lt;type&gt;[,&lt;type&gt;...] data=&lt;component&gt;[,&lt;component&gt;...] [usage=&lt;1 or 2 bytes&gt;] [access=&lt;1 byte&gt;]
+</code></pre></div>
+<p>A key of a domain's key set. The domain has to exist above this line. The first form is a key of a set: <code>version</code> and
+<code>id</code> are bytes, <code>type</code> is the key type byte, <code>mac</code> the MAC length, <code>data</code> the key. <code>counter</code> is 5 bytes and sets the
+set's initial counter. <code>access</code> is the keyAccess byte, <code>00</code>, <code>01</code>, <code>02</code> or <code>FF</code>; it cannot be given for an SCP80 key
+(versions <code>01</code> to <code>0F</code>), whose keyAccess the card ignores. A key given twice is refused.</p>
+
+
+<p>The second form is a key record, for the key versions the card keeps as records: SCP11 <code>18</code> to <code>1F</code>, SCP81 <code>40</code> to <code>4F</code>,
+and <code>70</code> to <code>7F</code> except <code>74</code> (GP CIC v2.1 Table 4-2). It has no <code>mac</code> and no <code>counter</code>. <code>type</code> and <code>data</code> are lists of
+the same length, separated by commas; a record has at most 5 components, and its components take at most 660 octets
+together. <code>usage</code> is the keyUsageQualifier, one or two bytes; <code>access</code> is the keyAccess, <code>00</code> when absent (TCA
+v3.4.1 clause 8.6.3).</p>
+
+
+<h3 id="store"><code>store</code></h3>
+<div class="code-block"><pre><code>store sd=0 dgis=&lt;hex&gt;
+store sd=0 tlvs=&lt;hex&gt;
+</code></pre></div>
+<p>One write of a domain's Data Store: DGIs as an sdPersoData or a STORE DATA of DGI format (<code>dgis</code>), or BER-TLV objects
+(<code>tlvs</code>). Give one of the two. The value is at most 261 octets, the size of one STORE DATA data field. The card refuses
+a write whose identifier is taken, that does not read, that names an object the domain makes itself, that is not
+supported, that has no room, or when the storage fails.</p>
+
+
+<h3 id="rfm"><code>rfm</code></h3>
+<div class="code-block"><pre><code>rfm  index=0 aid=A00000055910100002 sd=0 tars=B00140[,&lt;TAR&gt;...] msl=02 uicc=00 admin=00
+     [adf=A0000000871002FF49FF0589 adfaccess=00 adfadmin=00]
+</code></pre></div>
+<p>An RFM instance (TCA v3.4.1 clause 8.8). <code>index</code> is 0 to 15 and <code>sd</code> is the domain it is a receiver of, which has to exist
+above this line. <code>aid</code> is the instance's AID, 5 bytes or more. <code>tars</code> is <code>none</code> or up to 4 TARs of 3 bytes separated by commas. <code>msl</code> is a
+byte. <code>uicc</code> and <code>admin</code> are access domains (TS 102 226 v19 clause 8.2.1.3.2.5) as the card accepts them. <code>adf</code> is the
+ADF the instance reaches; with it, <code>adfaccess</code> and <code>adfadmin</code> are required, and an ADF of that name has to exist.</p>
+
+
+<h2 id="access-rule-applications">Access rule applications</h2>
+<div class="code-block"><pre><code>ara     kind=m|c aid=&lt;AID&gt; sd=&lt;n&gt; [lc=07] [privileges=000000] [pages=&lt;1 to 8&gt;]
+ararule aid=&lt;AID of the ARA&gt; rule=&lt;REF-AR-DO in hex&gt;
+</code></pre></div>
+<p>An <code>ara</code> line makes an access rule application of the profile (GPD_SPE_013 v1.1.0.10 clause 2): the ARA-M (<code>kind=m</code>,
+AID <code>A00000015141434C00</code>, one at most) or an ARA-C (<code>kind=c</code>), associated with the domain <code>sd</code>, which has to exist above
+this line. <code>aid</code> is 5 to 16 bytes, <code>lc</code> the life cycle state (default <code>07</code>), <code>privileges</code> 3 bytes and <code>pages</code> the pages
+of rules it has room for (default 4). An <code>ararule</code> line stores one rule in an ARA an <code>ara</code> line made, as STORE DATA
+(Command-Store-REF-AR-DO) stores it, by the same function the card runs; a REF-AR-DO is at most 512 bytes. A rule the card
+refuses refuses the image (<a href="../register/ux-31-seac-card-side.html">UX-31</a>, <a href="../register/ux-39-pkcs15-directory-and-package-aras.html">UX-39</a>).</p>
+
+
+<h2 id="the-cards-seed-and-packages">The card's seed and packages</h2>
+<h3 id="seed"><code>seed</code></h3>
+<div class="code-block"><pre><code>seed value=&lt;32 bytes in hex&gt;
+</code></pre></div>
+<p>What the card's random numbers start from (urdos/random.h). A script needs one: without it the card makes no random
+numbers. 32 times the same byte is refused as a placeholder someone forgot. On a platform the seed goes to the
+platform's own record.</p>
+
+
+<h3 id="application"><code>application</code></h3>
+<div class="code-block"><pre><code>application scws_local|usat_interpreter|ecat
+</code></pre></div>
+<p>The card is made for this optional toolkit application: the SCWS local server, the USAT Interpreter or the eCAT client.
+Each is a build option (<a href="../register/ux-66-optional-applications-off-in-the-release.html">UX-66</a>), and a script that names
+one the <code>urdos-mkimage</code> build does not carry is refused, so that no image is made for a card that would not run it. The
+line writes nothing. Another name is refused.</p>
+
+
+<h3 id="loadfile"><code>loadfile</code></h3>
+<div class="code-block"><pre><code>loadfile file=&lt;load file&gt; owner=profile|isda [sd=&lt;the associated domain&#39;s AID&gt;]
+</code></pre></div>
+<p>A Java Card package, linked by the card's own linker into the registry of loaded packages of its owner. <code>file</code> is a load file in the
+compact form the card's loader reads: the toolchain's converter <code>urt_convert</code> (<code>toolchain/</code>) writes one, <code>&lt;name&gt;.lf</code>,
+from a package's class files. It is empty or too large when it is 0 octets or the linker's image limit or more. The line works only
+with <code>--flash</code>. <code>owner=profile</code> puts the package into the profile's package area, which the first such line makes; <code>owner=isda</code> puts it
+into the ISD-A's, which the identity makes together with the ISD-A's key set, so those lines are linked after the identity. A package
+is associated with the profile's MNO-SD, or with the domain <code>sd</code> names. The ISD-A's lines have the ISD-A as their domain.</p>
+
+
+<h2 id="lines-of-the-isd-a-and-the-isd-r">Lines of the ISD-A and the ISD-R</h2>
+<p>A <code>key</code> or <code>store</code> line with <code>owner=isda</code>, and a <code>key</code> line with <code>owner=isdr</code>, are read in the first pass and applied
+after the identity has made the domain, in the same run. They need <code>--flash</code> and an identity folder. Their <code>sd</code> is <code>0</code>.
+<code>owner=isda</code> takes the same fields as the lines above. Any other owner is refused. The SEMS Application's lines, <code>semscert
+owner=isda</code> and <code>sems owner=isda</code>, are read and applied the same way (<a href="../register/ux-34-sems-card-choices.html">UX-34</a>).</p>
+
+
+<p>The ISD-R key lines are an UrdOS extension: SGP.22 and SGP.32 give the ISD-R no key set. Each is held to a narrower
+range before the line is stored: SCP80 versions <code>01</code> to <code>0F</code> and SCP03 <code>30</code> to <code>3F</code>, with key ids <code>01</code> to <code>03</code>, type
+<code>88</code> and <code>mac</code> <code>04</code> or <code>08</code>; a <code>counter</code> only on SCP80, an <code>access</code> only on SCP03; SCP81 versions <code>40</code> to <code>4F</code> as key
+records with no <code>mac</code>, <code>counter</code>, <code>access</code> or <code>usage</code>. No key of the ISD-R takes <code>usage</code>. A script with no such line
+makes no ISD-R record.</p>
+
+
+<p>A factory reset keeps at most four ISD-A key sets and two ISD-R key sets, and the tool refuses an image with more
+(urdos/osupdate.h <code>URDOS_OSU_ISDA_SETS_MAX</code> and <code>URDOS_OSU_ISDR_SETS_MAX</code>).</p>
+
+
+<h2 id="what-the-script-does-not-set">What the script does not set</h2>
+<p>Many settings are not in the script but in the identity folder or in the image's other parts: see
+<a href="../reference/platform-items.html">Platform items</a> for what the identity folder holds, and the <a href="index.html">configuration
+overview</a> for the other places.</p>
+        </div>
+      </div><!-- /ygg-toc-body -->
+      <aside class="ygg-toc-rail" aria-label="On this page">
+        <p class="ygg-toc-rail-label">On this page</p>
+        <nav>
+            <a href="#the-tool" class="toc-link">The tool</a>
+            <a href="#the-language" class="toc-link">The language</a>
+            <a href="#files-and-directories" class="toc-link">Files and directories</a>
+            <a href="#mf-df-adf" class="toc-link toc-link-sub">mf, df, adf</a>
+            <a href="#ef-link" class="toc-link toc-link-sub">ef, link</a>
+            <a href="#dflink" class="toc-link toc-link-sub">dflink</a>
+            <a href="#pinshare" class="toc-link toc-link-sub">pinshare</a>
+            <a href="#pins-puks-and-authentication" class="toc-link">PINs, PUKs and authentication</a>
+            <a href="#pin-puk" class="toc-link toc-link-sub">pin, puk</a>
+            <a href="#aka" class="toc-link toc-link-sub">aka</a>
+            <a href="#authmax" class="toc-link toc-link-sub">authmax</a>
+            <a href="#ssimeap" class="toc-link toc-link-sub">ssimeap</a>
+            <a href="#security-domains-and-remote-file-management" class="toc-link">Security domains and remote file management</a>
+            <a href="#sd" class="toc-link toc-link-sub">sd</a>
+            <a href="#key" class="toc-link toc-link-sub">key</a>
+            <a href="#store" class="toc-link toc-link-sub">store</a>
+            <a href="#rfm" class="toc-link toc-link-sub">rfm</a>
+            <a href="#access-rule-applications" class="toc-link">Access rule applications</a>
+            <a href="#the-cards-seed-and-packages" class="toc-link">The card&#x27;s seed and packages</a>
+            <a href="#seed" class="toc-link toc-link-sub">seed</a>
+            <a href="#application" class="toc-link toc-link-sub">application</a>
+            <a href="#loadfile" class="toc-link toc-link-sub">loadfile</a>
+            <a href="#lines-of-the-isd-a-and-the-isd-r" class="toc-link">Lines of the ISD-A and the ISD-R</a>
+            <a href="#what-the-script-does-not-set" class="toc-link">What the script does not set</a>
+        </nav>
+      </aside>
+      </div><!-- /ygg-content-toc -->
+    </main>
+    <footer class="px-6 py-6 sm:px-10 lg:px-14 xl:px-16 border-t border-zinc-950/[0.06] dark:border-white/[0.05]">
+      <div class="ygg-content flex flex-col items-center gap-2 text-xs text-zinc-500">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="font-sans font-semibold text-zinc-700 dark:text-zinc-300">YggdraSIM</span>
+          <span class="text-zinc-400 dark:text-zinc-500">by</span>
+          <a href="https://1ot.com" target="_blank" rel="noopener" class="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">1oT</a>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
+          <span>Copyright © 2026 1oT OÜ</span>
+          <span aria-hidden="true">·</span>
+          <span>Last updated <span data-ygg-updated>December 18, 2026</span></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+<script src="../../ygg.js?v=5"></script>
+<!-- Mermaid: ygg.js loads ygg-mermaid.js when .doc-prose contains pre.mermaid -->
+</body>
+</html>
